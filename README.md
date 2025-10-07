@@ -2,6 +2,8 @@ Husk å alltid kjør denne i en egen terminal:
 
 npx dhis-portal --target=https://data.research.dhis2.org/in5320/
 
+(NB!! Når gruppenr er oppgitt må denne erstattes med: https://research.im.dhis2.org/in5320g<GRUPPENR>)
+
 This project was bootstrapped with [DHIS2 Application Platform](https://github.com/dhis2/app-platform).
 
 ## Available Scripts
