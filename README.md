@@ -1,4 +1,4 @@
-Husk å alltid kjør:
+Husk å alltid kjør denne i en egen terminal:
 
 npx dhis-portal --target=https://data.research.dhis2.org/in5320/
 
