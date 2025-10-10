@@ -3,7 +3,7 @@ Husk å alltid kjør denne i en egen terminal:
 npx dhis-portal --target=https://data.research.dhis2.org/in5320/
 
 (
-(NB!! Når gruppenr er oppgitt må denne erstattes med: https://research.im.dhis2.org/in5320g"GRUPPENUMMER"/)
+(NB!! Når gruppenr er oppgitt må denne erstattes med: https://research.im.dhis2.org/in5320g03/)
 You can use these credentials for your instance: User: in5320 Password: P1@tform
 
 You can change the password for your groups' DHIS2 instance after logging in: dhis-web-user-profile/#/account
