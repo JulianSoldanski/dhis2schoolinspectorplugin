@@ -21,6 +21,21 @@ export function Navigation(props) {
           active={props.activePage == "Test"}
           onClick={() => props.activePageHandler("Test")}
         />
+        <MenuItem
+          label="Planner"
+          active={props.activePage == "Planner"}
+          onClick={() => props.activePageHandler("Planner")}
+        />
+        <MenuItem
+          label="Resource Count"
+          active={props.activePage == "ResourceCount"}
+          onClick={() => props.activePageHandler("ResourceCount")}
+        />
+        <MenuItem
+          label="Analytics"
+          active={props.activePage == "Analytics"}
+          onClick={() => props.activePageHandler("Analytics")}
+        />
     </Menu>
   );
 }
