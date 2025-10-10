@@ -1,6 +1,8 @@
 import React from "react";
 import { Menu, MenuItem } from "@dhis2/ui";
 
+//sidebar
+
 export function Navigation(props) {
   return (
     <Menu>

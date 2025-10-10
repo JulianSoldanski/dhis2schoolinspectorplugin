@@ -1,7 +1,7 @@
 {
-  "name": "myfirstapp",
+  "name": "school-inspection-app",
   "version": "1.0.0",
-  "description": "",
+  "description": "School Inspection App for DHIS2",
   "license": "BSD-3-Clause",
   "private": true,
   "scripts": {
