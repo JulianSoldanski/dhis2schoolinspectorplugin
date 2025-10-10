@@ -5,6 +5,9 @@ import { useState } from "react";
 import { Browse } from "./pages/Browse.jsx";
 import { Insert } from "./pages/Insert.jsx";
 import { Navigation } from "./Navigation.jsx";
+import {Planner} from "./pages/Planner.jsx";
+import {ResourceCount} from "./pages/ResourceCount.jsx";
+import {Analytics} from "./pages/Analytics.jsx";
 import Test from "./pages/Test.jsx";
 
 //Main app component (routing, layout)
@@ -28,6 +31,9 @@ function MyApp() {
   {activePage === "Browse" && <Browse />}
   {activePage === "Insert" && <Insert />}
   {activePage === "Test" && <Test />}
+  {activePage === "Planner" && <Planner />}
+  {activePage === "ResourceCount" && <ResourceCount />}
+  {activePage === "Analytics" && <Analytics />}
       </div>
     </div>
   );
