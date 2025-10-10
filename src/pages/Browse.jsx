@@ -13,6 +13,8 @@ import {
     TableRowHead,
 } from '@dhis2/ui'
 
+//List schools / inspection history
+
 const dataQuery = {
     dataSets: {
         resource: 'dataSets/aLpVgfXiz0f',

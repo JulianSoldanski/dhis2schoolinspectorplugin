@@ -11,6 +11,8 @@ import {
 
 import { useDataMutation } from '@dhis2/app-runtime'
 
+//Inspection form (core requirement)
+
 const dataMutationQuery = {
     resource: 'dataValueSets',
     type: 'create',
