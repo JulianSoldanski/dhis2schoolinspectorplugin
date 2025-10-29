@@ -12,6 +12,11 @@ export function Navigation(props) {
         onClick={() => props.activePageHandler("Browse")}
       />
       <MenuItem
+        label="Data Collaction"
+        active={props.activePage == "Data Collaction"}
+        onClick={() => props.activePageHandler("Data Collaction")}
+      />
+      <MenuItem
         label="Insert"
         active={props.activePage == "Insert"}
         onClick={() => props.activePageHandler("Insert")}

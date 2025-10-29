@@ -2,6 +2,7 @@ import React from "react";
 import classes from "./App.module.css";
 import { useState } from "react";
 
+import { InspectionForm } from './pages/InspectionForm.jsx'
 import { Browse } from "./pages/Browse.jsx";
 import { Insert } from "./pages/Insert.jsx";
 import { Navigation } from "./Navigation.jsx";
@@ -28,12 +29,13 @@ function MyApp() {
         />
       </div>
       <div className={classes.right}>
-  {activePage === "Browse" && <Browse />}
-  {activePage === "Insert" && <Insert />}
-  {activePage === "Test" && <Test />}
-  {activePage === "Planner" && <Planner />}
-  {activePage === "ResourceCount" && <ResourceCount />}
-  {activePage === "Analytics" && <Analytics />}
+        {activePage === "Browse" && <Browse />}
+        {activePage === "Data Collaction" && <InspectionForm />}
+        {activePage === "Insert" && <Insert />}
+        {activePage === "Test" && <Test />}
+        {activePage === "Planner" && <Planner />}
+        {activePage === "ResourceCount" && <ResourceCount />}
+        {activePage === "Analytics" && <Analytics />}
       </div>
     </div>
   );
