@@ -2,7 +2,10 @@ import React, { useState, useEffect } from 'react'
 import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput } from '../utils/validation'
-import SchoolSelector from '../components/SchoolSelector.jsx'
+import SchoolSelector from '../components/SchoolSelector'
+import { TabBar, Tab } from '@dhis2/ui'
+import ScheduledVisits from '../components/ScheduledVisits'
+ 
  
 const userQuery = { me: { resource: 'me' } }
  
@@ -11,9 +14,21 @@ const createEventMutation = {
   type: 'create',
   data: ({ payload }) => payload,
 }
+// const updateEventMutation = {
+//   resource: 'tracker',
+//   type: 'update',
+//   id: ({ eventId }) => eventId,
+//   data: ({ payload }) => payload,
+// }
+const updateEventMutation = {
+  resource: 'tracker?importStrategy=UPDATE&async=false',
+  type: 'create',  // POST
+  data: ({ payload }) => payload,
+}
  
 export function InspectionForm() {
   const [step, setStep] = useState(1)
+  const [activeTab, setActiveTab] = useState('school')
  
   const [formData, setFormData] = useState({
     orgUnit: '',
@@ -35,6 +50,7 @@ export function InspectionForm() {
   })
  
   const [organisationUnit, setOrganisationUnit] = useState(null)
+  const [selectedScheduledEvent, setSelectedScheduledEvent] = useState(null)
   const [errors, setErrors] = useState({})
   const [serverMessage, setServerMessage] = useState(null)
   const [popupMessage, setPopupMessage] = useState(null)
@@ -43,7 +59,9 @@ export function InspectionForm() {
  
  
   const { data: userData, loading: userLoading, error: userError } = useDataQuery(userQuery)
-  const [mutateEvent, { loading: eventLoading, error: eventError }] = useDataMutation(createEventMutation)
+  const [createEvent, { loading: creating, error: createError }] = useDataMutation(createEventMutation)
+  const [updateEvent, { loading: updating, error: updateError }] = useDataMutation(updateEventMutation)
+ 
  
   useEffect(() => {
     if (userData?.me?.displayName) {
@@ -139,17 +157,68 @@ export function InspectionForm() {
     setStep(3)
   }
  
+  // const handleSubmit = async () => {
+  //   const payload = formatData(formData)
+  //   try {
+  //     await mutateEvent({ payload })
+  //     setServerMessage('✅ Inspection submitted successfully.')
+  //     setStep(4)
+  //   } catch (err) {
+  //     setServerMessage(`❌ Submission failed: ${err.message}`)
+  //     setStep(4)
+  //   }
+  // }
+ 
   const handleSubmit = async () => {
-    const payload = formatData(formData)
     try {
-      await mutateEvent({ payload })
-      setServerMessage('✅ Inspection submitted successfully.')
+      if (selectedScheduledEvent) {
+        // 🟦 Update existing scheduled event instead of creating a new one
+        const payload = {
+          events: [
+            {
+              event: selectedScheduledEvent.event,
+              program: 'UxK2o06ScIe',
+              programStage: 'eJiBjm9Rl7E',
+              orgUnit: formData.orgUnit,
+              occurredAt: new Date(formData.visitDate).toISOString(),
+              status: 'COMPLETED',
+              dataValues: [
+                { dataElement: 'CwCO0onUS3i', value: formData.numberOfSeats },
+                { dataElement: 'USYxhF6H5FR', value: formData.numberOfTextbooks },
+                { dataElement: 'ya5SyA5hej4', value: formData.numberOfClassrooms },
+                { dataElement: 'I13NTyLrHBm', value: formData.toiletsTeachers },
+                { dataElement: 'QXcKg7GSr4e', value: formData.toiletsBoys },
+                { dataElement: 'OGmIo4kFUYr', value: formData.toiletsGirls },
+                { dataElement: 'I6aqhOJ2rDV', value: formData.numberOfFemaleStudents },
+                { dataElement: 'cHMygNmoXlN', value: formData.numberOfMaleStudents },
+                { dataElement: 'GeTJ7TuFmKX', value: formData.numberOfFemaleTeachers },
+                { dataElement: 'L5oQRCt1xPF', value: formData.numberOfMaleTeachers },
+                { dataElement: 'uH2ofT86Sbd', value: formData.resourceCondition },
+                { dataElement: 'jp4yPOLBL9V', value: formData.comments },
+              ],
+            },
+          ],
+        }
+ 
+        await updateEvent({ payload })
+        setServerMessage('✅ Scheduled visit updated and marked as completed.')
+      } else {
+        // 🟩 Create a new event normally
+        const payload = formatData(formData)
+        await createEvent({ payload })
+        setServerMessage('✅ New inspection submitted successfully.')
+      }
+ 
       setStep(4)
+      setSelectedScheduledEvent(null)
     } catch (err) {
+      console.error(err)
       setServerMessage(`❌ Submission failed: ${err.message}`)
       setStep(4)
     }
   }
+ 
+ 
  
   const resetAll = () => {
     setOrganisationUnit(null)
@@ -242,35 +311,78 @@ export function InspectionForm() {
       {step === 1 && (
         <div className="step-container active">
           <div className="section-card">
-            <h3>Select School</h3>
+            <h3>Select School or Scheduled Visit</h3>
  
-            {/* School Selector */}
-            <SchoolSelector
-              selectedSchool={organisationUnit}
-              onSelectSchool={(school) => {
-                setOrganisationUnit(school)
-                setFormData(prev => ({
-                  ...prev,
-                  orgUnit: school.id,
-                  schoolName: school.name,
-                }))
-              }}
-            />
+            {/* Tabs for switching between school selection and scheduled visits */}
+            <TabBar>
+              <Tab
+                selected={activeTab === 'school'}
+                onClick={() => setActiveTab('school')}
+              >
+                Select School
+              </Tab>
+              <Tab
+                selected={activeTab === 'scheduled'}
+                onClick={() => setActiveTab('scheduled')}
+              >
+                Scheduled Visits
+              </Tab>
+            </TabBar>
  
-            {/* School info card (visible only after selecting a school) */}
+            {/* --- TAB 1: School Selector --- */}
+            {activeTab === 'school' && (
+              <div style={{ marginTop: '1rem' }}>
+                <SchoolSelector
+                  selectedSchool={organisationUnit}
+                  onSelectSchool={(school) => {
+                    setOrganisationUnit(school)
+                    setFormData(prev => ({
+                      ...prev,
+                      orgUnit: school.id,
+                      schoolName: school.name,
+                    }))
+                  }}
+                />
+              </div>
+            )}
+ 
+            {/* --- TAB 2: Scheduled Visits --- */}
+            {activeTab === 'scheduled' && (
+              <div style={{ marginTop: '1rem' }}>
+                <ScheduledVisits
+                  onSelectScheduled={(event) => {
+                    // prefer name from mapping or fall back to ID
+                    const schoolName = event.orgUnitName || event.orgUnit
+ 
+                    setOrganisationUnit({
+                      id: event.orgUnit,
+                      name: schoolName,
+                    })
+ 
+                    setFormData(prev => ({
+                      ...prev,
+                      orgUnit: event.orgUnit,
+                      schoolName: schoolName,
+                      visitDate: event.scheduledAt?.split('T')[0] || '',
+                    }))
+                     // Remember which event was selected
+                    //setSelectedScheduledEvent(event.event)
+                    setSelectedScheduledEvent(event)
+                   
+                  }}
+                />
+              </div>
+            )}
+ 
+            {/* --- INFO CARD (shared for both tabs, shown only when a school is selected) --- */}
             {organisationUnit && (
-              <div className="school-info-card">
+              <div className="school-info-card" style={{ marginTop: '1rem' }}>
                 <h4>{organisationUnit.name}</h4>
                 <p><strong>ID:</strong> {organisationUnit.id}</p>
-                {organisationUnit.path && (
-                  <p><strong>Path:</strong> {organisationUnit.path}</p>
-                )}
-                {organisationUnit.level && (
-                  <p><strong>Level:</strong> {organisationUnit.level}</p>
-                )}
+                {organisationUnit.path && <p><strong>Path:</strong> {organisationUnit.path}</p>}
+                {organisationUnit.level && <p><strong>Level:</strong> {organisationUnit.level}</p>}
                 <p className="muted">School details loaded successfully.</p>
  
-                {/* Continue button */}
                 <div className="actions-row">
                   <button
                     className="btn btn-primary"
@@ -284,6 +396,8 @@ export function InspectionForm() {
           </div>
         </div>
       )}
+ 
+ 
  
       {/* ========== STEP 2: Inspection details ========== */}
       <div className={`step-container ${step === 2 ? 'active' : ''}`}>
@@ -419,12 +533,20 @@ export function InspectionForm() {
  
           <div className="actions-row">
             <button className="btn btn-secondary" onClick={() => setStep(2)}>Back</button>
-            <button className="btn btn-primary" onClick={handleSubmit} disabled={eventLoading}>
-              {eventLoading ? 'Submitting…' : 'Confirm & Submit'}
+            <button
+              className="btn btn-primary"
+              onClick={handleSubmit}
+              disabled={creating || updating}
+            >
+              {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
             </button>
           </div>
  
-          {eventError && <p className="error" style={{ marginTop: 8 }}>Error: {eventError.message}</p>}
+          {(createError || updateError) && (
+            <p className="error" style={{ marginTop: 8 }}>
+              Error: {(createError || updateError).message}
+            </p>
+          )}
         </div>
       </div>
  
@@ -477,3 +599,5 @@ export function InspectionForm() {
  
  
 }
+ 
+ 

@@ -31,9 +31,9 @@ function MyApp() {
       <div className={classes.right}>
         {activePage === "Browse" && <Browse />}
         {activePage === "Data Collaction" && <InspectionForm />}
+        {activePage === "Planner" && <Planner />}
         {activePage === "Insert" && <Insert />}
         {activePage === "Test" && <Test />}
-        {activePage === "Planner" && <Planner />}
         {activePage === "ResourceCount" && <ResourceCount />}
         {activePage === "Analytics" && <Analytics />}
       </div>
