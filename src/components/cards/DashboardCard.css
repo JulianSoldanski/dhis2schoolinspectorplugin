@@ -1,0 +1,33 @@
+.dashboard-card {
+    cursor: pointer;
+    transition: transform 0.2s ease-in-out;
+}
+
+.dashboard-card:hover {
+    transform: translateY(-4px);
+}
+
+.dashboard-card-content {
+    padding: 24px;
+}
+
+.dashboard-card-title {
+    font-size: 1.1rem;
+    font-weight: 500;
+    margin-bottom: 8px;
+}
+
+.dashboard-card-description {
+    color: #666666;
+    font-size: 0.9rem;
+}
+
+.dashboard-card-stats {
+    margin-top: 16px;
+    color: #1976D2;
+    font-weight: 500;
+}
+
+.dashboard-card-actions {
+    margin-top: 16px;
+}

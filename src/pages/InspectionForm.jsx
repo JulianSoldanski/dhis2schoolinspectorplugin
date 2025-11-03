@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
 import './InspectionForm.css'
-import { validateTextInput, validateNumberInput } from '../utils/validation'
+import { validateTextInput, validateNumberInput, validateNoErrors } from '../utils/validation'
 import SchoolSelector from '../components/SchoolSelector'
-import { TabBar, Tab } from '@dhis2/ui'
+import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, CircularLoader, CenteredContent, NoticeBox, Card, Help, Chip, Box } from '@dhis2/ui'
 import ScheduledVisits from '../components/ScheduledVisits'
  
  
@@ -116,7 +116,7 @@ export function InspectionForm() {
       e.resourceCondition = 'Resource Condition is required'
  
     setErrors(e)
-    return Object.keys(e).length === 0
+    return validateNoErrors(e)
   }
  
   const formatData = data => ({
@@ -245,8 +245,19 @@ export function InspectionForm() {
     }))
   }
  
-  if (userLoading) return <p>Loading…</p>
-  if (userError) return <p>Error loading user.</p>
+  if (userLoading) return (
+    <CenteredContent>
+      <CircularLoader />
+    </CenteredContent>
+  )
+  
+  if (userError) return (
+    <CenteredContent>
+      <NoticeBox error title="Error loading user">
+        {userError.message}
+      </NoticeBox>
+    </CenteredContent>
+  )
  
   // ...imports and state/hooks unchanged
  
@@ -376,52 +387,53 @@ export function InspectionForm() {
  
             {/* --- INFO CARD (shared for both tabs, shown only when a school is selected) --- */}
             {organisationUnit && (
-              <div className="school-info-card" style={{ marginTop: '1rem' }}>
-                <h4>{organisationUnit.name}</h4>
-                <p><strong>ID:</strong> {organisationUnit.id}</p>
-                {organisationUnit.path && <p><strong>Path:</strong> {organisationUnit.path}</p>}
-                {organisationUnit.level && <p><strong>Level:</strong> {organisationUnit.level}</p>}
-                <p className="muted">School details loaded successfully.</p>
- 
-                <div className="actions-row">
-                  <button
-                    className="btn btn-primary"
+              <Card className="school-info-card" style={{ marginTop: '1rem' }}>
+                <Box padding="16px">
+                  <h4>{organisationUnit.name}</h4>
+                  <p><strong>ID:</strong> {organisationUnit.id}</p>
+                  {organisationUnit.path && <p><strong>Path:</strong> {organisationUnit.path}</p>}
+                  {organisationUnit.level && <p><strong>Level:</strong> {organisationUnit.level}</p>}
+                  <Box display="flex" alignItems="center" gap="8px" marginTop="8px">
+                    <Chip>School details loaded successfully</Chip>
+                  </Box>
+                  <Button
+                    primary
                     onClick={() => setStep(2)}
+                    style={{ marginTop: '12px' }}
                   >
                     Continue to Step 2 →
-                  </button>
-                </div>
-              </div>
+                  </Button>
+                </Box>
+              </Card>
             )}
           </div>
         </div>
       )}
- 
- 
- 
+
       {/* ========== STEP 2: Inspection details ========== */}
       <div className={`step-container ${step === 2 ? 'active' : ''}`}>
-        <div className="section-card">
-          <div className="info-row" style={{ marginBottom: '.5rem' }}>
-            <b>School:</b> {formData.schoolName || '—'}
-          </div>
+        <Card className="section-card">
+          <Box padding="16px">
+            <Box display="flex" alignItems="center" gap="8px" marginBottom="16px">
+              <Chip>{formData.schoolName || 'No school selected'}</Chip>
+            </Box>
  
-          <div className="form-group">
-            <label>Inspector Name:</label>
-            <input type="text" value={formData.inspectorName} readOnly className="form-control" />
-            {errors.inspectorName && <span className="error">{errors.inspectorName}</span>}
-          </div>
+          <InputField
+            label="Inspector Name"
+            value={formData.inspectorName}
+            disabled
+            error={!!errors.inspectorName}
+            validationText={errors.inspectorName}
+          />
  
-          <div className="form-group">
-            <label>Visit Date:</label>
-            <input
-              type="date"
-              value={formData.visitDate}
-              onChange={e => setFormData({ ...formData, visitDate: e.target.value })}
-              className="form-control"
-            />
-            {errors.visitDate && <span className="error">{errors.visitDate}</span>}
-          </div>
+          <InputField
+            label="Visit Date"
+            type="date"
+            value={formData.visitDate}
+            onChange={({ value }) => setFormData({ ...formData, visitDate: value })}
+            error={!!errors.visitDate}
+            validationText={errors.visitDate}
+          />
  
           {[
             ['numberOfSeats', 'Number of Seats'],
@@ -435,88 +447,75 @@ export function InspectionForm() {
             ['numberOfFemaleTeachers', 'Number of Female Teachers'],
             ['numberOfMaleTeachers', 'Number of Male Teachers'],
           ].map(([key, label]) => (
-            <div key={key} className="form-group">
-              <label>{label}:</label>
-              <input
-                type="number"
-                min="0"
-                value={formData[key]}
-                onChange={e => setFormData({ ...formData, [key]: e.target.value })}
-                className="form-control"
-              />
-              {errors[key] && <span className="error">{errors[key]}</span>}
-            </div>
+            <InputField
+              key={key}
+              label={label}
+              type="number"
+              min="0"
+              value={formData[key]}
+              onChange={({ value }) => setFormData({ ...formData, [key]: value })}
+              error={!!errors[key]}
+              validationText={errors[key]}
+            />
           ))}
  
-          <div className="form-group">
-            <label>Resource Condition:</label>
-            <input
-              type="text"
-              value={formData.resourceCondition}
-              onChange={e => setFormData({ ...formData, resourceCondition: e.target.value })}
-              className="form-control"
-            />
-            {errors.resourceCondition && <span className="error">{errors.resourceCondition}</span>}
+          <InputField
+            label="Resource Condition"
+            value={formData.resourceCondition}
+            onChange={({ value }) => setFormData({ ...formData, resourceCondition: value })}
+            error={!!errors.resourceCondition}
+            validationText={errors.resourceCondition}
+          />
+ 
+          <TextAreaField
+            label="Comments"
+            value={formData.comments}
+            onChange={({ value }) => setFormData({ ...formData, comments: value })}
+            rows={4}
+          />
+ 
+          <div className="actions-row" style={{ marginTop: '1rem' }}>
+            <ButtonStrip>
+              <Button onClick={() => setStep(1)}>Back</Button>
+              <Button
+                primary
+                onClick={() => {
+                  if (!validateForm()) {
+                    setPopupMessage("⚠️ Please fill in all required fields before continuing.")
+                    return
+                  }
+                  setStep(3)
+                }}
+                disabled={!organisationUnit}
+              >
+                Review
+              </Button>
+            </ButtonStrip>
           </div>
  
-          <div className="form-group">
-            <label>Comments:</label>
-            <textarea
-              value={formData.comments}
-              onChange={e => setFormData({ ...formData, comments: e.target.value })}
-              rows="4"
-              className="form-control"
-            />
-          </div>
- 
-          <div className="actions-row">
-            <button type="button" className="btn btn-secondary" onClick={() => setStep(1)}>Back</button>
-            {/* <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (validateForm()) setStep(3)
-              }}
-              disabled={!organisationUnit}
-            >
-              Review
-            </button> */}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                if (!validateForm()) {
-                  setPopupMessage("⚠️ Please fill in all required fields before continuing.")
-                  return
-                }
-                setStep(3)
-              }}
-              disabled={!organisationUnit}
-            >
-              Review
-            </button>
-              {popupMessage && (
-                <div className="popup-overlay">
-                  <div className="popup-card">
-                    <p>{popupMessage}</p>
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => setPopupMessage(null)}
-                    >
-                      OK
-                    </button>
-                  </div>
-                </div>
-              )}
-          </div>
-        </div>
+          {popupMessage && (
+            <Modal small onClose={() => setPopupMessage(null)}>
+              <ModalTitle>Validation Error</ModalTitle>
+              <ModalContent>
+                {popupMessage}
+              </ModalContent>
+              <ModalActions>
+                <Button primary onClick={() => setPopupMessage(null)}>
+                  OK
+                </Button>
+              </ModalActions>
+            </Modal>
+          )}
+          </Box>
+        </Card>
       </div>
  
       {/* ========== STEP 3: Review & confirm ========== */}
       <div className={`step-container ${step === 3 ? 'active' : ''}`}>
-        <div className="section-card review-card">
-          <h3 style={{ marginTop: 0 }}>Review inspection</h3>
-          <div className="modal-summary">
+        <Card className="section-card review-card">
+          <Box padding="16px">
+            <h3 style={{ marginTop: 0 }}>Review inspection</h3>
+            <Box className="modal-summary">
             <p><b>School:</b> {formData.schoolName}</p>
             <p><b>Inspector:</b> {formData.inspectorName}</p>
             <p><b>Date:</b> {formData.visitDate}</p>
@@ -529,40 +528,50 @@ export function InspectionForm() {
             <p><b>Teachers (F/M):</b> {formData.numberOfFemaleTeachers} / {formData.numberOfMaleTeachers}</p>
             <p><b>Resource Condition:</b> {formData.resourceCondition}</p>
             <p><b>Comments:</b> {formData.comments || 'None'}</p>
-          </div>
+          </Box>
  
-          <div className="actions-row">
-            <button className="btn btn-secondary" onClick={() => setStep(2)}>Back</button>
-            <button
-              className="btn btn-primary"
-              onClick={handleSubmit}
-              disabled={creating || updating}
-            >
-              {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
-            </button>
-          </div>
+          <Box marginTop="16px">
+            <ButtonStrip>
+              <Button onClick={() => setStep(2)}>Back</Button>
+              <Button
+                primary
+                onClick={handleSubmit}
+                disabled={creating || updating}
+              >
+                {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
+              </Button>
+            </ButtonStrip>
+          </Box>
  
           {(createError || updateError) && (
-            <p className="error" style={{ marginTop: 8 }}>
-              Error: {(createError || updateError).message}
-            </p>
+            <div style={{ marginTop: '12px' }}>
+              <AlertBar critical>
+                Error: {(createError || updateError).message}
+              </AlertBar>
+            </div>
           )}
-        </div>
+          </Box>
+        </Card>
       </div>
  
       {/* ========== STEP 4: Success ========== */}
       <div className={`step-container ${step === 4 ? 'active' : ''}`}>
-        <div className="section-card success-card">
-          <h3 style={{ marginTop: 0 }}>Submitted</h3>
-          <p>{serverMessage || '✅ Inspection submitted successfully.'}</p>
-          <div className="submitted-summary" style={{ marginTop: '.5rem' }}>
-            <p><b>School:</b> {formData.schoolName}</p>
-            <p><b>Date:</b> {formData.visitDate || '-'}</p>
-            <p><b>Inspector:</b> {formData.inspectorName}</p>
-          </div>
-          <div className="actions-row">
-            <button
-              className="btn btn-primary"
+        <Card className="section-card success-card">
+          <Box padding="16px">
+            <h3 style={{ marginTop: 0 }}>Submitted</h3>
+            
+            <AlertBar success>
+              {serverMessage || '✅ Inspection submitted successfully.'}
+            </AlertBar>
+            
+            <Box className="submitted-summary" marginTop="16px">
+              <p><b>School:</b> {formData.schoolName}</p>
+              <p><b>Date:</b> {formData.visitDate || '-'}</p>
+              <p><b>Inspector:</b> {formData.inspectorName}</p>
+            </Box>
+            <Box marginTop="16px">
+            <Button
+              primary
               onClick={() => {
                 // reset state for a new inspection
                 setOrganisationUnit(null)
@@ -590,9 +599,10 @@ export function InspectionForm() {
               }}
             >
               Start new inspection
-            </button>
-          </div>
-        </div>
+            </Button>
+          </Box>
+          </Box>
+        </Card>
       </div>
     </div>
   )

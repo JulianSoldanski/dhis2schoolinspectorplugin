@@ -7,6 +7,7 @@ export function validateNumberInput(input) {
   const num = Number(input);
   return Number.isFinite(num) && num >= 0;
 }
+
 export function validateDateInput(dateString) {
   if (!dateString || typeof dateString !== "string") return false
  
@@ -24,4 +25,52 @@ export function validateDateInput(dateString) {
   const selected = new Date(dateString)
  
   return selected >= today
+}
+
+/**
+ * Validates performance score and returns true if valid
+ * @param {number|string} score - The performance score to validate
+ * @returns {boolean} - True if score is a valid number
+ */
+export function validatePerformanceScore(score) {
+  const num = Number(score)
+  return !isNaN(num) && num > 0
+}
+
+/**
+ * Validates organization unit structure
+ * @param {object} orgUnit - Organization unit object
+ * @returns {boolean} - True if valid organization unit
+ */
+export function validateOrgUnit(orgUnit) {
+  return orgUnit && typeof orgUnit === 'object' && orgUnit.id && orgUnit.name
+}
+
+/**
+ * Validates if an array has elements
+ * @param {array} arr - Array to validate
+ * @returns {boolean} - True if array exists and has elements
+ */
+export function validateArrayNotEmpty(arr) {
+  return Array.isArray(arr) && arr.length > 0
+}
+
+/**
+ * Validates form object has no errors
+ * @param {object} errors - Errors object
+ * @returns {boolean} - True if no errors
+ */
+export function validateNoErrors(errors) {
+  return typeof errors === 'object' && Object.keys(errors).length === 0
+}
+
+/**
+ * Validates email format
+ * @param {string} email - Email address to validate
+ * @returns {boolean} - True if valid email format
+ */
+export function validateEmail(email) {
+  if (!email || typeof email !== 'string') return false
+  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  return regex.test(email.trim())
 }

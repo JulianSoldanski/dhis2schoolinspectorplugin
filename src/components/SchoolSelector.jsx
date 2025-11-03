@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { useDataQuery } from '@dhis2/app-runtime'
-import { Label, MenuItem } from '@dhis2/ui'
+import { Label, MenuItem, CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
 import './SchoolSelector.css'
  
 const orgUnitsQuery = {
@@ -61,8 +61,17 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
     setDropdownOpen(false)
   }
  
-  if (loading) return <p>Loading schools...</p>
-  if (error) return <p>Error loading schools.</p>
+  if (loading) return (
+    <CenteredContent>
+      <CircularLoader small />
+    </CenteredContent>
+  )
+  
+  if (error) return (
+    <NoticeBox error title="Error loading schools">
+      {error.message}
+    </NoticeBox>
+  )
  
   return (
     <div className="school-selector">

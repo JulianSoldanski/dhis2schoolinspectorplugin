@@ -2,71 +2,75 @@ import React, { useState } from 'react'
 import {
   Card,
   Box,
-  Table,
-  TableBody,
-  TableRow,
-  TableCell,
+  DataTable,
+  DataTableBody,
+  DataTableRow,
+  DataTableCell,
   Tag,
   Button,
   Divider,
   IconCross24,
+  AlertBar,
+  InputField,
 } from '@dhis2/ui'
-import { validateDateInput } from '../utils/validation' // ✅ corrected import path
- 
+import { validateDateInput, validatePerformanceScore } from '../utils/validation'
+
 // === Map of data element IDs to readable names ===
 const DATA_ELEMENT_NAMES = {
-  CwCO0onUS3i: "Number of Seats",
-  USYxhF6H5FR: "Number of Textbooks",
-  ya5SyA5hej4: "Number of Classrooms",
-  I13NTyLrHBm: "Toilets (Teachers)",
-  QXcKg7GSr4e: "Toilets (Boys)",
-  OGmIo4kFUYr: "Toilets (Girls)",
-  I6aqhOJ2rDV: "Female Students",
-  cHMygNmoXlN: "Male Students",
-  GeTJ7TuFmKX: "Female Teachers",
-  L5oQRCt1xPF: "Male Teachers",
-  uH2ofT86Sbd: "Resource Condition",
-  jp4yPOLBL9V: "Comments",
+  CwCO0onUS3i: 'Number of Seats',
+  USYxhF6H5FR: 'Number of Textbooks',
+  ya5SyA5hej4: 'Number of Classrooms',
+  I13NTyLrHBm: 'Toilets (Teachers)',
+  QXcKg7GSr4e: 'Toilets (Boys)',
+  OGmIo4kFUYr: 'Toilets (Girls)',
+  I6aqhOJ2rDV: 'Female Students',
+  cHMygNmoXlN: 'Male Students',
+  GeTJ7TuFmKX: 'Female Teachers',
+  L5oQRCt1xPF: 'Male Teachers',
+  uH2ofT86Sbd: 'Resource Condition',
+  jp4yPOLBL9V: 'Comments',
 }
- 
+
 export function SchoolDetails({
   selectedSchool,
   setSelectedSchool,
   scheduleVisit,
   scheduling,
-  scheduleError
+  scheduleError,
 }) {
   const [nextVisitDate, setNextVisitDate] = useState('')
   const [feedbackMessage, setFeedbackMessage] = useState('')
- 
+
   if (!selectedSchool) return null
- 
+
   // === Helper: interpret performance score ===
   const renderPerformanceTag = (scoreValue) => {
+    if (!validatePerformanceScore(scoreValue)) return <span>—</span>
     const score = Number(scoreValue)
-    if (!score || isNaN(score)) return <span>—</span>
     if (score <= 3) return <Tag negative>Critical</Tag>
     if (score <= 6) return <Tag warning>Needs Attention</Tag>
     return <Tag positive>Good</Tag>
   }
- 
+
   // === Handler for scheduling a visit ===
   const handleSchedule = async () => {
     if (!validateDateInput(nextVisitDate)) {
-      setFeedbackMessage('Please enter a valid date in format YYYY-MM-DD (no past dates).')
+      setFeedbackMessage(
+        'Please enter a valid date in format YYYY-MM-DD (no past dates).'
+      )
       return
     }
- 
+
     try {
       await scheduleVisit({
         schoolId: selectedSchool.id,
         date: nextVisitDate,
       })
- 
+
       // ✅ Reset input and show confirmation
       setNextVisitDate('')
       setFeedbackMessage('✅ Visit successfully scheduled!')
- 
+
       // ✅ auto-clear success message after 5s
       setTimeout(() => setFeedbackMessage(''), 5000)
     } catch (e) {
@@ -74,7 +78,7 @@ export function SchoolDetails({
       setFeedbackMessage('Failed to schedule visit. Please try again.')
     }
   }
- 
+
   return (
     <Card className="details-panel">
       <Box padding="12px">
@@ -83,7 +87,7 @@ export function SchoolDetails({
           <h3 style={{ margin: 0, paddingRight: '28px' }}>
             {selectedSchool.name}
           </h3>
- 
+
           <Button
             small
             secondary
@@ -92,103 +96,84 @@ export function SchoolDetails({
             className="close-btn"
           />
         </Box>
- 
+
         <p className="muted">
           {selectedSchool.district}, {selectedSchool.region}
         </p>
- 
+
         <Divider margin="12px 0" />
- 
-        {/* === Overview table === */}
-        <Table dense>
-          <TableBody>
-            <TableRow>
-              <TableCell>Last Visit</TableCell>
-              <TableCell>{selectedSchool.lastVisit || 'Never'}</TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell>Performance</TableCell>
-              <TableCell>{renderPerformanceTag(selectedSchool.performance)}</TableCell>
-            </TableRow>
-            <TableRow>
-              <TableCell>School Created</TableCell>
-              <TableCell>{selectedSchool.createdDate}</TableCell>
-            </TableRow>
-          </TableBody>
-        </Table>
- 
+
+        {/* === Overview data table === */}
+        <DataTable>
+          <DataTableBody>
+            <DataTableRow>
+              <DataTableCell>Last Visit</DataTableCell>
+              <DataTableCell>{selectedSchool.lastVisit || 'Never'}</DataTableCell>
+            </DataTableRow>
+            <DataTableRow>
+              <DataTableCell>Performance</DataTableCell>
+              <DataTableCell>{renderPerformanceTag(selectedSchool.performance)}</DataTableCell>
+            </DataTableRow>
+            <DataTableRow>
+              <DataTableCell>School Created</DataTableCell>
+              <DataTableCell>{selectedSchool.createdDate}</DataTableCell>
+            </DataTableRow>
+          </DataTableBody>
+        </DataTable>
+
         {/* === Last inspection details === */}
         <Divider margin="12px 0" />
         <h4>Last Inspection Details</h4>
- 
+
         {!selectedSchool.lastEvent?.length ? (
           <p>No inspection data available.</p>
         ) : (
-          <Table dense>
-            <TableBody>
+          <DataTable>
+            <DataTableBody>
               {selectedSchool.lastEvent.map((dv, i) => (
-                <TableRow key={i}>
-                  <TableCell style={{ fontWeight: 600 }}>
+                <DataTableRow key={i}>
+                  <DataTableCell style={{ fontWeight: 600 }}>
                     {DATA_ELEMENT_NAMES[dv.dataElement] || dv.dataElement}
-                  </TableCell>
-                  <TableCell>{dv.value || '—'}</TableCell>
-                </TableRow>
+                  </DataTableCell>
+                  <DataTableCell>{dv.value || '—'}</DataTableCell>
+                </DataTableRow>
               ))}
-            </TableBody>
-          </Table>
+            </DataTableBody>
+          </DataTable>
         )}
- 
+
         {/* === Plan new visit === */}
         <Divider margin="12px 0" />
         <h4>Plan a Visit</h4>
- 
-        <Box display="flex" flexDirection="column" gap="8px" marginBottom="12px">
-          <label htmlFor="nextVisitDate" style={{ fontWeight: 500 }}>
-            Next Visit
-          </label>
- 
-          <input
-            id="nextVisitDate"
+
+        <Box display="flex" flexDirection="column" gap="12px" marginBottom="12px">
+          <InputField
+            label="Next Visit"
             type="date"
-            placeholder="YYYY-MM-DD"
-            lang="en"
             value={nextVisitDate}
-            onChange={(e) => {
-              setNextVisitDate(e.target.value)
+            onChange={({ value }) => {
+              setNextVisitDate(value)
               setFeedbackMessage('')
             }}
-            style={{
-              padding: '6px 10px',
-              border:
-                feedbackMessage && !feedbackMessage.includes('successfully')
-                  ? '1px solid red'
-                  : '1px solid #ccc',
-              borderRadius: '4px',
-              fontSize: '14px',
-              width: '200px',
-              margin: '12px',
-            }}
+            error={feedbackMessage && !feedbackMessage.includes('successfully')}
           />
- 
+
           {/* Inline validation or success message */}
           {feedbackMessage && (
-            <span
-              style={{
-                color: feedbackMessage.includes('successfully') ? 'green' : 'red',
-                fontSize: '13px',
-                fontWeight: 500,
-              }}
+            <AlertBar 
+              success={feedbackMessage.includes('successfully')}
+              warning={!feedbackMessage.includes('successfully')}
             >
               {feedbackMessage}
-            </span>
+            </AlertBar>
           )}
           {scheduleError && (
-            <span style={{ color: 'red', fontSize: '13px' }}>
+            <AlertBar critical>
               {scheduleError.message}
-            </span>
+            </AlertBar>
           )}
         </Box>
- 
+
         <Box marginTop="16px" display="flex" justifyContent="flex-end">
           <Button primary disabled={scheduling} onClick={handleSchedule}>
             {scheduling ? 'Scheduling…' : 'Plan New Visit'}
@@ -198,5 +183,3 @@ export function SchoolDetails({
     </Card>
   )
 }
- 
- 

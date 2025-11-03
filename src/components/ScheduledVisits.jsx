@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react'
 import { useDataQuery } from '@dhis2/app-runtime'
 import {
-  Table, TableHead, TableRowHead, TableCellHead,
-  TableBody, TableRow, TableCell, NoticeBox
+  DataTable,
+  DataTableHead,
+  DataTableBody,
+  DataTableRow,
+  DataTableCell,
+  DataTableColumnHeader,
+  NoticeBox,
 } from '@dhis2/ui'
-import './ScheduledVisits.css'   // ✅ add this line
- 
+import './ScheduledVisits.css'
+
 const scheduledQuery = {
   events: {
     resource: 'tracker/events',
@@ -18,7 +23,7 @@ const scheduledQuery = {
     },
   },
 }
- 
+
 const orgUnitsQuery = {
   orgs: {
     resource: 'organisationUnits',
@@ -29,7 +34,7 @@ const orgUnitsQuery = {
     }),
   },
 }
- 
+
 export default function ScheduledVisits({ onSelectScheduled }) {
   const { loading, error, data } = useDataQuery(scheduledQuery)
   const {
@@ -38,17 +43,17 @@ export default function ScheduledVisits({ onSelectScheduled }) {
     data: orgData,
     refetch: refetchOrgs,
   } = useDataQuery(orgUnitsQuery, { lazy: true })
- 
+
   const [orgNames, setOrgNames] = useState({})
-  const [selectedId, setSelectedId] = useState(null) // ✅ add selection state
- 
+  const [selectedId, setSelectedId] = useState(null)
+
   useEffect(() => {
     if (data?.events?.events?.length) {
       const orgIds = [...new Set(data.events.events.map(ev => ev.orgUnit))]
       if (orgIds.length > 0) refetchOrgs({ ids: orgIds })
     }
   }, [data, refetchOrgs])
- 
+
   useEffect(() => {
     if (orgData?.orgs?.organisationUnits) {
       const map = {}
@@ -56,39 +61,38 @@ export default function ScheduledVisits({ onSelectScheduled }) {
       setOrgNames(map)
     }
   }, [orgData])
- 
+
   const events = data?.events?.events || []
   const namesReady = Object.keys(orgNames).length > 0 || !events.length
- 
+
   if (loading || orgLoading) return <NoticeBox>Loading scheduled visits...</NoticeBox>
   if (error) return <NoticeBox error>{error.message}</NoticeBox>
   if (orgError) return <NoticeBox error>{orgError.message}</NoticeBox>
- 
+
   return (
-    <Table dense>
-      <TableHead>
-        <TableRowHead>
-          <TableCellHead>School</TableCellHead>
-          <TableCellHead>Date</TableCellHead>
-          <TableCellHead>Status</TableCellHead>
-        </TableRowHead>
-      </TableHead>
-      <TableBody>
+    <DataTable>
+      <DataTableHead>
+        <DataTableRow>
+          <DataTableColumnHeader>School</DataTableColumnHeader>
+          <DataTableColumnHeader>Date</DataTableColumnHeader>
+          <DataTableColumnHeader>Status</DataTableColumnHeader>
+        </DataTableRow>
+      </DataTableHead>
+
+      <DataTableBody>
         {!namesReady ? (
-          <TableRow>
-            <TableCell colSpan="3" style={{ textAlign: 'center' }}>
+          <DataTableRow>
+            <DataTableCell colSpan="3" align="center">
               Loading school names...
-            </TableCell>
-          </TableRow>
+            </DataTableCell>
+          </DataTableRow>
         ) : events.length ? (
           events.map(ev => {
             const isSelected = selectedId === ev.event
             return (
-              <TableRow
+              <DataTableRow
                 key={ev.event}
-                hover
-                className={isSelected ? 'selected-row' : ''}
-                style={{ cursor: 'pointer' }}
+                selected={isSelected}
                 onClick={() => {
                   setSelectedId(ev.event)
                   onSelectScheduled({
@@ -97,22 +101,20 @@ export default function ScheduledVisits({ onSelectScheduled }) {
                   })
                 }}
               >
-                <TableCell>{orgNames[ev.orgUnit] || ev.orgUnit}</TableCell>
-                <TableCell>{ev.scheduledAt?.split('T')[0]}</TableCell>
-                <TableCell>{ev.status}</TableCell>
-              </TableRow>
+                <DataTableCell>{orgNames[ev.orgUnit] || ev.orgUnit}</DataTableCell>
+                <DataTableCell>{ev.scheduledAt?.split('T')[0]}</DataTableCell>
+                <DataTableCell>{ev.status}</DataTableCell>
+              </DataTableRow>
             )
           })
         ) : (
-          <TableRow>
-            <TableCell colSpan="3" style={{ textAlign: 'center' }}>
+          <DataTableRow>
+            <DataTableCell colSpan="3" align="center">
               No scheduled visits found.
-            </TableCell>
-          </TableRow>
+            </DataTableCell>
+          </DataTableRow>
         )}
-      </TableBody>
-    </Table>
+      </DataTableBody>
+    </DataTable>
   )
 }
- 
- 

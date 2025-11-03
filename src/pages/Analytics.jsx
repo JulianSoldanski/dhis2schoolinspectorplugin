@@ -7,6 +7,10 @@ import {
     hasValue,
     number,
     composeValidators,
+    Box,
+    Card,
+    CenteredContent,
+    NoticeBox,
 } from '@dhis2/ui'
 
 import { useDataMutation } from '@dhis2/app-runtime'
@@ -14,11 +18,20 @@ import { useDataMutation } from '@dhis2/app-runtime'
 //Optional: charts comparing school performance over time
 
 export function Analytics(props) {
-
-
     return (
-        <div>
-            <h1>Optional: charts comparing school performance over time</h1>
-        </div>
+        <Box padding="24px">
+            <CenteredContent>
+                <Box maxWidth="1200px">
+                    <h1>Analytics</h1>
+                    <Card>
+                        <Box padding="16px">
+                            <NoticeBox title="Coming Soon">
+                                Optional: charts comparing school performance over time
+                            </NoticeBox>
+                        </Box>
+                    </Card>
+                </Box>
+            </CenteredContent>
+        </Box>
     )
 }
