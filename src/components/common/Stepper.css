@@ -1,0 +1,79 @@
+/* === Horizontal Step Progress Bar === */
+.steps {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.8rem;
+  position: relative;
+  width: 100%;
+  max-width: 700px;
+  margin-inline: auto;
+}
+
+.step-wrapper {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Connector line (gray by default) */
+.step-wrapper:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  width: 100%;
+  height: 3px;
+  background-color: #d0d0d0;
+  z-index: 0;
+  transition: background-color 0.3s ease;
+}
+
+/* Blue line fills only when a step is completed */
+.step-wrapper.completed:not(:last-child)::after {
+  background-color: #007bff;
+}
+
+/* Step circle */
+.step-badge {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #d0d0d0;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1rem;
+  z-index: 2;
+  transition: background 0.3s ease, transform 0.2s ease;
+}
+
+/* Active and completed colors */
+.step-wrapper.active .step-badge {
+  background: #007bff;
+  transform: scale(1.05);
+}
+
+.step-wrapper.completed .step-badge {
+  background: #28a745;
+}
+
+/* Step title */
+.step-title {
+  margin-top: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #333;
+}
+
+/* Hover (clickable steps) */
+.step-wrapper.clickable .step-badge:hover {
+  transform: scale(1.1);
+  filter: brightness(1.1);
+  cursor: pointer;
+}

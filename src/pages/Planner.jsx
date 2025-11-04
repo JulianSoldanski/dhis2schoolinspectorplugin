@@ -8,8 +8,9 @@ import {
   Divider,
 } from "@dhis2/ui"
 import { useDataQuery, useDataMutation } from "@dhis2/app-runtime"
-import { ClusterTable } from "../components/ClusterTable"
-import { SchoolDetails } from "../components/SchoolDetails"
+import { ClusterTable } from "../components/school/ClusterTable"
+import { SchoolDetails } from "../components/school/SchoolDetails"
+import { LoadingErrorWrapper } from "../components/common/LoadingErrorWrapper"
 import "./Planner.css"
  
 // === DHIS2 Tracker Program configuration ===
@@ -103,15 +104,7 @@ export function Planner() {
       setSelectedCluster(clusterList[0].id)
     }
   }, [data])
- 
-  if (loading) return <NoticeBox>Loading Region 1 data...</NoticeBox>
-  if (error)
-    return (
-      <NoticeBox error title="Error loading data">
-        {error.message}
-      </NoticeBox>
-    )
- 
+
   // === Extract events array safely ===
   const events = Array.isArray(data?.events?.events)
   ? data.events.events
@@ -169,11 +162,17 @@ export function Planner() {
       lastEvent: inspection?.dataValues || [], // ✅ pass to details
     }
   })
- 
+
   return (
-    <Box className="content-panel">
-      <Card>
-        <Box padding="16px">
+    <LoadingErrorWrapper 
+      loading={loading} 
+      error={error}
+      loadingMessage="Loading Region 1 data..."
+      errorTitle="Error loading data"
+    >
+      <Box className="content-panel">
+        <Card>
+          <Box padding="16px">
           <h2 style={{ margin: "12px", textAlign: "center" }}>
             School Visit Planner
           </h2>
@@ -236,6 +235,7 @@ export function Planner() {
         </Box>
       </Card>
     </Box>
+    </LoadingErrorWrapper>
   )
 }
  

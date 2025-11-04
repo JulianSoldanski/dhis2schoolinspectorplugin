@@ -1,7 +1,7 @@
 import React from 'react'
 import { Box, CenteredContent } from '@dhis2/ui'
 import './Home.css'
-import DashboardCard from '../components/cards/DashboardCard.jsx'
+import DashboardCard from '../components/layout/DashboardCard.jsx'
 
 export function Home({ activePageHandler }) {
     return (

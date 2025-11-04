@@ -2,9 +2,12 @@ import React, { useState, useEffect } from 'react'
 import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../utils/validation'
-import SchoolSelector from '../components/SchoolSelector'
-import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, CircularLoader, CenteredContent, NoticeBox, Card, Help, Chip, Box } from '@dhis2/ui'
-import ScheduledVisits from '../components/ScheduledVisits'
+import SchoolSelector from '../components/school/SchoolSelector'
+import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, Card, Chip, Box } from '@dhis2/ui'
+import ScheduledVisits from '../components/visits/ScheduledVisits'
+import { Stepper } from '../components/common/Stepper'
+import { LoadingErrorWrapper } from '../components/common/LoadingErrorWrapper'
+import { SchoolInfoCard } from '../components/school/SchoolInfoCard'
  
  
 const userQuery = { me: { resource: 'me' } }
@@ -244,65 +247,29 @@ export function InspectionForm() {
       comments: '',
     }))
   }
- 
-  if (userLoading) return (
-    <CenteredContent>
-      <CircularLoader />
-    </CenteredContent>
-  )
-  
-  if (userError) return (
-    <CenteredContent>
-      <NoticeBox error title="Error loading user">
-        {userError.message}
-      </NoticeBox>
-    </CenteredContent>
-  )
- 
-  // ...imports and state/hooks unchanged
- 
+
+  // Define stepper configuration
+  const stepperSteps = [
+    { label: 'Select School', clickable: true },
+    { label: 'Inspection Details', clickable: !!organisationUnit },
+    { label: 'Review & Confirm', clickable: step >= 3 },
+    { label: 'Submitted', clickable: step === 4 },
+  ]
+
   return (
-    <div className="form-container">
-      <h2>School Inspection</h2>
- 
-      {/* --- Top stepper (clickable) --- */}
-      {/* --- Horizontal Step Progress --- */}
-      <div className="steps">
-        <div
-          className={`step-wrapper ${step > 1 ? 'completed' : ''} ${step === 1 ? 'active' : ''} clickable`}
-          onClick={() => setStep(1)}
-        >
-          <div className="step-badge">1</div>
-          <div className="step-title">Select School</div>
-        </div>
- 
-        <div
-          className={`step-wrapper ${step > 2 ? 'completed' : ''} ${step === 2 ? 'active' : ''} ${organisationUnit ? 'clickable' : ''}`}
-          onClick={() => organisationUnit && setStep(2)}
-          style={{ pointerEvents: organisationUnit ? 'auto' : 'none', opacity: organisationUnit ? 1 : 0.5 }}
-        >
-          <div className="step-badge">2</div>
-          <div className="step-title">Inspection Details</div>
-        </div>
- 
-        <div
-          className={`step-wrapper ${step > 3 ? 'completed' : ''} ${step === 3 ? 'active' : ''} ${step >= 3 ? 'clickable' : ''}`}
-          onClick={() => step >= 3 && setStep(3)}
-          style={{ pointerEvents: step >= 3 ? 'auto' : 'none', opacity: step >= 3 ? 1 : 0.5 }}
-        >
-          <div className="step-badge">3</div>
-          <div className="step-title">Review & Confirm</div>
-        </div>
- 
-        <div
-          className={`step-wrapper ${step === 4 ? 'active' : ''}`}
-          onClick={() => step === 4 && setStep(4)}
-          style={{ pointerEvents: step === 4 ? 'auto' : 'none', opacity: step === 4 ? 1 : 0.5 }}
-        >
-          <div className="step-badge">4</div>
-          <div className="step-title">Submitted</div>
-        </div>
-      </div>
+    <LoadingErrorWrapper 
+      loading={userLoading} 
+      error={userError}
+      errorTitle="Error loading user"
+    >
+      <div className="form-container">
+        <h2>School Inspection</h2>
+
+        <Stepper 
+          currentStep={step} 
+          steps={stepperSteps} 
+          onStepClick={setStep}
+        />
  
  
       {/* ========== STEP 1: Select school ========== */}
@@ -384,32 +351,19 @@ export function InspectionForm() {
                 />
               </div>
             )}
- 
-            {/* --- INFO CARD (shared for both tabs, shown only when a school is selected) --- */}
-            {organisationUnit && (
-              <Card className="school-info-card" style={{ marginTop: '1rem' }}>
-                <Box padding="16px">
-                  <h4>{organisationUnit.name}</h4>
-                  <p><strong>ID:</strong> {organisationUnit.id}</p>
-                  {organisationUnit.path && <p><strong>Path:</strong> {organisationUnit.path}</p>}
-                  {organisationUnit.level && <p><strong>Level:</strong> {organisationUnit.level}</p>}
-                  <Box display="flex" alignItems="center" gap="8px" marginTop="8px">
-                    <Chip>School details loaded successfully</Chip>
-                  </Box>
-                  <Button
-                    primary
-                    onClick={() => setStep(2)}
-                    style={{ marginTop: '12px' }}
-                  >
-                    Continue to Step 2 →
-                  </Button>
-                </Box>
-              </Card>
-            )}
+
+            {/* --- School Info Card --- */}
+            <SchoolInfoCard 
+              school={organisationUnit}
+              onContinue={() => setStep(2)}
+              continueButtonLabel="Continue to Step 2 →"
+            />
           </div>
         </div>
       )}
-
+ 
+ 
+ 
       {/* ========== STEP 2: Inspection details ========== */}
       <div className={`step-container ${step === 2 ? 'active' : ''}`}>
         <Card className="section-card">
@@ -605,9 +559,8 @@ export function InspectionForm() {
         </Card>
       </div>
     </div>
+    </LoadingErrorWrapper>
   )
- 
- 
 }
  
  
