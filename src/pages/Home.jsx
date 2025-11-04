@@ -1,0 +1,46 @@
+import React from 'react'
+import { Box, CenteredContent } from '@dhis2/ui'
+import './Home.css'
+import DashboardCard from '../components/layout/DashboardCard.jsx'
+
+export function Home({ activePageHandler }) {
+    return (
+        <Box className="home-outer-box">
+            <CenteredContent>
+                <Box className="home-inner-box">
+                    <div className="home-header">
+                        <h1>Welcome, Inspector</h1>
+                        <h2>Manage school inspections and improve education quality in Edutopia</h2>
+                    </div>
+
+                    <div className="home-grid">
+                        <DashboardCard
+                            title="Inspection Form"
+                            description="Register school inspection data with DHIS2 event program"
+                            buttonLabel="Start Collection"
+                            onButtonClick={() => activePageHandler('Inspection Form')}
+                        />
+
+                        <DashboardCard
+                            title="Plan School Visits"
+                            description="View schools needing inspection and plan your visits"
+                            buttonLabel="Plan Visits"
+                            onButtonClick={() => activePageHandler('Visit Planner')}
+                        />
+
+                        <DashboardCard
+                            title="Recent Inspections"
+                            description="View recently completed inspections"
+                            stats="6 inspections completed"
+                        />
+
+                        <DashboardCard
+                            title="Hello peepz"
+                            description="Don't know if this one is needed"
+                        />
+                    </div>
+                </Box>
+            </CenteredContent>
+        </Box>
+    )
+}

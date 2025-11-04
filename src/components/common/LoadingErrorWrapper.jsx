@@ -1,0 +1,40 @@
+import React from 'react'
+import { CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
+
+/**
+ * LoadingErrorWrapper - A reusable wrapper for handling loading and error states
+ * 
+ * @param {boolean} loading - Whether data is loading
+ * @param {object} error - Error object if error occurred
+ * @param {string} loadingMessage - Optional custom loading message
+ * @param {string} errorTitle - Optional custom error title
+ * @param {React.ReactNode} children - Content to render when not loading and no error
+ */
+export function LoadingErrorWrapper({ 
+  loading, 
+  error, 
+  loadingMessage = 'Loading...', 
+  errorTitle = 'Error loading data',
+  children 
+}) {
+  if (loading) {
+    return (
+      <CenteredContent>
+        <CircularLoader />
+        {loadingMessage && <p style={{ marginTop: '1rem' }}>{loadingMessage}</p>}
+      </CenteredContent>
+    )
+  }
+
+  if (error) {
+    return (
+      <CenteredContent>
+        <NoticeBox error title={errorTitle}>
+          {error.message || 'An unexpected error occurred'}
+        </NoticeBox>
+      </CenteredContent>
+    )
+  }
+
+  return <>{children}</>
+}

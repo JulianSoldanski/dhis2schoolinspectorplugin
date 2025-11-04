@@ -2,18 +2,16 @@ import React from "react";
 import classes from "./App.module.css";
 import { useState } from "react";
 
-import { Browse } from "./pages/Browse.jsx";
-import { Insert } from "./pages/Insert.jsx";
+import { InspectionForm } from './pages/InspectionForm.jsx'
+import { Home } from "./pages/Home.jsx";
 import { Navigation } from "./Navigation.jsx";
 import {Planner} from "./pages/Planner.jsx";
-import {ResourceCount} from "./pages/ResourceCount.jsx";
 import {Analytics} from "./pages/Analytics.jsx";
-import Test from "./pages/Test.jsx";
 
 //Main app component (routing, layout)
 
 function MyApp() {
-  const [activePage, setActivePage] = useState("Browse");
+  const [activePage, setActivePage] = useState("Home");
 
   function activePageHandler(page) {
     setActivePage(page);
@@ -28,12 +26,10 @@ function MyApp() {
         />
       </div>
       <div className={classes.right}>
-  {activePage === "Browse" && <Browse />}
-  {activePage === "Insert" && <Insert />}
-  {activePage === "Test" && <Test />}
-  {activePage === "Planner" && <Planner />}
-  {activePage === "ResourceCount" && <ResourceCount />}
-  {activePage === "Analytics" && <Analytics />}
+        {activePage === "Home" && <Home activePageHandler={activePageHandler} />}
+        {activePage === "Inspection Form" && <InspectionForm />}
+        {activePage === "Visit Planner" && <Planner />}
+        {activePage === "Analytics" && <Analytics />}
       </div>
     </div>
   );

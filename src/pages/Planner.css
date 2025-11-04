@@ -1,0 +1,151 @@
+.content-panel {
+  width: 70%;
+  margin: 0 auto; /* center the panel horizontally within its parent */
+}
+ 
+/* === WRAPPER / LAYOUT === */
+.planner-wrapper {
+  background: #fff;
+  border-radius: 8px;
+  padding: 16px;
+}
+ 
+.planner-title {
+  font-weight: 600;
+  margin-bottom: 0.8rem;
+}
+ 
+.cluster-select {
+  margin-bottom: 1rem;
+}
+ 
+.planner-content {
+  display: flex;
+  /* gap: 1rem; */
+  align-items: flex-start;
+}
+ 
+/* === LEFT TABLE PANEL === */
+.table-card {
+  flex: 2;
+  max-height: 70vh;
+  overflow-y: auto;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  background: #fff;
+  transition: box-shadow 0.2s ease;
+  margin: 5px;
+}
+ 
+.table-card:hover {
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+ 
+/* === RIGHT DETAILS PANEL === */
+.details-panel {
+  flex: 1;
+  min-width: 300px;
+  background: #fafbfc;
+  border-left: 1px solid #ddd;
+  border-radius: 6px;
+  transition: all 0.3s ease;
+  padding: 12px;
+  margin: 5px;
+  max-height: 70vh;         /* ✅ same as table-card height */
+  overflow-y: auto;         /* ✅ make scrollable */
+  scrollbar-width: thin;    /* modern browsers */
+  scrollbar-color: #ccc #f4f4f4;
+}
+ 
+.details-panel::-webkit-scrollbar {
+  width: 8px;
+}
+ 
+.details-panel::-webkit-scrollbar-thumb {
+  background-color: #bbb;
+  border-radius: 4px;
+}
+ 
+/* === TABLE ROW INTERACTION === */
+.clickable-row {
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+ 
+.clickable-row:hover {
+  background: #f4f6fa;
+}
+ 
+.clickable-row.active {
+  background: #e8f0fe;
+  border-left: 3px solid #1976d2;
+}
+ 
+/* === TEXT HELPERS === */
+.muted {
+  color: #666;
+  font-size: 14px;
+}
+ 
+ 
+/* Optional gentle override for label appearance */
+.cluster-label label {
+  font-size: 1rem !important;       /* slightly larger (default ~0.875rem) */
+  font-weight: 600 !important;      /* bold for better hierarchy */
+  margin-bottom: 0.5rem !important; /* extra space below label */
+  color: #333 !important;           /* DHIS2-compatible dark gray */
+ 
+}
+.cluster-container {
+  margin-left: 10px !important;
+  margin-bottom: 16px !important;
+}
+ 
+ 
+/* .close-btn {
+  position: absolute !important;
+  top: -4px;
+  right: -4px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 2px !important;
+  min-width: 0 !important;
+  margin: 20px !important;
+}
+ 
+.close-btn:hover {
+  background: #f1f1f1 !important;
+  border-radius: 50% !important;
+} */
+ 
+.close-btn {
+  position: absolute !important;
+  top: -4px;
+  right: -4px;
+  background: #d32f2f !important; /* DHIS2 red tone */
+  border: none !important;
+  color: white !important;
+  border-radius: 20% !important;
+  padding: 4px !important;
+  min-width: 0 !important;
+  box-shadow: none !important;
+  transition: background 0.2s ease;
+  margin: 20px !important;
+}
+ 
+.close-btn:hover {
+  background: #910e0e !important; /* darker red on hover */
+}
+ 
+/* === STICKY TABLE HEADER === */
+.table-card thead tr th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background-color: #f1f5f9; /* soft gray background */
+  color: #111827;           /* dark readable text */
+  font-weight: 600;
+  border-bottom: 2px solid #d1d5db; /* subtle divider line */
+}
+ 
