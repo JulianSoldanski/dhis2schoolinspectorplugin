@@ -3,7 +3,7 @@ import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../utils/validation'
 import SchoolSelector from '../components/school/SchoolSelector'
-import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, Card, Chip, Box } from '@dhis2/ui'
+import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, Card, Chip, Box, DataTable, DataTableBody, DataTableRow, DataTableCell, Divider, IconAdd24 } from '@dhis2/ui'
 import ScheduledVisits from '../components/visits/ScheduledVisits'
 import { Stepper } from '../components/common/Stepper'
 import { LoadingErrorWrapper } from '../components/common/LoadingErrorWrapper'
@@ -38,12 +38,13 @@ export function InspectionForm() {
     schoolName: '',
     inspectorName: '',
     visitDate: '',
-    numberOfSeats: '',
+    numberOfChairs: '',
+    numberOfTables: '',
     numberOfTextbooks: '',
     numberOfClassrooms: '',
-    toiletsTeachers: '',
-    toiletsBoys: '',
-    toiletsGirls: '',
+    toiletsMale: '',
+    toiletsFemale: '',
+    toiletsUnisex: '',
     numberOfFemaleStudents: '',
     numberOfMaleStudents: '',
     numberOfFemaleTeachers: '',
@@ -59,6 +60,69 @@ export function InspectionForm() {
   const [popupMessage, setPopupMessage] = useState(null)
   // === Step control ===
   // use `step` state (declared above) to control the wizard; remove redundant currentStep
+ 
+  // === Textbooks by Grade: grades -> subjects -> textbooks ===
+  const [grades, setGrades] = useState([])
+
+  // Helpers for textbooks breakdown
+  const parseIntOrZero = (value) => Number.parseInt(value ?? '', 10) || 0
+  const gradeTotal = (grade) =>
+    (grade?.subjects || []).reduce((sum, subject) => sum + parseIntOrZero(subject.textbooks), 0)
+  const totalTextbooksAllGrades = grades.reduce((sum, g) => sum + gradeTotal(g), 0)
+
+  const addGrade = () =>
+    setGrades((prev) => [
+      ...prev,
+      { id: Date.now() + Math.random(), name: '', subjects: [] },
+    ])
+
+  const updateGradeName = (gradeIndex, name) =>
+    setGrades((prev) => prev.map((g, i) => (i === gradeIndex ? { ...g, name } : g)))
+
+  const addSubject = (gradeIndex) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              subjects: [
+                ...g.subjects,
+                { id: Date.now() + Math.random(), name: '', textbooks: '' },
+              ],
+            }
+          : g
+      )
+    )
+
+  const updateSubject = (gradeIndex, subjectIndex, field, value) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              subjects: g.subjects.map((s, j) =>
+                j === subjectIndex ? { ...s, [field]: value } : s
+              ),
+            }
+          : g
+      )
+    )
+
+  // Totals for learners/teachers/toilets
+  const totalLearners =
+    parseIntOrZero(formData.numberOfMaleStudents) +
+    parseIntOrZero(formData.numberOfFemaleStudents)
+  const totalTeachers =
+    parseIntOrZero(formData.numberOfMaleTeachers) +
+    parseIntOrZero(formData.numberOfFemaleTeachers)
+  const totalToilets =
+    parseIntOrZero(formData.toiletsMale) +
+    parseIntOrZero(formData.toiletsFemale) +
+    parseIntOrZero(formData.toiletsUnisex)
+
+  const totalSeatsDesks =
+    parseIntOrZero(formData.numberOfChairs) +
+    parseIntOrZero(formData.numberOfTables)
  
  
   const { data: userData, loading: userLoading, error: userError } = useDataQuery(userQuery)
@@ -95,14 +159,14 @@ export function InspectionForm() {
     if (!formData.visitDate)
       e.visitDate = 'Visit Date is required'
  
-    // ✅ Validate all numeric fields dynamically
+    // ✅ Validate all numeric fields dynamically (textbooks derived from breakdown)
     const numberFields = [
-      ['numberOfSeats', 'Number of Seats'],
-      ['numberOfTextbooks', 'Number of Textbooks'],
+      ['numberOfChairs', 'Number of Chairs'],
+      ['numberOfTables', 'Number of Tables'],
       ['numberOfClassrooms', 'Number of Classrooms'],
-      ['toiletsTeachers', 'Toilets for Teachers'],
-      ['toiletsBoys', 'Toilets for Boys'],
-      ['toiletsGirls', 'Toilets for Girls'],
+      ['toiletsMale', 'Toilets (Male)'],
+      ['toiletsFemale', 'Toilets (Female)'],
+      ['toiletsUnisex', 'Toilets (Unisex)'],
       ['numberOfFemaleStudents', 'Number of Female Students'],
       ['numberOfMaleStudents', 'Number of Male Students'],
       ['numberOfFemaleTeachers', 'Number of Female Teachers'],
@@ -115,12 +179,35 @@ export function InspectionForm() {
       }
     })
  
+    // Textbooks total is derived from breakdown; no manual requirement
+ 
     if (!validateTextInput(formData.resourceCondition))
       e.resourceCondition = 'Resource Condition is required'
  
     setErrors(e)
     return validateNoErrors(e)
   }
+ 
+  // Build data values array, injecting textbooks total and JSON breakdown in comments
+  const buildDataValues = (data, textbooksTotal, textbooksJson) => [
+    { dataElement: 'CwCO0onUS3i', value: String(totalSeatsDesks) },
+    { dataElement: 'USYxhF6H5FR', value: textbooksTotal },
+    { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms },
+    { dataElement: 'QXcKg7GSr4e', value: data.toiletsMale },
+    { dataElement: 'OGmIo4kFUYr', value: data.toiletsFemale },
+    { dataElement: 'I13NTyLrHBm', value: data.toiletsUnisex },
+    { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents },
+    { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
+    { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
+    { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
+    { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
+    {
+      dataElement: 'jp4yPOLBL9V',
+      value: (data.comments || '').trim().length
+        ? `${data.comments}\n\n[TextbookBreakdown] ${textbooksJson}`
+        : `[TextbookBreakdown] ${textbooksJson}`,
+    },
+  ]
  
   const formatData = data => ({
     events: [
@@ -130,20 +217,20 @@ export function InspectionForm() {
         orgUnit: data.orgUnit,
         eventDate: new Date(data.visitDate).toISOString().split('T')[0],
         status: 'COMPLETED',
-        dataValues: [
-          { dataElement: 'CwCO0onUS3i', value: data.numberOfSeats },
-          { dataElement: 'USYxhF6H5FR', value: data.numberOfTextbooks },
-          { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms },
-          { dataElement: 'I13NTyLrHBm', value: data.toiletsTeachers },
-          { dataElement: 'QXcKg7GSr4e', value: data.toiletsBoys },
-          { dataElement: 'OGmIo4kFUYr', value: data.toiletsGirls },
-          { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents },
-          { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
-          { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
-          { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
-          { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
-          { dataElement: 'jp4yPOLBL9V', value: data.comments },
-        ],
+        dataValues: buildDataValues(
+          data,
+          String(totalTextbooksAllGrades),
+          JSON.stringify(
+            grades.map((g) => ({
+              grade: g.name,
+              subjects: (g.subjects || []).map((s) => ({
+                name: s.name,
+                textbooks: parseIntOrZero(s.textbooks),
+              })),
+              total: gradeTotal(g),
+            }))
+          )
+        ),
       },
     ],
   })
@@ -174,6 +261,19 @@ export function InspectionForm() {
  
   const handleSubmit = async () => {
     try {
+      const textbooksTotal = String(totalTextbooksAllGrades)
+
+      const textbooksJson = JSON.stringify(
+        grades.map((g) => ({
+          grade: g.name,
+          subjects: (g.subjects || []).map((s) => ({
+            name: s.name,
+            textbooks: parseIntOrZero(s.textbooks),
+          })),
+          total: gradeTotal(g),
+        }))
+      )
+
       if (selectedScheduledEvent) {
         // 🟦 Update existing scheduled event instead of creating a new one
         const payload = {
@@ -185,20 +285,11 @@ export function InspectionForm() {
               orgUnit: formData.orgUnit,
               occurredAt: new Date(formData.visitDate).toISOString(),
               status: 'COMPLETED',
-              dataValues: [
-                { dataElement: 'CwCO0onUS3i', value: formData.numberOfSeats },
-                { dataElement: 'USYxhF6H5FR', value: formData.numberOfTextbooks },
-                { dataElement: 'ya5SyA5hej4', value: formData.numberOfClassrooms },
-                { dataElement: 'I13NTyLrHBm', value: formData.toiletsTeachers },
-                { dataElement: 'QXcKg7GSr4e', value: formData.toiletsBoys },
-                { dataElement: 'OGmIo4kFUYr', value: formData.toiletsGirls },
-                { dataElement: 'I6aqhOJ2rDV', value: formData.numberOfFemaleStudents },
-                { dataElement: 'cHMygNmoXlN', value: formData.numberOfMaleStudents },
-                { dataElement: 'GeTJ7TuFmKX', value: formData.numberOfFemaleTeachers },
-                { dataElement: 'L5oQRCt1xPF', value: formData.numberOfMaleTeachers },
-                { dataElement: 'uH2ofT86Sbd', value: formData.resourceCondition },
-                { dataElement: 'jp4yPOLBL9V', value: formData.comments },
-              ],
+              dataValues: buildDataValues(
+                formData,
+                textbooksTotal,
+                textbooksJson
+              ),
             },
           ],
         }
@@ -207,7 +298,7 @@ export function InspectionForm() {
         setServerMessage('✅ Scheduled visit updated and marked as completed.')
       } else {
         // 🟩 Create a new event normally
-        const payload = formatData(formData)
+        const payload = formatData({ ...formData, numberOfTextbooks: textbooksTotal })
         await createEvent({ payload })
         setServerMessage('✅ New inspection submitted successfully.')
       }
@@ -233,12 +324,13 @@ export function InspectionForm() {
       orgUnit: '',
       schoolName: '',
       visitDate: '',
-      numberOfSeats: '',
+      numberOfChairs: '',
+      numberOfTables: '',
       numberOfTextbooks: '',
       numberOfClassrooms: '',
-      toiletsTeachers: '',
-      toiletsBoys: '',
-      toiletsGirls: '',
+      toiletsMale: '',
+      toiletsFemale: '',
+      toiletsUnisex: '',
       numberOfFemaleStudents: '',
       numberOfMaleStudents: '',
       numberOfFemaleTeachers: '',
@@ -372,6 +464,7 @@ export function InspectionForm() {
               <Chip>{formData.schoolName || 'No school selected'}</Chip>
             </Box>
  
+          {/* Top meta */}
           <InputField
             label="Inspector Name"
             value={formData.inspectorName}
@@ -379,7 +472,6 @@ export function InspectionForm() {
             error={!!errors.inspectorName}
             validationText={errors.inspectorName}
           />
- 
           <InputField
             label="Visit Date"
             type="date"
@@ -389,29 +481,182 @@ export function InspectionForm() {
             validationText={errors.visitDate}
           />
  
-          {[
-            ['numberOfSeats', 'Number of Seats'],
-            ['numberOfTextbooks', 'Number of Textbooks'],
-            ['numberOfClassrooms', 'Number of Classrooms'],
-            ['toiletsTeachers', 'Toilets for Teachers'],
-            ['toiletsBoys', 'Toilets for Boys'],
-            ['toiletsGirls', 'Toilets for Girls'],
-            ['numberOfFemaleStudents', 'Number of Female Students'],
-            ['numberOfMaleStudents', 'Number of Male Students'],
-            ['numberOfFemaleTeachers', 'Number of Female Teachers'],
-            ['numberOfMaleTeachers', 'Number of Male Teachers'],
-          ].map(([key, label]) => (
+          {/* Student Enrollment */}
+          <h4 className="sub-header">Student Enrollment</h4>
+          <p className="muted-help">Current number of learners at the school</p>
+          <div className="grid-2">
             <InputField
-              key={key}
-              label={label}
+              label="Male Students"
               type="number"
               min="0"
-              value={formData[key]}
-              onChange={({ value }) => setFormData({ ...formData, [key]: value })}
-              error={!!errors[key]}
-              validationText={errors[key]}
+              value={formData.numberOfMaleStudents}
+              onChange={({ value }) => setFormData({ ...formData, numberOfMaleStudents: value })}
+              error={!!errors.numberOfMaleStudents}
+              validationText={errors.numberOfMaleStudents}
             />
-          ))}
+            <InputField
+              label="Female Students"
+              type="number"
+              min="0"
+              value={formData.numberOfFemaleStudents}
+              onChange={({ value }) => setFormData({ ...formData, numberOfFemaleStudents: value })}
+              error={!!errors.numberOfFemaleStudents}
+              validationText={errors.numberOfFemaleStudents}
+            />
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Number of Learners:</span>
+            <span className="banner-count-right">{totalLearners}</span>
+          </div>
+
+          {/* Teaching Staff */}
+          <h4 className="sub-header">Teaching Staff</h4>
+          <p className="muted-help">Number of active teachers at the school</p>
+          <div className="grid-2">
+            <InputField
+              label="Male Teachers"
+              type="number"
+              min="0"
+              value={formData.numberOfMaleTeachers}
+              onChange={({ value }) => setFormData({ ...formData, numberOfMaleTeachers: value })}
+              error={!!errors.numberOfMaleTeachers}
+              validationText={errors.numberOfMaleTeachers}
+            />
+            <InputField
+              label="Female Teachers"
+              type="number"
+              min="0"
+              value={formData.numberOfFemaleTeachers}
+              onChange={({ value }) => setFormData({ ...formData, numberOfFemaleTeachers: value })}
+              error={!!errors.numberOfFemaleTeachers}
+              validationText={errors.numberOfFemaleTeachers}
+            />
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Number of Teachers:</span>
+            <span className="banner-count-right">{totalTeachers}</span>
+          </div>
+
+          {/* School Resources */}
+          <h4 className="sub-header">School Resources</h4>
+          <p className="muted-help">Current physical resources available</p>
+          <div className="grid-2">
+            <InputField
+              label="Number of Classrooms"
+              type="number"
+              min="0"
+              value={formData.numberOfClassrooms}
+              onChange={({ value }) => setFormData({ ...formData, numberOfClassrooms: value })}
+              error={!!errors.numberOfClassrooms}
+              validationText={errors.numberOfClassrooms}
+            />
+            <InputField
+              label="Number of Chairs"
+              type="number"
+              min="0"
+              value={formData.numberOfChairs}
+              onChange={({ value }) => setFormData({ ...formData, numberOfChairs: value })}
+              error={!!errors.numberOfChairs}
+              validationText={errors.numberOfChairs}
+            />
+          </div>
+          <div className="grid-2">
+            <InputField
+              label="Number of Tables"
+              type="number"
+              min="0"
+              value={formData.numberOfTables}
+              onChange={({ value }) => setFormData({ ...formData, numberOfTables: value })}
+              error={!!errors.numberOfTables}
+              validationText={errors.numberOfTables}
+            />
+          </div>
+          <div className="grid-3">
+            <InputField
+              label="Toilets (Male)"
+              type="number"
+              min="0"
+              value={formData.toiletsMale}
+              onChange={({ value }) => setFormData({ ...formData, toiletsMale: value })}
+              error={!!errors.toiletsMale}
+              validationText={errors.toiletsMale}
+            />
+            <InputField
+              label="Toilets (Female)"
+              type="number"
+              min="0"
+              value={formData.toiletsFemale}
+              onChange={({ value }) => setFormData({ ...formData, toiletsFemale: value })}
+              error={!!errors.toiletsFemale}
+              validationText={errors.toiletsFemale}
+            />
+            <InputField
+              label="Toilets (Unisex)"
+              type="number"
+              min="0"
+              value={formData.toiletsUnisex}
+              onChange={({ value }) => setFormData({ ...formData, toiletsUnisex: value })}
+              error={!!errors.toiletsUnisex}
+              validationText={errors.toiletsUnisex}
+            />
+          </div>
+
+          {/* === Textbooks by Grade === */}
+          <h4 className="sub-header">Textbooks by Grade</h4>
+          <p className="muted-help">Add grades and record textbook counts per subject</p>
+          <div className="textbooks-box">
+            {grades.map((g, gi) => (
+              <div key={g.id} className="grade-card">
+                <div className="grid-2">
+                  <InputField
+                    label="Grade"
+                    placeholder="e.g., 1, 2, 3…"
+                    value={g.name}
+                    onChange={({ value }) => updateGradeName(gi, value)}
+                  />
+                </div>
+                <div className="subjects-box">
+                  <DataTable>
+                    <DataTableBody>
+                      {(g.subjects || []).map((s, si) => (
+                        <DataTableRow key={s.id}>
+                          <DataTableCell>
+                            <InputField
+                              label="Subject name (e.g., English, Math)"
+                              value={s.name}
+                              onChange={({ value }) => updateSubject(gi, si, 'name', value)}
+                            />
+                          </DataTableCell>
+                          <DataTableCell>
+                            <InputField
+                              label="Textbooks"
+                              type="number"
+                              min="0"
+                              value={s.textbooks}
+                              onChange={({ value }) => updateSubject(gi, si, 'textbooks', value)}
+                            />
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                  <div className="subjects-footer-row">
+                    <Button small icon={<IconAdd24 />} onClick={() => addSubject(gi)}>Add Subject</Button>
+                  </div>
+                </div>
+                <div className="grade-total">Grade {g.name || '—'} Total: {gradeTotal(g)} textbooks</div>
+              </div>
+            ))}
+            <div className="textbooks-footer-row">
+              <Button small icon={<IconAdd24 />} onClick={addGrade}>Add Grade</Button>
+            </div>
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Textbooks Across All Grades:</span>
+            <span className="banner-count-right">{totalTextbooksAllGrades} textbooks</span>
+          </div>
+
+          {/* Textbooks total derived automatically */}
  
           <InputField
             label="Resource Condition"
@@ -442,7 +687,7 @@ export function InspectionForm() {
                 }}
                 disabled={!organisationUnit}
               >
-                Review
+                Continue to Action Points
               </Button>
             </ButtonStrip>
           </div>
@@ -475,9 +720,9 @@ export function InspectionForm() {
             <p><b>Date:</b> {formData.visitDate}</p>
             <hr />
             <p><b>Classrooms:</b> {formData.numberOfClassrooms}</p>
-            <p><b>Seats:</b> {formData.numberOfSeats}</p>
-            <p><b>Textbooks:</b> {formData.numberOfTextbooks}</p>
-            <p><b>Toilets (T/B/G):</b> {formData.toiletsTeachers} / {formData.toiletsBoys} / {formData.toiletsGirls}</p>
+            <p><b>Chairs/Tables:</b> {formData.numberOfChairs} / {formData.numberOfTables} (Total {totalSeatsDesks})</p>
+            <p><b>Textbooks:</b> {totalTextbooksAllGrades}</p>
+            <p><b>Toilets (M/F/U):</b> {formData.toiletsMale} / {formData.toiletsFemale} / {formData.toiletsUnisex}</p>
             <p><b>Students (F/M):</b> {formData.numberOfFemaleStudents} / {formData.numberOfMaleStudents}</p>
             <p><b>Teachers (F/M):</b> {formData.numberOfFemaleTeachers} / {formData.numberOfMaleTeachers}</p>
             <p><b>Resource Condition:</b> {formData.resourceCondition}</p>
@@ -536,12 +781,13 @@ export function InspectionForm() {
                   orgUnit: '',
                   schoolName: '',
                   visitDate: '',
-                  numberOfSeats: '',
+                  numberOfChairs: '',
+                  numberOfTables: '',
                   numberOfTextbooks: '',
                   numberOfClassrooms: '',
-                  toiletsTeachers: '',
-                  toiletsBoys: '',
-                  toiletsGirls: '',
+                  toiletsMale: '',
+                  toiletsFemale: '',
+                  toiletsUnisex: '',
                   numberOfFemaleStudents: '',
                   numberOfMaleStudents: '',
                   numberOfFemaleTeachers: '',
