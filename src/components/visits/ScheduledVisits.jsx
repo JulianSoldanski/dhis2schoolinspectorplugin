@@ -9,40 +9,17 @@ import {
   DataTableColumnHeader,
   NoticeBox,
 } from '@dhis2/ui'
+import { scheduledEventsQuery, orgUnitsByIdsQuery } from '../../api/queries'
 import './ScheduledVisits.css'
 
-const scheduledQuery = {
-  events: {
-    resource: 'tracker/events',
-    params: {
-      program: 'UxK2o06ScIe',
-      status: 'SCHEDULE',
-      order: 'scheduledAt:asc',
-      fields: 'event,orgUnit,scheduledAt,status',
-      skipPaging: true,
-    },
-  },
-}
-
-const orgUnitsQuery = {
-  orgs: {
-    resource: 'organisationUnits',
-    params: ({ ids }) => ({
-      filter: `id:in:[${ids.join(',')}]`,
-      fields: 'id,name',
-      paging: false,
-    }),
-  },
-}
-
 export default function ScheduledVisits({ onSelectScheduled }) {
-  const { loading, error, data } = useDataQuery(scheduledQuery)
+  const { loading, error, data } = useDataQuery(scheduledEventsQuery)
   const {
     loading: orgLoading,
     error: orgError,
     data: orgData,
     refetch: refetchOrgs,
-  } = useDataQuery(orgUnitsQuery, { lazy: true })
+  } = useDataQuery(orgUnitsByIdsQuery, { lazy: true })
 
   const [orgNames, setOrgNames] = useState({})
   const [selectedId, setSelectedId] = useState(null)
