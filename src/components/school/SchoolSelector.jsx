@@ -1,19 +1,9 @@
 import React, { useState, useEffect } from 'react'
 import { useDataQuery } from '@dhis2/app-runtime'
 import { Label, MenuItem, CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
+import { orgUnitsQuery } from '../../api/queries'
 import './SchoolSelector.css'
- 
-const orgUnitsQuery = {
-  orgUnits: {
-    resource: 'organisationUnits',
-    params: {
-      fields:
-        'id,name,children[id,name,children[id,name,children[id,name,children[id,name,children[id,name]]]]]',
-      paging: false,
-    },
-  },
-}
- 
+
 export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
   const { data, loading, error } = useDataQuery(orgUnitsQuery)
  

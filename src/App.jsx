@@ -2,11 +2,11 @@ import React from "react";
 import classes from "./App.module.css";
 import { useState } from "react";
 
-import { InspectionForm } from './pages/InspectionForm.jsx'
-import { Home } from "./pages/Home.jsx";
+import { InspectionForm } from './pages/InspectionForm/InspectionForm.jsx'
+import { Home } from "./pages/Home/Home.jsx";
 import { Navigation } from "./Navigation.jsx";
-import {Planner} from "./pages/Planner.jsx";
-import {Analytics} from "./pages/Analytics.jsx";
+import {Planner} from "./pages/Planner/Planner.jsx";
+import {Analytics} from "./pages/AnalyticsPage/Analytics.jsx";
 
 //Main app component (routing, layout)
 

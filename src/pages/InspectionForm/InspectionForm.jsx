@@ -1,34 +1,16 @@
 import React, { useState, useEffect } from 'react'
 import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
 import './InspectionForm.css'
-import { validateTextInput, validateNumberInput, validateNoErrors } from '../utils/validation'
-import SchoolSelector from '../components/school/SchoolSelector'
+import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
+import SchoolSelector from '../../components/school/SchoolSelector'
 import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, Card, Chip, Box } from '@dhis2/ui'
-import ScheduledVisits from '../components/visits/ScheduledVisits'
-import { Stepper } from '../components/common/Stepper'
-import { LoadingErrorWrapper } from '../components/common/LoadingErrorWrapper'
-import { SchoolInfoCard } from '../components/school/SchoolInfoCard'
- 
- 
-const userQuery = { me: { resource: 'me' } }
- 
-const createEventMutation = {
-  resource: 'tracker',
-  type: 'create',
-  data: ({ payload }) => payload,
-}
-// const updateEventMutation = {
-//   resource: 'tracker',
-//   type: 'update',
-//   id: ({ eventId }) => eventId,
-//   data: ({ payload }) => payload,
-// }
-const updateEventMutation = {
-  resource: 'tracker?importStrategy=UPDATE&async=false',
-  type: 'create',  // POST
-  data: ({ payload }) => payload,
-}
- 
+import ScheduledVisits from '../../components/visits/ScheduledVisits'
+import { Stepper } from '../../components/common/Stepper'
+import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
+import { SchoolInfoCard } from '../../components/school/SchoolInfoCard'
+import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
+
+
 export function InspectionForm() {
   const [step, setStep] = useState(1)
   const [activeTab, setActiveTab] = useState('school')

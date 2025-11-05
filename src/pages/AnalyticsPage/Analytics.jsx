@@ -12,8 +12,8 @@ import {
     CenteredContent,
     NoticeBox,
 } from '@dhis2/ui'
-
 import { useDataMutation } from '@dhis2/app-runtime'
+import './Analytics.css'
 
 //Optional: charts comparing school performance over time
 
