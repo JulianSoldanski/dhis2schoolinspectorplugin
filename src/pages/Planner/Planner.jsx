@@ -8,66 +8,14 @@ import {
   Divider,
 } from "@dhis2/ui"
 import { useDataQuery, useDataMutation } from "@dhis2/app-runtime"
-import { ClusterTable } from "../components/school/ClusterTable"
-import { SchoolDetails } from "../components/school/SchoolDetails"
-import { LoadingErrorWrapper } from "../components/common/LoadingErrorWrapper"
+import { ClusterTable } from "../../components/school/ClusterTable"
+import { SchoolDetails } from "../../components/school/SchoolDetails"
+import { LoadingErrorWrapper } from "../../components/common/LoadingErrorWrapper"
+import { plannerQuery, scheduleVisitMutation, INSPECTION_PROGRAM_UID, INSPECTION_STAGE_UID, PERFORMANCE_ELEMENT_UID, REGION1_UID } from "../../api/queries"
 import "./Planner.css"
- 
-// === DHIS2 Tracker Program configuration ===
-const INSPECTION_PROGRAM_UID = "UxK2o06ScIe"
-const INSPECTION_STAGE_UID = "eJiBjm9Rl7E"
-const PERFORMANCE_ELEMENT_UID = "uH2ofT86Sbd" // dataElement for performance rating
-const REGION1_UID = "yXVS0fePf7b"
- 
-// === Unified DHIS2 Query ===
-const query = {
-  region1: {
-    resource: `organisationUnits/${REGION1_UID}`,
-    params: {
-      fields:
-        "id,name,children[id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]",
-      paging: false,
-    },
-  },
-  events: {
-    resource: "tracker/events",
-    params: {
-      program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
-      order: "occurredAt:desc",
-      status: "COMPLETED", // ✅ only completed events
-      fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
-      paging: false,
-    },
-  },
-}
- 
-// === Mutation for scheduling new visits ===
-const scheduleVisitMutation = {
-  type: "create",
-  resource: "tracker",
-  data: ({ schoolId, date }) => {
-    // current date/time as occurredAt (when event is created)
-    const today = new Date().toISOString()
- 
-    return {
-      events: [
-        {
-          program: INSPECTION_PROGRAM_UID,
-          programStage: INSPECTION_STAGE_UID,
-          orgUnit: schoolId,
-          status: "SCHEDULE",               // ✅ correct tracker status
-          occurredAt: today,                // ✅ date event was created
-          scheduledAt: `${date}T00:00:00.000`, // ✅ planned visit date
-          dataValues: [],                   // optional: add later
-        },
-      ],
-    }
-  },
-}
- 
+
 export function Planner() {
-  const { loading, error, data } = useDataQuery(query)
+  const { loading, error, data } = useDataQuery(plannerQuery)
  
     // === Mutation hook for scheduling visits ===
   const [scheduleVisit, { loading: scheduling, error: scheduleError }] =

@@ -11,7 +11,7 @@ import {
     IconArrowDown16,
     IconArrowUp16,
 } from '@dhis2/ui'
-import { validatePerformanceScore } from '../utils/validation'
+import { validatePerformanceScore } from '../../utils/validation'
 
 // ---- helpers ----
 const toTime = (v) => {

@@ -13,7 +13,7 @@ import {
   AlertBar,
   InputField,
 } from '@dhis2/ui'
-import { validateDateInput, validatePerformanceScore } from '../utils/validation'
+import { validateDateInput, validatePerformanceScore } from '../../utils/validation.js'
 
 // === Map of data element IDs to readable names ===
 const DATA_ELEMENT_NAMES = {
