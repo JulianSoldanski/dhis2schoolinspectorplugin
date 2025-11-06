@@ -18,6 +18,9 @@ export function SchoolInfoCard({
 }) {
   if (!school) return null
 
+  // Only show continue if it's a valid school (leaf node)
+  const canContinue = school.isSchool !== false
+
   return (
     <Card className="school-info-card" style={{ marginTop: '1rem' }}>
       <Box padding="16px">
@@ -30,7 +33,7 @@ export function SchoolInfoCard({
           <Chip>School details loaded successfully</Chip>
         </Box>
 
-        {showContinueButton && onContinue && (
+        {showContinueButton && onContinue && canContinue && (
           <Box marginTop="16px">
             <Button primary onClick={onContinue}>
               {continueButtonLabel}
