@@ -18,38 +18,19 @@ import {
   DataTableBody,
   DataTableRow,
   DataTableCell,
-  Divider,
+
   IconAdd24
 } from '@dhis2/ui'
 
 import { useDataQuery, useDataMutation, useAlerts } from '@dhis2/app-runtime'
 import './InspectionForm.css'
-import SchoolSelector from '../components/school/SchoolSelector'
-import ScheduledVisits from '../components/visits/ScheduledVisits'
-import { Stepper } from '../components/common/Stepper'
-import { LoadingErrorWrapper } from '../components/common/LoadingErrorWrapper'
-import { SchoolInfoCard } from '../components/school/SchoolInfoCard'
- 
- 
-const userQuery = { me: { resource: 'me' } }
- 
-const createEventMutation = {
-  resource: 'tracker',
-  type: 'create',
-  data: ({ payload }) => payload,
-}
-// const updateEventMutation = {
-//   resource: 'tracker',
-//   type: 'update',
-//   id: ({ eventId }) => eventId,
-//   data: ({ payload }) => payload,
-// }
-const updateEventMutation = {
-  resource: 'tracker?importStrategy=UPDATE&async=false',
-  type: 'create',  // POST
-  data: ({ payload }) => payload,
-}
- 
+import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
+import SchoolSelector from '../../components/school/SchoolSelector'
+import ScheduledVisits from '../../components/visits/ScheduledVisits'
+import { Stepper } from '../../components/common/Stepper'
+import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
+import { SchoolInfoCard } from '../../components/school/SchoolInfoCard'
+import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
 export function InspectionForm() {
   const { show } = useAlerts()
   const formApiRef = useRef(null)

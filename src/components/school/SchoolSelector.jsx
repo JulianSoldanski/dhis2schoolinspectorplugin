@@ -2,18 +2,9 @@ import React, { useState } from 'react'
 import { OrganisationUnitTree, NoticeBox } from '@dhis2/ui'
 import { Label } from '@dhis2/ui'
 import { useDataQuery } from '@dhis2/app-runtime'
+import { Label, MenuItem, CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
+import { orgUnitsQuery } from '../../api/queries'
 import './SchoolSelector.css'
-
-// Query to check if org unit has children
-const orgUnitQuery = {
-  orgUnit: {
-    resource: 'organisationUnits',
-    id: ({ id }) => id,
-    params: {
-      fields: 'id,displayName,path,children::size'
-    }
-  }
-}
 
 export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
   const [tempSelection, setTempSelection] = useState(null)

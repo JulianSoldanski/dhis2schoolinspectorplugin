@@ -2,7 +2,7 @@ import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Box, CenteredContent } from '@dhis2/ui'
 import './Home.css'
-import DashboardCard from '../components/layout/DashboardCard.jsx'
+import DashboardCard from '../../components/layout/DashboardCard.jsx'
 
 export function Home() {
     const navigate = useNavigate()
