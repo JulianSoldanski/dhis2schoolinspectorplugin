@@ -1,31 +1,37 @@
 import React from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Menu, MenuItem } from "@dhis2/ui";
 
 //sidebar
 
-export function Navigation(props) {
+export function Navigation() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isActive = (path) => location.pathname === path;
+
   return (
     <Menu>
       <MenuItem
         label="Home"
-        active={props.activePage == "Home"}
-        onClick={() => props.activePageHandler("Home")}
+        active={isActive("/")}
+        onClick={() => navigate("/")}
       />
       <MenuItem
         label="Inspection Form"
-        active={props.activePage == "Inspection Form"}
-        onClick={() => props.activePageHandler("Inspection Form")}
+        active={isActive("/inspection")}
+        onClick={() => navigate("/inspection")}
       />
       <MenuItem
-          label="Visit Planner"
-          active={props.activePage == "Visit Planner"}
-          onClick={() => props.activePageHandler("Visit Planner")}
-        />
-        <MenuItem
-          label="Analytics"
-          active={props.activePage == "Analytics"}
-          onClick={() => props.activePageHandler("Analytics")}
-        />
+        label="Visit Planner"
+        active={isActive("/planner")}
+        onClick={() => navigate("/planner")}
+      />
+      <MenuItem
+        label="Analytics"
+        active={isActive("/analytics")}
+        onClick={() => navigate("/analytics")}
+      />
     </Menu>
   );
 }

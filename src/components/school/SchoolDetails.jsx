@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useAlerts } from '@dhis2/app-runtime'
 import {
   Card,
   Box,
@@ -10,10 +11,9 @@ import {
   Button,
   Divider,
   IconCross24,
-  AlertBar,
   InputField,
 } from '@dhis2/ui'
-import { validateDateInput, validatePerformanceScore } from '../utils/validation'
+import { validateDateInput, validatePerformanceScore } from '../../utils/validation'
 
 // === Map of data element IDs to readable names ===
 const DATA_ELEMENT_NAMES = {
@@ -38,8 +38,8 @@ export function SchoolDetails({
   scheduling,
   scheduleError,
 }) {
+  const { show } = useAlerts()
   const [nextVisitDate, setNextVisitDate] = useState('')
-  const [feedbackMessage, setFeedbackMessage] = useState('')
 
   if (!selectedSchool) return null
 
@@ -55,9 +55,7 @@ export function SchoolDetails({
   // === Handler for scheduling a visit ===
   const handleSchedule = async () => {
     if (!validateDateInput(nextVisitDate)) {
-      setFeedbackMessage(
-        'Please enter a valid date in format YYYY-MM-DD (no past dates).'
-      )
+      show({ message: 'Please enter a valid date in format YYYY-MM-DD (no past dates).', type: 'warning' })
       return
     }
 
@@ -69,13 +67,10 @@ export function SchoolDetails({
 
       // ✅ Reset input and show confirmation
       setNextVisitDate('')
-      setFeedbackMessage('✅ Visit successfully scheduled!')
-
-      // ✅ auto-clear success message after 5s
-      setTimeout(() => setFeedbackMessage(''), 5000)
+      show({ message: 'Visit successfully scheduled!', type: 'success' })
     } catch (e) {
       console.error(e)
-      setFeedbackMessage('Failed to schedule visit. Please try again.')
+      show({ message: 'Failed to schedule visit. Please try again.', type: 'critical' })
     }
   }
 
@@ -151,27 +146,8 @@ export function SchoolDetails({
             label="Next Visit"
             type="date"
             value={nextVisitDate}
-            onChange={({ value }) => {
-              setNextVisitDate(value)
-              setFeedbackMessage('')
-            }}
-            error={feedbackMessage && !feedbackMessage.includes('successfully')}
+            onChange={({ value }) => setNextVisitDate(value)}
           />
-
-          {/* Inline validation or success message */}
-          {feedbackMessage && (
-            <AlertBar 
-              success={feedbackMessage.includes('successfully')}
-              warning={!feedbackMessage.includes('successfully')}
-            >
-              {feedbackMessage}
-            </AlertBar>
-          )}
-          {scheduleError && (
-            <AlertBar critical>
-              {scheduleError.message}
-            </AlertBar>
-          )}
         </Box>
 
         <Box marginTop="16px" display="flex" justifyContent="flex-end">

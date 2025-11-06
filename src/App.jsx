@@ -1,6 +1,6 @@
 import React from "react";
+import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import classes from "./App.module.css";
-import { useState } from "react";
 
 import { InspectionForm } from './pages/InspectionForm.jsx'
 import { Home } from "./pages/Home.jsx";
@@ -11,27 +11,23 @@ import {Analytics} from "./pages/Analytics.jsx";
 //Main app component (routing, layout)
 
 function MyApp() {
-  const [activePage, setActivePage] = useState("Home");
-
-  function activePageHandler(page) {
-    setActivePage(page);
-  }
-
   return (
-    <div className={classes.container}>
-      <div className={classes.left}>
-        <Navigation
-          activePage={activePage}
-          activePageHandler={activePageHandler}
-        />
+    <Router>
+      <div className={classes.container}>
+        <div className={classes.left}>
+          <Navigation />
+        </div>
+        <div className={classes.right}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/inspection" element={<InspectionForm />} />
+            <Route path="/planner" element={<Planner />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
       </div>
-      <div className={classes.right}>
-        {activePage === "Home" && <Home activePageHandler={activePageHandler} />}
-        {activePage === "Inspection Form" && <InspectionForm />}
-        {activePage === "Visit Planner" && <Planner />}
-        {activePage === "Analytics" && <Analytics />}
-      </div>
-    </div>
+    </Router>
   );
 }
 
