@@ -28,16 +28,18 @@ export const userQuery = {
  * Query to get organization units hierarchy (up to 5 levels deep)
  * Used in SchoolSelector for hierarchical school selection
  */
+
+// Query to check if org unit has children
 export const orgUnitsQuery = {
-  orgUnits: {
+  orgUnit: {
     resource: 'organisationUnits',
+    id: ({ id }) => id,
     params: {
-      fields:
-        'id,name,children[id,name,children[id,name,children[id,name,children[id,name,children[id,name]]]]]',
-      paging: false,
-    },
-  },
+      fields: 'id,displayName,path,children::size'
+    }
+  }
 }
+
 
 /**
  * Query to get organization units by IDs

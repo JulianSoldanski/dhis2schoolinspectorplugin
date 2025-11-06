@@ -1,8 +1,6 @@
 import React, { useState } from 'react'
-import { OrganisationUnitTree, NoticeBox } from '@dhis2/ui'
-import { Label } from '@dhis2/ui'
+import { OrganisationUnitTree, NoticeBox, Label } from '@dhis2/ui'
 import { useDataQuery } from '@dhis2/app-runtime'
-import { Label, MenuItem, CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
 import { orgUnitsQuery } from '../../api/queries'
 import './SchoolSelector.css'
 
@@ -11,7 +9,7 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
   const [validationMessage, setValidationMessage] = useState(null)
   
   // Fetch org unit details when selection changes
-  const { refetch } = useDataQuery(orgUnitQuery, {
+  const { refetch } = useDataQuery(orgUnitsQuery, {
     lazy: true,
   })
 
