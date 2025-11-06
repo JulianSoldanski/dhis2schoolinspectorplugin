@@ -1,9 +1,12 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Box, CenteredContent } from '@dhis2/ui'
 import './Home.css'
 import DashboardCard from '../components/layout/DashboardCard.jsx'
 
-export function Home({ activePageHandler }) {
+export function Home() {
+    const navigate = useNavigate()
+    
     return (
         <Box className="home-outer-box">
             <CenteredContent>
@@ -18,14 +21,14 @@ export function Home({ activePageHandler }) {
                             title="Inspection Form"
                             description="Register school inspection data with DHIS2 event program"
                             buttonLabel="Start Collection"
-                            onButtonClick={() => activePageHandler('Inspection Form')}
+                            onButtonClick={() => navigate('/inspection')}
                         />
 
                         <DashboardCard
                             title="Plan School Visits"
                             description="View schools needing inspection and plan your visits"
                             buttonLabel="Plan Visits"
-                            onButtonClick={() => activePageHandler('Visit Planner')}
+                            onButtonClick={() => navigate('/planner')}
                         />
 
                         <DashboardCard
