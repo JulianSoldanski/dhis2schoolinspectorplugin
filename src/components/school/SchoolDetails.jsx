@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { useAlerts } from '@dhis2/app-runtime'
+import { useAlert } from '@dhis2/app-runtime'
 import {
   Card,
   Box,
@@ -13,6 +13,7 @@ import {
   IconCross24,
   InputField,
   IconCalendar24,
+  NoticeBox,
 } from '@dhis2/ui'
 import { validateDateInput, validatePerformanceScore } from '../../utils/validation.js'
 import './SchoolDetails.css'
@@ -39,9 +40,17 @@ export function SchoolDetails({
   scheduleVisit,
   scheduling,
   scheduleError,
+  refetch,
+  scheduledEvents = [],
 }) {
-  const { show } = useAlerts()
+  // Setup alerts
+  const successAlert = useAlert('Visit successfully scheduled!', { success: true })
+  const validationAlert = useAlert('Please select a valid future date.', { warning: true })
+  const errorAlert = useAlert('Failed to schedule visit. Please try again.', { critical: true })
+  const conflictAlert = useAlert('A visit is already scheduled for this school on this date.', { warning: true })
+  
   const [nextVisitDate, setNextVisitDate] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false) // Prevent double submissions
 
   if (!selectedSchool) return null
 
@@ -56,23 +65,82 @@ export function SchoolDetails({
 
   // === Handler for scheduling a visit ===
   const handleSchedule = async () => {
-    if (!validateDateInput(nextVisitDate)) {
-      show({ message: 'Please enter a valid date in format YYYY-MM-DD (no past dates).', type: 'warning' })
+    if (isSubmitting) {
+      console.log('Already submitting, ignoring click')
       return
     }
 
+    if (!validateDateInput(nextVisitDate)) {
+      validationAlert.show()
+      return
+    }
+
+    const scheduledDate = nextVisitDate
+
+    console.log('=== Duplicate Check Debug ===')
+    console.log('Selected school:', selectedSchool)
+    console.log('School ID:', selectedSchool.id)
+    console.log('Date to schedule:', scheduledDate)
+    console.log('All scheduled events:', scheduledEvents)
+
+    // Check if there's already a scheduled visit for this school on this date
+    const hasConflict = scheduledEvents.some(event => {
+      console.log(`Checking event ${event.event}: orgUnit=${event.orgUnit} vs school=${selectedSchool.id}`)
+      if (event.orgUnit !== selectedSchool.id) return false
+      
+      // Extract date from scheduledAt (format: YYYY-MM-DDTHH:mm:ss)
+      const eventDate = event.scheduledAt?.split('T')[0]
+      console.log(`  -> OrgUnit matches! Event date: ${eventDate}, Scheduled date: ${scheduledDate}, Match: ${eventDate === scheduledDate}`)
+      return eventDate === scheduledDate
+    })
+
+    console.log('Has conflict:', hasConflict)
+
+    if (hasConflict) {
+      conflictAlert.show()
+      return
+    }
+
+    setIsSubmitting(true) // Disable button during submission
+
     try {
-      await scheduleVisit({
+      const result = await scheduleVisit({
         schoolId: selectedSchool.id,
-        date: nextVisitDate,
+        date: scheduledDate,
       })
 
-      // ✅ Reset input and show confirmation
+      console.log('Schedule result:', result)
+
+      // Small delay to ensure server has processed the event
+      await new Promise(resolve => setTimeout(resolve, 500))
+
+      // Refresh data to show new visit and update scheduledEvents
+      if (refetch) {
+        console.log('Calling refetch...')
+        await refetch()
+        console.log('Refetch completed')
+      }
+
+      // ✅ Show success alert after refetch completes
+      successAlert.show()
       setNextVisitDate('')
-      show({ message: 'Visit successfully scheduled!', type: 'success' })
+      
+      // Close the details panel to force re-render with fresh data
+      setTimeout(() => {
+        setSelectedSchool(null)
+      }, 1500) // Give user time to see success message
     } catch (e) {
-      console.error(e)
-      show({ message: 'Failed to schedule visit. Please try again.', type: 'critical' })
+      console.error('Scheduling error:', e)
+      
+      // Check if it's a 409 Conflict (duplicate)
+      if (e.message?.includes('409') || e.details?.httpStatusCode === 409) {
+        console.log('Detected 409 conflict from server')
+        conflictAlert.show()
+      } else {
+        errorAlert.show()
+      }
+    } finally {
+      setIsSubmitting(false) // Re-enable button
     }
   }
 
@@ -153,7 +221,13 @@ export function SchoolDetails({
         </Box>
 
         <Box className="box-flex-end">
-          <Button primary icon={<IconCalendar24 />} disabled={scheduling} onClick={handleSchedule}>
+          <Button 
+            primary 
+            icon={<IconCalendar24 />} 
+            disabled={scheduling || isSubmitting} 
+            onClick={handleSchedule}
+          >
+            {isSubmitting ? 'Scheduling...' : 'Schedule Visit'}
             {scheduling ? 'Scheduling…' : 'Plan New Visit'}
           </Button>
         </Box>
