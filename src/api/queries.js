@@ -51,7 +51,6 @@ export const orgUnitsByIdsQuery = {
     params: ({ ids }) => ({
       filter: `id:in:[${ids.join(',')}]`,
       fields: 'id,name',
-      paging: false,
     }),
   },
 }
