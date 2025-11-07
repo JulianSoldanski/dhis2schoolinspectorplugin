@@ -1,5 +1,6 @@
 import React from 'react'
 import { CircularLoader, CenteredContent, NoticeBox } from '@dhis2/ui'
+import './LoadingErrorWrapper.css'
 
 /**
  * LoadingErrorWrapper - A reusable wrapper for handling loading and error states
@@ -21,7 +22,7 @@ export function LoadingErrorWrapper({
     return (
       <CenteredContent>
         <CircularLoader />
-        {loadingMessage && <p style={{ marginTop: '1rem' }}>{loadingMessage}</p>}
+        {loadingMessage && <p className="loading-message">{loadingMessage}</p>}
       </CenteredContent>
     )
   }

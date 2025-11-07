@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { useAlerts } from '@dhis2/app-runtime'
 import {
   Card,
   Box,
@@ -10,10 +11,11 @@ import {
   Button,
   Divider,
   IconCross24,
-  AlertBar,
   InputField,
+  IconCalendar24,
 } from '@dhis2/ui'
 import { validateDateInput, validatePerformanceScore } from '../../utils/validation.js'
+import './SchoolDetails.css'
 
 // === Map of data element IDs to readable names ===
 const DATA_ELEMENT_NAMES = {
@@ -38,8 +40,8 @@ export function SchoolDetails({
   scheduling,
   scheduleError,
 }) {
+  const { show } = useAlerts()
   const [nextVisitDate, setNextVisitDate] = useState('')
-  const [feedbackMessage, setFeedbackMessage] = useState('')
 
   if (!selectedSchool) return null
 
@@ -55,9 +57,7 @@ export function SchoolDetails({
   // === Handler for scheduling a visit ===
   const handleSchedule = async () => {
     if (!validateDateInput(nextVisitDate)) {
-      setFeedbackMessage(
-        'Please enter a valid date in format YYYY-MM-DD (no past dates).'
-      )
+      show({ message: 'Please enter a valid date in format YYYY-MM-DD (no past dates).', type: 'warning' })
       return
     }
 
@@ -69,22 +69,19 @@ export function SchoolDetails({
 
       // ✅ Reset input and show confirmation
       setNextVisitDate('')
-      setFeedbackMessage('✅ Visit successfully scheduled!')
-
-      // ✅ auto-clear success message after 5s
-      setTimeout(() => setFeedbackMessage(''), 5000)
+      show({ message: 'Visit successfully scheduled!', type: 'success' })
     } catch (e) {
       console.error(e)
-      setFeedbackMessage('Failed to schedule visit. Please try again.')
+      show({ message: 'Failed to schedule visit. Please try again.', type: 'critical' })
     }
   }
 
   return (
     <Card className="details-panel">
-      <Box padding="12px">
+      <Box className="box-padding-12">
         {/* === Header === */}
-        <Box position="relative" marginBottom="8px">
-          <h3 style={{ margin: 0, paddingRight: '28px' }}>
+        <Box className="box-position-relative-mb-8">
+          <h3>
             {selectedSchool.name}
           </h3>
 
@@ -132,7 +129,7 @@ export function SchoolDetails({
             <DataTableBody>
               {selectedSchool.lastEvent.map((dv, i) => (
                 <DataTableRow key={i}>
-                  <DataTableCell style={{ fontWeight: 600 }}>
+                  <DataTableCell className="data-element-label">
                     {DATA_ELEMENT_NAMES[dv.dataElement] || dv.dataElement}
                   </DataTableCell>
                   <DataTableCell>{dv.value || '—'}</DataTableCell>
@@ -146,36 +143,17 @@ export function SchoolDetails({
         <Divider margin="12px 0" />
         <h4>Plan a Visit</h4>
 
-        <Box display="flex" flexDirection="column" gap="12px" marginBottom="12px">
+        <Box className="box-flex-column">
           <InputField
             label="Next Visit"
             type="date"
             value={nextVisitDate}
-            onChange={({ value }) => {
-              setNextVisitDate(value)
-              setFeedbackMessage('')
-            }}
-            error={feedbackMessage && !feedbackMessage.includes('successfully')}
+            onChange={({ value }) => setNextVisitDate(value)}
           />
-
-          {/* Inline validation or success message */}
-          {feedbackMessage && (
-            <AlertBar 
-              success={feedbackMessage.includes('successfully')}
-              warning={!feedbackMessage.includes('successfully')}
-            >
-              {feedbackMessage}
-            </AlertBar>
-          )}
-          {scheduleError && (
-            <AlertBar critical>
-              {scheduleError.message}
-            </AlertBar>
-          )}
         </Box>
 
-        <Box marginTop="16px" display="flex" justifyContent="flex-end">
-          <Button primary disabled={scheduling} onClick={handleSchedule}>
+        <Box className="box-flex-end">
+          <Button primary icon={<IconCalendar24 />} disabled={scheduling} onClick={handleSchedule}>
             {scheduling ? 'Scheduling…' : 'Plan New Visit'}
           </Button>
         </Box>

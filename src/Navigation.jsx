@@ -1,31 +1,51 @@
 import React from "react";
-import { Menu, MenuItem } from "@dhis2/ui";
+import { useLocation, useNavigate } from "react-router-dom";
+import { 
+  Menu, 
+  MenuItem,
+  IconHome24,
+  IconEdit24,
+  IconCalendar24,
+  IconVisualizationColumn24
+} from "@dhis2/ui";
+import "./Navigation.css";
 
 //sidebar
 
-export function Navigation(props) {
+export function Navigation() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isActive = (path) => location.pathname === path;
+
   return (
-    <Menu>
-      <MenuItem
-        label="Home"
-        active={props.activePage == "Home"}
-        onClick={() => props.activePageHandler("Home")}
-      />
-      <MenuItem
-        label="Inspection Form"
-        active={props.activePage == "Inspection Form"}
-        onClick={() => props.activePageHandler("Inspection Form")}
-      />
-      <MenuItem
+    <div className="navigation-wrapper">
+      <Menu>
+        <MenuItem
+          label="Home"
+          icon={<IconHome24 />}
+          active={isActive("/")}
+          onClick={() => navigate("/")}
+        />
+        <MenuItem
+          label="Inspection Form"
+          icon={<IconEdit24 />}
+          active={isActive("/inspection")}
+          onClick={() => navigate("/inspection")}
+        />
+        <MenuItem
           label="Visit Planner"
-          active={props.activePage == "Visit Planner"}
-          onClick={() => props.activePageHandler("Visit Planner")}
+          icon={<IconCalendar24 />}
+          active={isActive("/planner")}
+          onClick={() => navigate("/planner")}
         />
         <MenuItem
           label="Analytics"
-          active={props.activePage == "Analytics"}
-          onClick={() => props.activePageHandler("Analytics")}
+          icon={<IconVisualizationColumn24 />}
+          active={isActive("/analytics")}
+          onClick={() => navigate("/analytics")}
         />
-    </Menu>
+      </Menu>
+    </div>
   );
 }

@@ -1,46 +1,115 @@
-import React, { useState, useEffect } from 'react'
-import { useDataQuery, useDataMutation } from '@dhis2/app-runtime'
+import React, { useState, useEffect, useRef } from 'react'
+import {
+  ReactFinalForm,
+  InputFieldFF,
+  TextAreaFieldFF,
+  hasValue,
+  number,
+  composeValidators,
+  TabBar,
+  Tab,
+  Button,
+  ButtonStrip,
+  InputField,
+  Card,
+  Chip,
+  Box,
+  DataTable,
+  DataTableBody,
+  DataTableRow,
+  DataTableCell,
+  IconAdd24,
+  IconArrowRight24,
+  IconArrowLeft24,
+  IconCheckmark24,
+  IconSave24,
+  IconSync24
+} from '@dhis2/ui'
+
+import { useDataQuery, useDataMutation, useAlerts } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
 import SchoolSelector from '../../components/school/SchoolSelector'
-import { TabBar, Tab, Button, ButtonStrip, AlertBar, Modal, ModalTitle, ModalContent, ModalActions, InputField, TextAreaField, Card, Chip, Box } from '@dhis2/ui'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
 import { Stepper } from '../../components/common/Stepper'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
-import { SchoolInfoCard } from '../../components/school/SchoolInfoCard'
 import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
-
-
 export function InspectionForm() {
+  const alerts = useAlerts()
+  const show = alerts?.show
+  const formApiRef = useRef(null)
   const [step, setStep] = useState(1)
   const [activeTab, setActiveTab] = useState('school')
- 
-  const [formData, setFormData] = useState({
-    orgUnit: '',
-    schoolName: '',
-    inspectorName: '',
-    visitDate: '',
-    numberOfSeats: '',
-    numberOfTextbooks: '',
-    numberOfClassrooms: '',
-    toiletsTeachers: '',
-    toiletsBoys: '',
-    toiletsGirls: '',
-    numberOfFemaleStudents: '',
-    numberOfMaleStudents: '',
-    numberOfFemaleTeachers: '',
-    numberOfMaleTeachers: '',
-    resourceCondition: '',
-    comments: '',
-  })
+  const [submitted, setSubmitted] = useState(false)
  
   const [organisationUnit, setOrganisationUnit] = useState(null)
   const [selectedScheduledEvent, setSelectedScheduledEvent] = useState(null)
-  const [errors, setErrors] = useState({})
-  const [serverMessage, setServerMessage] = useState(null)
-  const [popupMessage, setPopupMessage] = useState(null)
   // === Step control ===
   // use `step` state (declared above) to control the wizard; remove redundant currentStep
+ 
+  // === Textbooks by Grade: grades -> subjects -> textbooks ===
+  const [grades, setGrades] = useState([])
+
+  // Helpers for textbooks breakdown
+  const parseIntOrZero = (value) => Number.parseInt(value ?? '', 10) || 0
+  const gradeTotal = (grade) =>
+    (grade?.subjects || []).reduce((sum, subject) => sum + parseIntOrZero(subject.textbooks), 0)
+  const totalTextbooksAllGrades = grades.reduce((sum, g) => sum + gradeTotal(g), 0)
+
+  const addGrade = () =>
+    setGrades((prev) => [
+      ...prev,
+      { id: Date.now() + Math.random(), name: '', subjects: [] },
+    ])
+
+  const updateGradeName = (gradeIndex, name) =>
+    setGrades((prev) => prev.map((g, i) => (i === gradeIndex ? { ...g, name } : g)))
+
+  const addSubject = (gradeIndex) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              subjects: [
+                ...g.subjects,
+                { id: Date.now() + Math.random(), name: '', textbooks: '' },
+              ],
+            }
+          : g
+      )
+    )
+
+  const updateSubject = (gradeIndex, subjectIndex, field, value) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              subjects: g.subjects.map((s, j) =>
+                j === subjectIndex ? { ...s, [field]: value } : s
+              ),
+            }
+          : g
+      )
+    )
+
+  // Totals for learners/teachers/toilets - computed from form values
+  const computeTotals = (values) => ({
+    totalLearners:
+      parseIntOrZero(values.numberOfMaleStudents) +
+      parseIntOrZero(values.numberOfFemaleStudents),
+    totalTeachers:
+      parseIntOrZero(values.numberOfMaleTeachers) +
+      parseIntOrZero(values.numberOfFemaleTeachers),
+    totalToilets:
+      parseIntOrZero(values.toiletsMale) +
+      parseIntOrZero(values.toiletsFemale) +
+      parseIntOrZero(values.toiletsUnisex),
+    totalSeatsDesks:
+      parseIntOrZero(values.numberOfChairs) +
+      parseIntOrZero(values.numberOfTables)
+  })
  
  
   const { data: userData, loading: userLoading, error: userError } = useDataQuery(userQuery)
@@ -49,113 +118,106 @@ export function InspectionForm() {
  
  
   useEffect(() => {
-    if (userData?.me?.displayName) {
-      setFormData(prev => ({ ...prev, inspectorName: userData.me.displayName }))
+    if (userData?.me?.displayName && formApiRef.current) {
+      formApiRef.current.change('inspectorName', userData.me.displayName)
     }
   }, [userData])
  
-  // const validateForm = () => {
-  //   const e = {}
-  //   if (!validateTextInput(formData.inspectorName)) e.inspectorName = 'Inspector Name is required'
-  //   if (!formData.visitDate) e.visitDate = 'Visit Date is required'
-  //   if (!validateNumberInput(formData.numberOfSeats)) e.numberOfSeats = 'Number of Seats required'
-  //   if (!validateNumberInput(formData.numberOfTextbooks)) e.numberOfTextbooks = 'Number of Textbooks required'
-  //   if (!validateNumberInput(formData.numberOfClassrooms)) e.numberOfClassrooms = 'Number of Classrooms required'
-  //   if (!validateNumberInput(formData.toiletsTeachers)) e.toiletsTeachers = 'Toilets for Teachers required'
-  //   if (!validateNumberInput(formData.toiletsBoys)) e.toiletsBoys = 'Toilets for Boys required'
-  //   if (!validateNumberInput(formData.toiletsGirls)) e.toiletsGirls = 'Toilets for Girls required'
-  //   if (!validateTextInput(formData.resourceCondition)) e.resourceCondition = 'Resource Condition required'
-  //   setErrors(e)
-  //   return Object.keys(e).length === 0
-  // }
-  const validateForm = () => {
-    const e = {}
- 
-    if (!validateTextInput(formData.inspectorName))
-      e.inspectorName = 'Inspector Name is required'
- 
-    if (!formData.visitDate)
-      e.visitDate = 'Visit Date is required'
- 
-    // ✅ Validate all numeric fields dynamically
-    const numberFields = [
-      ['numberOfSeats', 'Number of Seats'],
-      ['numberOfTextbooks', 'Number of Textbooks'],
-      ['numberOfClassrooms', 'Number of Classrooms'],
-      ['toiletsTeachers', 'Toilets for Teachers'],
-      ['toiletsBoys', 'Toilets for Boys'],
-      ['toiletsGirls', 'Toilets for Girls'],
-      ['numberOfFemaleStudents', 'Number of Female Students'],
-      ['numberOfMaleStudents', 'Number of Male Students'],
-      ['numberOfFemaleTeachers', 'Number of Female Teachers'],
-      ['numberOfMaleTeachers', 'Number of Male Teachers'],
-    ]
- 
-    numberFields.forEach(([key, label]) => {
-      if (!validateNumberInput(formData[key])) {
-        e[key] = `${label} is required`
-      }
-    })
- 
-    if (!validateTextInput(formData.resourceCondition))
-      e.resourceCondition = 'Resource Condition is required'
- 
-    setErrors(e)
-    return validateNoErrors(e)
+  // Form-level validation (RFF will handle field-level validation)
+  const validateWholeForm = (values) => {
+    const errors = {}
+    // Add any cross-field validation here if needed
+    return errors
   }
  
-  const formatData = data => ({
-    events: [
-      {
-        program: 'UxK2o06ScIe',
-        programStage: 'eJiBjm9Rl7E',
-        orgUnit: data.orgUnit,
-        eventDate: new Date(data.visitDate).toISOString().split('T')[0],
-        status: 'COMPLETED',
-        dataValues: [
-          { dataElement: 'CwCO0onUS3i', value: data.numberOfSeats },
-          { dataElement: 'USYxhF6H5FR', value: data.numberOfTextbooks },
-          { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms },
-          { dataElement: 'I13NTyLrHBm', value: data.toiletsTeachers },
-          { dataElement: 'QXcKg7GSr4e', value: data.toiletsBoys },
-          { dataElement: 'OGmIo4kFUYr', value: data.toiletsGirls },
-          { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents },
-          { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
-          { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
-          { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
-          { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
-          { dataElement: 'jp4yPOLBL9V', value: data.comments },
-        ],
-      },
-    ],
-  })
+  // Build data values array, injecting textbooks total and JSON breakdown in comments
+  const buildDataValues = (data, textbooksTotal, textbooksJson, totalSeatsDesks) => [
+    { dataElement: 'CwCO0onUS3i', value: String(totalSeatsDesks) },
+    { dataElement: 'USYxhF6H5FR', value: textbooksTotal },
+    { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms },
+    { dataElement: 'QXcKg7GSr4e', value: data.toiletsMale },
+    { dataElement: 'OGmIo4kFUYr', value: data.toiletsFemale },
+    { dataElement: 'I13NTyLrHBm', value: data.toiletsUnisex },
+    { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents },
+    { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
+    { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
+    { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
+    { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
+    {
+      dataElement: 'jp4yPOLBL9V',
+      value: (data.comments || '').trim().length
+        ? `${data.comments}\n\n[TextbookBreakdown] ${textbooksJson}`
+        : `[TextbookBreakdown] ${textbooksJson}`,
+    },
+  ]
+ 
+  const formatData = data => {
+    const { totalSeatsDesks } = computeTotals(data)
+    return {
+      events: [
+        {
+          program: 'UxK2o06ScIe',
+          programStage: 'eJiBjm9Rl7E',
+          orgUnit: data.orgUnit,
+          occurredAt: new Date(data.visitDate).toISOString(),
+          status: 'COMPLETED',
+          dataValues: buildDataValues(
+            data,
+            String(totalTextbooksAllGrades),
+            JSON.stringify(
+              grades.map((g) => ({
+                grade: g.name,
+                subjects: (g.subjects || []).map((s) => ({
+                  name: s.name,
+                  textbooks: parseIntOrZero(s.textbooks),
+                })),
+                total: gradeTotal(g),
+              }))
+            ),
+            totalSeatsDesks
+          ),
+        },
+      ],
+    }
+  }
  
   // ---- Step handlers ----
   const goNextFromStep1 = () => {
     if (!organisationUnit) return
     setStep(2)
   }
- 
-  const handleReview = e => {
-    e.preventDefault()
-    if (!validateForm()) return
+
+  const handleReview = async () => {
+    // RFF validation will handle field validation
+    // Check if form is valid before proceeding
+    if (formApiRef.current) {
+      const state = formApiRef.current.getState()
+      if (state.hasValidationErrors || state.hasSubmitErrors) {
+        if (show && typeof show === 'function') {
+          show({ message: "Please fill in all required fields before continuing.", type: 'warning' })
+        }
+        return
+      }
+    }
     setStep(3)
   }
  
-  // const handleSubmit = async () => {
-  //   const payload = formatData(formData)
-  //   try {
-  //     await mutateEvent({ payload })
-  //     setServerMessage('✅ Inspection submitted successfully.')
-  //     setStep(4)
-  //   } catch (err) {
-  //     setServerMessage(`❌ Submission failed: ${err.message}`)
-  //     setStep(4)
-  //   }
-  // }
- 
-  const handleSubmit = async () => {
+  const handleFormSubmit = async (values) => {
     try {
+      const { totalSeatsDesks } = computeTotals(values)
+      const textbooksTotal = String(totalTextbooksAllGrades)
+
+      const textbooksJson = JSON.stringify(
+        grades.map((g) => ({
+          grade: g.name,
+          subjects: (g.subjects || []).map((s) => ({
+            name: s.name,
+            textbooks: parseIntOrZero(s.textbooks),
+          })),
+          total: gradeTotal(g),
+        }))
+      )
+
       if (selectedScheduledEvent) {
         // 🟦 Update existing scheduled event instead of creating a new one
         const payload = {
@@ -164,42 +226,51 @@ export function InspectionForm() {
               event: selectedScheduledEvent.event,
               program: 'UxK2o06ScIe',
               programStage: 'eJiBjm9Rl7E',
-              orgUnit: formData.orgUnit,
-              occurredAt: new Date(formData.visitDate).toISOString(),
+              orgUnit: values.orgUnit,
+              occurredAt: new Date(values.visitDate).toISOString(),
               status: 'COMPLETED',
-              dataValues: [
-                { dataElement: 'CwCO0onUS3i', value: formData.numberOfSeats },
-                { dataElement: 'USYxhF6H5FR', value: formData.numberOfTextbooks },
-                { dataElement: 'ya5SyA5hej4', value: formData.numberOfClassrooms },
-                { dataElement: 'I13NTyLrHBm', value: formData.toiletsTeachers },
-                { dataElement: 'QXcKg7GSr4e', value: formData.toiletsBoys },
-                { dataElement: 'OGmIo4kFUYr', value: formData.toiletsGirls },
-                { dataElement: 'I6aqhOJ2rDV', value: formData.numberOfFemaleStudents },
-                { dataElement: 'cHMygNmoXlN', value: formData.numberOfMaleStudents },
-                { dataElement: 'GeTJ7TuFmKX', value: formData.numberOfFemaleTeachers },
-                { dataElement: 'L5oQRCt1xPF', value: formData.numberOfMaleTeachers },
-                { dataElement: 'uH2ofT86Sbd', value: formData.resourceCondition },
-                { dataElement: 'jp4yPOLBL9V', value: formData.comments },
-              ],
+              dataValues: buildDataValues(
+                values,
+                textbooksTotal,
+                textbooksJson,
+                totalSeatsDesks
+              ),
             },
           ],
         }
- 
+
         await updateEvent({ payload })
-        setServerMessage('✅ Scheduled visit updated and marked as completed.')
+        console.log('Scheduled visit updated and marked as completed.')
+        console.log('show function:', show)
+        if (typeof show === 'function') {
+          show({ message: 'Scheduled visit updated and marked as completed.', type: 'success' })
+        } else {
+          console.error('show is not a function!', show)
+        }
+        setSubmitted(true)
       } else {
         // 🟩 Create a new event normally
-        const payload = formatData(formData)
+        const payload = formatData({ ...values, numberOfTextbooks: textbooksTotal })
         await createEvent({ payload })
-        setServerMessage('✅ New inspection submitted successfully.')
+        console.log('New inspection submitted successfully.')
+        console.log('show function:', show)
+        if (typeof show === 'function') {
+          show({ message: 'New inspection submitted successfully.', type: 'success' })
+        } else {
+          console.error('show is not a function!', show)
+        }
+        setSubmitted(true)
       }
- 
-      setStep(4)
+
       setSelectedScheduledEvent(null)
     } catch (err) {
       console.error(err)
-      setServerMessage(`❌ Submission failed: ${err.message}`)
-      setStep(4)
+      console.log(`Submission failed: ${err.message}`)
+      if (typeof show === 'function') {
+        show({ message: `Submission failed: ${err.message}`, type: 'critical' })
+      } else {
+        console.error('show is not a function!', show)
+      }
     }
   }
  
@@ -207,36 +278,40 @@ export function InspectionForm() {
  
   const resetAll = () => {
     setOrganisationUnit(null)
-    setErrors({})
-    setServerMessage(null)
     setStep(1)
-    setFormData(prev => ({
-      ...prev,
-      orgUnit: '',
-      schoolName: '',
-      visitDate: '',
-      numberOfSeats: '',
-      numberOfTextbooks: '',
-      numberOfClassrooms: '',
-      toiletsTeachers: '',
-      toiletsBoys: '',
-      toiletsGirls: '',
-      numberOfFemaleStudents: '',
-      numberOfMaleStudents: '',
-      numberOfFemaleTeachers: '',
-      numberOfMaleTeachers: '',
-      resourceCondition: '',
-      comments: '',
-    }))
+    setSubmitted(false)
+    setGrades([])
+    setSelectedScheduledEvent(null)
+    if (formApiRef.current) {
+      formApiRef.current.reset()
+    }
   }
 
   // Define stepper configuration
   const stepperSteps = [
     { label: 'Select School', clickable: true },
     { label: 'Inspection Details', clickable: !!organisationUnit },
-    { label: 'Review & Confirm', clickable: step >= 3 },
-    { label: 'Submitted', clickable: step === 4 },
+    { label: 'Review & Submit', clickable: step >= 3 },
   ]
+
+  const initialValues = {
+    orgUnit: '',
+    schoolName: '',
+    inspectorName: userData?.me?.displayName || '',
+    visitDate: new Date().toISOString().split('T')[0],
+    numberOfChairs: '',
+    numberOfTables: '',
+    numberOfClassrooms: '',
+    toiletsMale: '',
+    toiletsFemale: '',
+    toiletsUnisex: '',
+    numberOfFemaleStudents: '',
+    numberOfMaleStudents: '',
+    numberOfFemaleTeachers: '',
+    numberOfMaleTeachers: '',
+    resourceCondition: '',
+    comments: '',
+  }
 
   return (
     <LoadingErrorWrapper 
@@ -244,14 +319,30 @@ export function InspectionForm() {
       error={userError}
       errorTitle="Error loading user"
     >
-      <div className="form-container">
-        <h2>School Inspection</h2>
+      <ReactFinalForm.Form
+        onSubmit={handleFormSubmit}
+        initialValues={initialValues}
+        validate={validateWholeForm}
+        subscription={{ submitting: true, values: true }}
+      >
+        {({ handleSubmit, form, values }) => {
+          // Store form API reference
+          if (formApiRef.current !== form) {
+            formApiRef.current = form
+          }
 
-        <Stepper 
-          currentStep={step} 
-          steps={stepperSteps} 
-          onStepClick={setStep}
-        />
+          // Compute totals from current form values
+          const { totalLearners, totalTeachers, totalToilets, totalSeatsDesks } = computeTotals(values)
+
+          return (
+            <div className="form-container">
+              <h2>School Inspection</h2>
+
+              <Stepper 
+                currentStep={step} 
+                steps={stepperSteps} 
+                onStepClick={setStep}
+              />
  
  
       {/* ========== STEP 1: Select school ========== */}
@@ -270,7 +361,7 @@ export function InspectionForm() {
       {/* === Step 1: School Selection === */}
       {step === 1 && (
         <div className="step-container active">
-          <div className="section-card">
+          <Card className="section-card">
             <h3>Select School or Scheduled Visit</h3>
  
             {/* Tabs for switching between school selection and scheduled visits */}
@@ -291,16 +382,13 @@ export function InspectionForm() {
  
             {/* --- TAB 1: School Selector --- */}
             {activeTab === 'school' && (
-              <div style={{ marginTop: '1rem' }}>
+              <div className="tab-content">
                 <SchoolSelector
                   selectedSchool={organisationUnit}
                   onSelectSchool={(school) => {
                     setOrganisationUnit(school)
-                    setFormData(prev => ({
-                      ...prev,
-                      orgUnit: school.id,
-                      schoolName: school.name,
-                    }))
+                    form.change('orgUnit', school.id)
+                    form.change('schoolName', school.name)
                   }}
                 />
               </div>
@@ -308,7 +396,7 @@ export function InspectionForm() {
  
             {/* --- TAB 2: Scheduled Visits --- */}
             {activeTab === 'scheduled' && (
-              <div style={{ marginTop: '1rem' }}>
+              <div className="tab-content">
                 <ScheduledVisits
                   onSelectScheduled={(event) => {
                     // prefer name from mapping or fall back to ID
@@ -318,13 +406,10 @@ export function InspectionForm() {
                       id: event.orgUnit,
                       name: schoolName,
                     })
- 
-                    setFormData(prev => ({
-                      ...prev,
-                      orgUnit: event.orgUnit,
-                      schoolName: schoolName,
-                      visitDate: event.scheduledAt?.split('T')[0] || '',
-                    }))
+
+                    form.change('orgUnit', event.orgUnit)
+                    form.change('schoolName', schoolName)
+                    form.change('visitDate', event.scheduledAt?.split('T')[0] || '')
                      // Remember which event was selected
                     //setSelectedScheduledEvent(event.event)
                     setSelectedScheduledEvent(event)
@@ -334,13 +419,24 @@ export function InspectionForm() {
               </div>
             )}
 
-            {/* --- School Info Card --- */}
-            <SchoolInfoCard 
-              school={organisationUnit}
-              onContinue={() => setStep(2)}
-              continueButtonLabel="Continue to Step 2 →"
-            />
-          </div>
+            {/* --- Selected School and Continue Button --- */}
+            {organisationUnit && (
+              <Box className="selected-school-container">
+                <Box className="selected-school-info">
+                  <p>
+                    Selected School: {organisationUnit.name}
+                  </p>
+                </Box>
+                <Button 
+                  primary
+                  icon={<IconArrowRight24 />}
+                  onClick={() => setStep(2)}
+                >
+                  Continue to Inspection
+                </Button>
+              </Box>
+            )}
+          </Card>
         </div>
       )}
  
@@ -349,198 +445,290 @@ export function InspectionForm() {
       {/* ========== STEP 2: Inspection details ========== */}
       <div className={`step-container ${step === 2 ? 'active' : ''}`}>
         <Card className="section-card">
-          <Box padding="16px">
-            <Box display="flex" alignItems="center" gap="8px" marginBottom="16px">
-              <Chip>{formData.schoolName || 'No school selected'}</Chip>
+          <Box className="box-padding-16">
+            <Box className="box-flex-row">
+              <Chip>{values.schoolName || 'No school selected'}</Chip>
             </Box>
- 
-          <InputField
+
+          {/* Top meta */}
+          <ReactFinalForm.Field
+            name="inspectorName"
             label="Inspector Name"
-            value={formData.inspectorName}
+            component={InputFieldFF}
             disabled
-            error={!!errors.inspectorName}
-            validationText={errors.inspectorName}
+            validate={hasValue}
           />
- 
-          <InputField
+          <ReactFinalForm.Field
+            name="visitDate"
             label="Visit Date"
+            component={InputFieldFF}
             type="date"
-            value={formData.visitDate}
-            onChange={({ value }) => setFormData({ ...formData, visitDate: value })}
-            error={!!errors.visitDate}
-            validationText={errors.visitDate}
+            validate={hasValue}
           />
  
-          {[
-            ['numberOfSeats', 'Number of Seats'],
-            ['numberOfTextbooks', 'Number of Textbooks'],
-            ['numberOfClassrooms', 'Number of Classrooms'],
-            ['toiletsTeachers', 'Toilets for Teachers'],
-            ['toiletsBoys', 'Toilets for Boys'],
-            ['toiletsGirls', 'Toilets for Girls'],
-            ['numberOfFemaleStudents', 'Number of Female Students'],
-            ['numberOfMaleStudents', 'Number of Male Students'],
-            ['numberOfFemaleTeachers', 'Number of Female Teachers'],
-            ['numberOfMaleTeachers', 'Number of Male Teachers'],
-          ].map(([key, label]) => (
-            <InputField
-              key={key}
-              label={label}
+          {/* Student Enrollment */}
+          <h4 className="sub-header">Student Enrollment</h4>
+          <p className="muted-help">Current number of learners at the school</p>
+          <div className="grid-2">
+            <ReactFinalForm.Field
+              name="numberOfMaleStudents"
+              label="Male Students"
+              component={InputFieldFF}
               type="number"
               min="0"
-              value={formData[key]}
-              onChange={({ value }) => setFormData({ ...formData, [key]: value })}
-              error={!!errors[key]}
-              validationText={errors[key]}
+              validate={composeValidators(hasValue, number)}
             />
-          ))}
+            <ReactFinalForm.Field
+              name="numberOfFemaleStudents"
+              label="Female Students"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Number of Learners:</span>
+            <span className="banner-count-right">{totalLearners}</span>
+          </div>
+
+          {/* Teaching Staff */}
+          <h4 className="sub-header">Teaching Staff</h4>
+          <p className="muted-help">Number of active teachers at the school</p>
+          <div className="grid-2">
+            <ReactFinalForm.Field
+              name="numberOfMaleTeachers"
+              label="Male Teachers"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+            <ReactFinalForm.Field
+              name="numberOfFemaleTeachers"
+              label="Female Teachers"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Number of Teachers:</span>
+            <span className="banner-count-right">{totalTeachers}</span>
+          </div>
+
+          {/* School Resources */}
+          <h4 className="sub-header">School Resources</h4>
+          <p className="muted-help">Current physical resources available</p>
+          <div className="grid-2">
+            <ReactFinalForm.Field
+              name="numberOfClassrooms"
+              label="Number of Classrooms"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+            <ReactFinalForm.Field
+              name="numberOfChairs"
+              label="Number of Chairs"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+          </div>
+          <div className="grid-2">
+            <ReactFinalForm.Field
+              name="numberOfTables"
+              label="Number of Tables"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+          </div>
+          <div className="grid-3">
+            <ReactFinalForm.Field
+              name="toiletsMale"
+              label="Toilets (Male)"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+            <ReactFinalForm.Field
+              name="toiletsFemale"
+              label="Toilets (Female)"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+            <ReactFinalForm.Field
+              name="toiletsUnisex"
+              label="Toilets (Unisex)"
+              component={InputFieldFF}
+              type="number"
+              min="0"
+              validate={composeValidators(hasValue, number)}
+            />
+          </div>
+
+          {/* === Textbooks by Grade === */}
+          <h4 className="sub-header">Textbooks by Grade</h4>
+          <p className="muted-help">Add grades and record textbook counts per subject</p>
+          <div className="textbooks-box">
+            {grades.map((g, gi) => (
+              <div key={g.id} className="grade-card">
+                <div className="grid-2">
+                  <InputField
+                    label="Grade"
+                    placeholder="e.g., 1, 2, 3…"
+                    value={g.name}
+                    onChange={({ value }) => updateGradeName(gi, value)}
+                  />
+                </div>
+                <div className="subjects-box">
+                  <DataTable>
+                    <DataTableBody>
+                      {(g.subjects || []).map((s, si) => (
+                        <DataTableRow key={s.id}>
+                          <DataTableCell>
+                            <InputField
+                              label="Subject name (e.g., English, Math)"
+                              value={s.name}
+                              onChange={({ value }) => updateSubject(gi, si, 'name', value)}
+                            />
+                          </DataTableCell>
+                          <DataTableCell>
+                            <InputField
+                              label="Textbooks"
+                              type="number"
+                              min="0"
+                              value={s.textbooks}
+                              onChange={({ value }) => updateSubject(gi, si, 'textbooks', value)}
+                            />
+                          </DataTableCell>
+                        </DataTableRow>
+                      ))}
+                    </DataTableBody>
+                  </DataTable>
+                  <div className="subjects-footer-row">
+                    <Button small icon={<IconAdd24 />} onClick={() => addSubject(gi)}>Add Subject</Button>
+                  </div>
+                </div>
+                <div className="grade-total">Grade {g.name || '—'} Total: {gradeTotal(g)} textbooks</div>
+              </div>
+            ))}
+            <div className="textbooks-footer-row">
+              <Button small icon={<IconAdd24 />} onClick={addGrade}>Add Grade</Button>
+            </div>
+          </div>
+          <div className="total-banner banner-row">
+            <span>Total Textbooks Across All Grades:</span>
+            <span className="banner-count-right">{totalTextbooksAllGrades} textbooks</span>
+          </div>
+
+          {/* Textbooks total derived automatically */}
  
-          <InputField
+          <ReactFinalForm.Field
+            name="resourceCondition"
             label="Resource Condition"
-            value={formData.resourceCondition}
-            onChange={({ value }) => setFormData({ ...formData, resourceCondition: value })}
-            error={!!errors.resourceCondition}
-            validationText={errors.resourceCondition}
+            component={InputFieldFF}
+            validate={hasValue}
           />
  
-          <TextAreaField
+          <ReactFinalForm.Field
+            name="comments"
             label="Comments"
-            value={formData.comments}
-            onChange={({ value }) => setFormData({ ...formData, comments: value })}
+            component={TextAreaFieldFF}
             rows={4}
           />
  
-          <div className="actions-row" style={{ marginTop: '1rem' }}>
+          <div className="actions-row">
             <ButtonStrip>
-              <Button onClick={() => setStep(1)}>Back</Button>
+              <Button icon={<IconArrowLeft24 />} onClick={() => setStep(1)}>Back</Button>
               <Button
                 primary
-                onClick={() => {
-                  if (!validateForm()) {
-                    setPopupMessage("⚠️ Please fill in all required fields before continuing.")
-                    return
-                  }
-                  setStep(3)
-                }}
+                icon={<IconArrowRight24 />}
+                onClick={handleReview}
                 disabled={!organisationUnit}
               >
-                Review
+                Continue to Review
               </Button>
             </ButtonStrip>
           </div>
- 
-          {popupMessage && (
-            <Modal small onClose={() => setPopupMessage(null)}>
-              <ModalTitle>Validation Error</ModalTitle>
-              <ModalContent>
-                {popupMessage}
-              </ModalContent>
-              <ModalActions>
-                <Button primary onClick={() => setPopupMessage(null)}>
-                  OK
-                </Button>
-              </ModalActions>
-            </Modal>
-          )}
           </Box>
         </Card>
       </div>
  
-      {/* ========== STEP 3: Review & confirm ========== */}
+      {/* ========== STEP 3: Review & Submit / Success ========== */}
       <div className={`step-container ${step === 3 ? 'active' : ''}`}>
-        <Card className="section-card review-card">
-          <Box padding="16px">
-            <h3 style={{ marginTop: 0 }}>Review inspection</h3>
-            <Box className="modal-summary">
-            <p><b>School:</b> {formData.schoolName}</p>
-            <p><b>Inspector:</b> {formData.inspectorName}</p>
-            <p><b>Date:</b> {formData.visitDate}</p>
-            <hr />
-            <p><b>Classrooms:</b> {formData.numberOfClassrooms}</p>
-            <p><b>Seats:</b> {formData.numberOfSeats}</p>
-            <p><b>Textbooks:</b> {formData.numberOfTextbooks}</p>
-            <p><b>Toilets (T/B/G):</b> {formData.toiletsTeachers} / {formData.toiletsBoys} / {formData.toiletsGirls}</p>
-            <p><b>Students (F/M):</b> {formData.numberOfFemaleStudents} / {formData.numberOfMaleStudents}</p>
-            <p><b>Teachers (F/M):</b> {formData.numberOfFemaleTeachers} / {formData.numberOfMaleTeachers}</p>
-            <p><b>Resource Condition:</b> {formData.resourceCondition}</p>
-            <p><b>Comments:</b> {formData.comments || 'None'}</p>
-          </Box>
- 
-          <Box marginTop="16px">
-            <ButtonStrip>
-              <Button onClick={() => setStep(2)}>Back</Button>
-              <Button
-                primary
-                onClick={handleSubmit}
-                disabled={creating || updating}
-              >
-                {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
-              </Button>
-            </ButtonStrip>
-          </Box>
- 
-          {(createError || updateError) && (
-            <div style={{ marginTop: '12px' }}>
-              <AlertBar critical>
-                Error: {(createError || updateError).message}
-              </AlertBar>
-            </div>
-          )}
-          </Box>
-        </Card>
-      </div>
- 
-      {/* ========== STEP 4: Success ========== */}
-      <div className={`step-container ${step === 4 ? 'active' : ''}`}>
-        <Card className="section-card success-card">
-          <Box padding="16px">
-            <h3 style={{ marginTop: 0 }}>Submitted</h3>
-            
-            <AlertBar success>
-              {serverMessage || '✅ Inspection submitted successfully.'}
-            </AlertBar>
-            
-            <Box className="submitted-summary" marginTop="16px">
-              <p><b>School:</b> {formData.schoolName}</p>
-              <p><b>Date:</b> {formData.visitDate || '-'}</p>
-              <p><b>Inspector:</b> {formData.inspectorName}</p>
+        {!submitted ? (
+          // Review and Submit view
+          <Card className="section-card review-card">
+            <Box className="box-padding-16">
+              <h3 className="review-heading">Review inspection</h3>
+              <Box className="modal-summary">
+                <p><b>School:</b> {values.schoolName}</p>
+                <p><b>Inspector:</b> {values.inspectorName}</p>
+                <p><b>Date:</b> {values.visitDate}</p>
+                <hr />
+                <p><b>Classrooms:</b> {values.numberOfClassrooms}</p>
+                <p><b>Chairs/Tables:</b> {values.numberOfChairs} / {values.numberOfTables} (Total {totalSeatsDesks})</p>
+                <p><b>Textbooks:</b> {totalTextbooksAllGrades}</p>
+                <p><b>Toilets (M/F/U):</b> {values.toiletsMale} / {values.toiletsFemale} / {values.toiletsUnisex}</p>
+                <p><b>Students (F/M):</b> {values.numberOfFemaleStudents} / {values.numberOfMaleStudents}</p>
+                <p><b>Teachers (F/M):</b> {values.numberOfFemaleTeachers} / {values.numberOfMaleTeachers}</p>
+                <p><b>Resource Condition:</b> {values.resourceCondition}</p>
+                <p><b>Comments:</b> {values.comments || 'None'}</p>
+              </Box>
+
+              <Box className="box-margin-top-16">
+                <ButtonStrip>
+                  <Button icon={<IconArrowLeft24 />} onClick={() => setStep(2)}>Back</Button>
+                  <Button
+                    primary
+                    icon={<IconCheckmark24 />}
+                    onClick={() => handleFormSubmit(values)}
+                    disabled={creating || updating}
+                  >
+                    {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
+                  </Button>
+                </ButtonStrip>
+              </Box>
             </Box>
-            <Box marginTop="16px">
-            <Button
-              primary
-              onClick={() => {
-                // reset state for a new inspection
-                setOrganisationUnit(null)
-                setErrors({})
-                setServerMessage(null)
-                setFormData(prev => ({
-                  ...prev,
-                  orgUnit: '',
-                  schoolName: '',
-                  visitDate: '',
-                  numberOfSeats: '',
-                  numberOfTextbooks: '',
-                  numberOfClassrooms: '',
-                  toiletsTeachers: '',
-                  toiletsBoys: '',
-                  toiletsGirls: '',
-                  numberOfFemaleStudents: '',
-                  numberOfMaleStudents: '',
-                  numberOfFemaleTeachers: '',
-                  numberOfMaleTeachers: '',
-                  resourceCondition: '',
-                  comments: '',
-                }))
-                setStep(1)
-              }}
-            >
-              Start new inspection
-            </Button>
-          </Box>
-          </Box>
-        </Card>
+          </Card>
+        ) : (
+          // Success view
+          <Card className="section-card success-card">
+            <Box className="box-padding-16">
+              <h3 className="submitted-heading">Submitted Successfully!</h3>
+              
+              <Box className="submitted-summary box-margin-top-16">
+                <p><b>School:</b> {values.schoolName}</p>
+                <p><b>Date:</b> {values.visitDate || '-'}</p>
+                <p><b>Inspector:</b> {values.inspectorName}</p>
+              </Box>
+              <Box className="box-margin-top-16">
+                <Button
+                  primary
+                  icon={<IconSync24 />}
+                  onClick={resetAll}
+                >
+                  Start new inspection
+                </Button>
+              </Box>
+            </Box>
+          </Card>
+        )}
       </div>
     </div>
+          )
+        }}
+      </ReactFinalForm.Form>
     </LoadingErrorWrapper>
   )
 }

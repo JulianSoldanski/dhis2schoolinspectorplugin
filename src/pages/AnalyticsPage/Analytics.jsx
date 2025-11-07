@@ -19,12 +19,12 @@ import './Analytics.css'
 
 export function Analytics(props) {
     return (
-        <Box padding="24px">
+        <Box className="box-padding-24">
             <CenteredContent>
                 <Box maxWidth="1200px">
                     <h1>Analytics</h1>
                     <Card>
-                        <Box padding="16px">
+                        <Box className="box-padding-16">
                             <NoticeBox title="Coming Soon">
                                 Optional: charts comparing school performance over time
                             </NoticeBox>

@@ -27,12 +27,8 @@ export function Stepper({ currentStep, steps, onStepClick }) {
         return (
           <div
             key={stepNumber}
-            className={`step-wrapper ${completed ? 'completed' : ''} ${active ? 'active' : ''} ${clickable ? 'clickable' : ''}`}
+            className={`step-wrapper ${completed ? 'completed' : ''} ${active ? 'active' : ''} ${clickable ? 'clickable' : 'non-clickable'}`}
             onClick={() => clickable && onStepClick && onStepClick(stepNumber)}
-            style={{
-              pointerEvents: clickable ? 'auto' : 'none',
-              opacity: clickable || active ? 1 : 0.5,
-            }}
           >
             <div className="step-badge">{stepNumber}</div>
             <div className="step-title">{step.label}</div>

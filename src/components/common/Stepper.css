@@ -77,3 +77,16 @@
   filter: brightness(1.1);
   cursor: pointer;
 }
+
+/* Non-clickable steps styling */
+.step-wrapper.non-clickable {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+/* Clickable or active steps styling */
+.step-wrapper.clickable,
+.step-wrapper.active {
+  pointer-events: auto;
+  opacity: 1;
+}
