@@ -113,7 +113,7 @@ export const completedEventsQuery = {
  * Gets both region organization units and completed events
  */
 export const plannerQuery = {
-  region1: {
+  region1: { 
     resource: `organisationUnits/${REGION1_UID}`,
     params: {
       fields:
