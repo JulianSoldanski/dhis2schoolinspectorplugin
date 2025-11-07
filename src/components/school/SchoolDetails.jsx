@@ -42,6 +42,7 @@ export function SchoolDetails({
   scheduleError,
   refetch,
   scheduledEvents = [],
+  currentUserId,
 }) {
   // Setup alerts
   const successAlert = useAlert('Visit successfully scheduled!', { success: true })
@@ -107,6 +108,7 @@ export function SchoolDetails({
       const result = await scheduleVisit({
         schoolId: selectedSchool.id,
         date: scheduledDate,
+        assignedUserId: currentUserId, // Assign the current inspector to this visit
       })
 
       console.log('Schedule result:', result)

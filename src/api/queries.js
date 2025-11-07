@@ -51,7 +51,6 @@ export const orgUnitsByIdsQuery = {
     params: ({ ids }) => ({
       filter: `id:in:[${ids.join(',')}]`,
       fields: 'id,name',
-      paging: false,
     }),
   },
 }
@@ -91,6 +90,53 @@ export const scheduledEventsQuery = {
 }
 
 /**
+ * Query to get today's scheduled visits for a specific user (inspector)
+ * Used in InspectionForm to show scheduled visit alert on step 1
+ * Pass userId as parameter when using with lazy query
+ */
+/**
+ * Query to get scheduled visits for a specific user (all dates)
+ * Used in Planner calendar to show user's assigned visits
+ */
+export const userScheduledVisitsQuery = {
+  events: {
+    resource: 'tracker/events',
+    params: ({ userId }) => ({
+      program: INSPECTION_PROGRAM_UID,
+      programStage: INSPECTION_STAGE_UID,
+      status: 'SCHEDULE',
+      assignedUser: userId,
+      order: 'scheduledAt:asc',
+      fields: 'event,orgUnit,scheduledAt,status,assignedUser',
+      skipPaging: true,
+    }),
+  },
+}
+
+/**
+ * Query to get scheduled visits for the current day for a specific user
+ * Used in InspectionForm to show today's visits
+ */
+export const todayScheduledVisitsQuery = {
+  events: {
+    resource: 'tracker/events',
+    params: ({ userId }) => {
+      const today = new Date()
+      const dateStr = today.toISOString().split('T')[0] // YYYY-MM-DD
+      
+      return {
+        program: INSPECTION_PROGRAM_UID,
+        status: 'SCHEDULE',
+        assignedUser: userId,
+        scheduledAt: dateStr, // Filter by today's date
+        fields: 'event,orgUnit,scheduledAt,status,assignedUser',
+        skipPaging: true,
+      }
+    },
+  },
+}
+
+/**
  * Query to get completed inspection events
  * Used in Planner to show inspection history
  */
@@ -112,7 +158,17 @@ export const completedEventsQuery = {
  * Combined query for Planner page
  * Gets both region organization units and completed events
  */
+/**
+ * Query to get planner data: org units, program enrollment, and completed events
+ * Note: scheduledEvents are fetched separately using userScheduledVisitsQuery
+ */
 export const plannerQuery = {
+  me: {
+    resource: 'me',
+    params: {
+      fields: 'id,displayName',
+    },
+  },
   region1: {
     resource: `organisationUnits/${REGION1_UID}`,
     params: {
@@ -136,17 +192,6 @@ export const plannerQuery = {
       order: "occurredAt:desc",
       status: "COMPLETED",
       fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
-      paging: false,
-    },
-  },
-  scheduledEvents: {
-    resource: "tracker/events",
-    params: {
-      program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
-      status: 'SCHEDULE',
-      order: 'scheduledAt:asc',
-      fields: 'event,orgUnit,scheduledAt,status',
       paging: false,
     },
   },
@@ -196,25 +241,47 @@ export const updateEventMutation = {
  * Mutation to schedule a new inspection visit
  * Creates an event with SCHEDULE status
  * Using async=false to ensure immediate availability
+ * Includes assignedUser to link inspector to the visit
  */
 export const scheduleVisitMutation = {
   type: "create",
   resource: "tracker?async=false",
-  data: ({ schoolId, date }) => {
+  data: ({ schoolId, date, assignedUserId }) => {
     const today = new Date().toISOString()
 
+    const event = {
+      program: INSPECTION_PROGRAM_UID,
+      programStage: INSPECTION_STAGE_UID,
+      orgUnit: schoolId,
+      status: "SCHEDULE",
+      occurredAt: today,
+      scheduledAt: `${date}T00:00:00.000`,
+      dataValues: [],
+    }
+
+    // Only add assignedUser if userId is provided
+    if (assignedUserId) {
+      event.assignedUser = {
+        uid: assignedUserId
+      }
+    }
+
     return {
-      events: [
-        {
-          program: INSPECTION_PROGRAM_UID,
-          programStage: INSPECTION_STAGE_UID,
-          orgUnit: schoolId,
-          status: "SCHEDULE",
-          occurredAt: today,
-          scheduledAt: `${date}T00:00:00.000`,
-          dataValues: [],
-        },
-      ],
+      events: [event],
     }
   },
+}
+
+/**
+ * Mutation to delete a scheduled visit
+ * Uses importStrategy=DELETE to remove events
+ */
+export const deleteEventMutation = {
+  resource: 'tracker?importStrategy=DELETE&async=false',
+  type: 'create',
+  data: ({ eventId }) => ({
+    events: [{
+      event: eventId
+    }]
+  }),
 }
