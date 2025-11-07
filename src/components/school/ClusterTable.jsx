@@ -21,7 +21,7 @@ const toTime = (v) => {
 }
 
 export function ClusterTable({ filteredSchools, selectedSchool, setSelectedSchool }) {
-    const [sort, setSort] = useState({ key: 'lastVisit', dir: 'asc' })
+    const [sort, setSort] = useState({ key: 'performance', dir: 'asc' })
 
     const toggleSort = (key, defaultDir = 'desc') => {
         setSort((prev) => {
@@ -50,14 +50,17 @@ export function ClusterTable({ filteredSchools, selectedSchool, setSelectedSchoo
                     const tb = toTime(b.lastVisit)
                     return (ta - tb) * mul
                 }
-                case 'createdDate': {
-                    const ta = toTime(a.createdDate)
-                    const tb = toTime(b.createdDate)
-                    return (ta - tb) * mul
-                }
                 case 'performance': {
-                    const pa = Number(a.performance) || 0
-                    const pb = Number(b.performance) || 0
+                    const hasValidA = validatePerformanceScore(a.performance)
+                    const hasValidB = validatePerformanceScore(b.performance)
+                    
+                    // Put schools without valid performance at the end
+                    if (!hasValidA && !hasValidB) return 0
+                    if (!hasValidA) return 1  // a goes to bottom
+                    if (!hasValidB) return -1 // b goes to bottom
+                    
+                    const pa = Number(a.performance)
+                    const pb = Number(b.performance)
                     return (pa - pb) * mul
                 }
                 default: {
@@ -94,15 +97,6 @@ export function ClusterTable({ filteredSchools, selectedSchool, setSelectedSchoo
                         >
                             Performance <Arrow name="performance" />
                         </DataTableColumnHeader>
-
-                        <DataTableColumnHeader
-                            name="createdDate"
-                            onSortIconClick={() => toggleSort('createdDate', 'desc')}
-                            sortDirection={sort.key === 'createdDate' ? sort.dir : 'default'}
-                            sortIconTitle="Sort by created date"
-                        >
-                            School Created <Arrow name="createdDate" />
-                        </DataTableColumnHeader>
                     </DataTableRow>
                 </DataTableHead>
 
@@ -128,7 +122,6 @@ export function ClusterTable({ filteredSchools, selectedSchool, setSelectedSchoo
                                     return <Tag positive>Good</Tag>
                                 })()}
                             </DataTableCell>
-                            <DataTableCell>{s.createdDate}</DataTableCell>
                         </DataTableRow>
                     ))}
                 </DataTableBody>

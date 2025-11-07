@@ -6,6 +6,7 @@ import {
   SingleSelectField,
   SingleSelectOption,
   Divider,
+  InputField,
 } from "@dhis2/ui"
 import { useDataQuery, useDataMutation } from "@dhis2/app-runtime"
 import { ClusterTable } from "../../components/school/ClusterTable"
@@ -15,7 +16,7 @@ import { plannerQuery, scheduleVisitMutation, INSPECTION_PROGRAM_UID, INSPECTION
 import "./Planner.css"
 
 export function Planner() {
-  const { loading, error, data } = useDataQuery(plannerQuery)
+  const { loading, error, data, refetch } = useDataQuery(plannerQuery)
  
     // === Mutation hook for scheduling visits ===
   const [scheduleVisit, { loading: scheduling, error: scheduleError }] =
@@ -24,6 +25,7 @@ export function Planner() {
   const [clusters, setClusters] = useState([])
   const [selectedCluster, setSelectedCluster] = useState("")
   const [selectedSchool, setSelectedSchool] = useState(null)
+  const [searchQuery, setSearchQuery] = useState("")
  
   // === Build cluster list (level 3) ===
   useEffect(() => {
@@ -49,9 +51,13 @@ export function Planner() {
  
     setClusters(clusterList)
     if (!selectedCluster && clusterList.length > 0) {
-      setSelectedCluster(clusterList[0].id)
+      setSelectedCluster("all") // Default to showing all clusters
     }
   }, [data])
+
+  // === Get list of org units enrolled in the program ===
+  const enrolledOrgUnits = data?.programOrgUnits?.organisationUnits?.map(ou => ou.id) || []
+  console.log('Enrolled org units in program:', enrolledOrgUnits)
 
   // === Extract events array safely ===
   const events = Array.isArray(data?.events?.events)
@@ -60,6 +66,15 @@ export function Planner() {
   ? data.events.instances
   : Array.isArray(data?.events)
   ? data.events
+  : []
+
+  // === Extract scheduled events array safely ===
+  const scheduledEvents = Array.isArray(data?.scheduledEvents?.events)
+  ? data.scheduledEvents.events
+  : Array.isArray(data?.scheduledEvents?.instances)
+  ? data.scheduledEvents.instances
+  : Array.isArray(data?.scheduledEvents)
+  ? data.scheduledEvents
   : []
  
   // === Helper: get last inspection for a school ===
@@ -87,10 +102,22 @@ export function Planner() {
  
  
  
-  const clusterObj = clusters.find((c) => c.id === selectedCluster)
-  const filteredSchools = clusterObj?.schools || []
- 
+  // === Filter schools based on selected cluster ===
+  // If "all" is selected, combine schools from all clusters
+  // Also filter to only show schools enrolled in the program
+  // And filter by search query
+  const filteredSchools = selectedCluster === "all"
+    ? clusters.flatMap((c) => c.schools.map((s) => ({ ...s, clusterName: c.name, clusterId: c.id, parentDistrict: c.parentDistrict, parentRegion: c.parentRegion })))
+        .filter(s => enrolledOrgUnits.includes(s.id))
+        .filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
+    : (clusters.find((c) => c.id === selectedCluster)?.schools || [])
+        .filter(s => enrolledOrgUnits.includes(s.id))
+        .filter(s => s.name.toLowerCase().includes(searchQuery.toLowerCase()))
+
   const schoolsWithVisits = filteredSchools.map((s) => {
+    const clusterObj = selectedCluster === "all" 
+      ? { id: s.clusterId, name: s.clusterName, parentDistrict: s.parentDistrict, parentRegion: s.parentRegion }
+      : clusters.find((c) => c.id === selectedCluster)
     const inspection = getLastInspection(s.id, clusterObj?.id)
  
  
@@ -125,27 +152,43 @@ export function Planner() {
             School Visit Planner
           </h2>
  
-          {/* Cluster Selector */}
-          <Box className="cluster-container">
-            <SingleSelectField
-              label="Select Cluster from Region 1"
-              inputWidth="320px"
-              dense
-              selected={selectedCluster}
-              onChange={({ selected }) => {
-                setSelectedCluster(selected)
-                setSelectedSchool(null)
-              }}
-            >
-              {clusters.map((c) => (
+          {/* Toolbar: Search (left) + Cluster dropdown (right) */}
+          <div className="planner-toolbar">
+            <div className="search-field">
+              <InputField
+                label="Search Schools"
+                placeholder="Type school name to search..."
+                dense
+                value={searchQuery}
+                onChange={({ value }) => setSearchQuery(value)}
+                clearable
+              />
+            </div>
+            <div className="cluster-field">
+              <SingleSelectField
+                label="Select Cluster from Region 1"
+                dense
+                selected={selectedCluster}
+                onChange={({ selected }) => {
+                  setSelectedCluster(selected)
+                  setSelectedSchool(null)
+                }}
+              >
                 <SingleSelectOption
-                  key={c.id}
-                  value={c.id}
-                  label={c.name}
+                  key="all"
+                  value="all"
+                  label="All Clusters"
                 />
-              ))}
-            </SingleSelectField>
-          </Box>
+                {clusters.map((c) => (
+                  <SingleSelectOption
+                    key={c.id}
+                    value={c.id}
+                    label={c.name}
+                  />
+                ))}
+              </SingleSelectField>
+            </div>
+          </div>
  
           <Divider className="divider-margin" />
  
@@ -167,6 +210,9 @@ export function Planner() {
                   scheduleVisit={scheduleVisit}            
                   scheduling={scheduling}
                   scheduleError={scheduleError}
+                  refetch={refetch}
+                  scheduledEvents={scheduledEvents}
+                  key={`${selectedSchool.id}-${scheduledEvents.length}`}
                 />
               )}
             </Box>

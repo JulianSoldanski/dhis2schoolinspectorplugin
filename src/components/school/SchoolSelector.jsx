@@ -1,17 +1,33 @@
 import React, { useState } from 'react'
 import { OrganisationUnitTree, NoticeBox, Label } from '@dhis2/ui'
 import { useDataQuery } from '@dhis2/app-runtime'
-import { orgUnitsQuery } from '../../api/queries'
+import { orgUnitsQuery, INSPECTION_PROGRAM_UID } from '../../api/queries'
 import './SchoolSelector.css'
+
+// Query to get enrolled org units
+const enrolledOrgUnitsQuery = {
+  programOrgUnits: {
+    resource: `programs/${INSPECTION_PROGRAM_UID}`,
+    params: {
+      fields: "organisationUnits[id]",
+    },
+  },
+}
 
 export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
   const [tempSelection, setTempSelection] = useState(null)
   const [validationMessage, setValidationMessage] = useState(null)
   
+  // Fetch enrolled org units
+  const { data: enrollmentData, loading: enrollmentLoading } = useDataQuery(enrolledOrgUnitsQuery)
+  
   // Fetch org unit details when selection changes
   const { refetch } = useDataQuery(orgUnitsQuery, {
     lazy: true,
   })
+
+  // Get list of enrolled org unit IDs
+  const enrolledOrgUnits = enrollmentData?.programOrgUnits?.organisationUnits?.map(ou => ou.id) || []
 
   const handleChange = async (orgUnit) => {
     if (!orgUnit) return
@@ -25,6 +41,15 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
       
       // Check if it's a leaf node (school) - has no children
       const isLeafNode = orgUnitData.children === 0
+      
+      // Check if it's enrolled in the program
+      const isEnrolled = enrolledOrgUnits.includes(orgUnit.id)
+      
+      if (!isEnrolled) {
+        setValidationMessage(`"${orgUnit.displayName}" is not enrolled in the School Inspection program. Please select an enrolled school.`)
+        onSelectSchool(null)
+        return
+      }
       
       if (isLeafNode) {
         // It's a school - allow selection
@@ -51,20 +76,32 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
     <div className="school-selector">
       <Label className="menu-label">Select School:</Label>
       
-      {validationMessage && (
-        <NoticeBox warning title="Invalid Selection" className="validation-notice">
-          {validationMessage}
+      {enrollmentLoading && (
+        <NoticeBox title="Loading...">
+          Fetching enrolled schools...
         </NoticeBox>
       )}
       
-      <div className="org-unit-tree-container">
-        <OrganisationUnitTree
-          roots={['yXVS0fePf7b']}
-          selected={selectedSchool ? [selectedSchool.path || selectedSchool.id] : []}
-          onChange={handleChange}
-          singleSelection
-        />
-      </div>
+      {validationMessage && (
+        <NoticeBox warning title="School Not Enrolled" className="validation-notice">
+          <strong>This school is not enrolled in the School Inspection program.</strong>
+          <br /><br />
+          {validationMessage}
+          <br /><br />
+          Please select a school that is enrolled in the program to continue.
+        </NoticeBox>
+      )}
+      
+      {!enrollmentLoading && (
+        <div className="org-unit-tree-container">
+          <OrganisationUnitTree
+            roots={['yXVS0fePf7b']}
+            selected={selectedSchool ? [selectedSchool.path || selectedSchool.id] : []}
+            onChange={handleChange}
+            singleSelection
+          />
+        </div>
+      )}
     </div>
   )
 }

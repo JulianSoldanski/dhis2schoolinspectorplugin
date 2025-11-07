@@ -121,6 +121,13 @@ export const plannerQuery = {
       paging: false,
     },
   },
+  // Get program metadata to see which org units are enrolled
+  programOrgUnits: {
+    resource: `programs/${INSPECTION_PROGRAM_UID}`,
+    params: {
+      fields: "organisationUnits[id]",
+    },
+  },
   events: {
     resource: "tracker/events",
     params: {
@@ -131,6 +138,36 @@ export const plannerQuery = {
       fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
       paging: false,
     },
+  },
+  scheduledEvents: {
+    resource: "tracker/events",
+    params: {
+      program: INSPECTION_PROGRAM_UID,
+      programStage: INSPECTION_STAGE_UID,
+      status: 'SCHEDULE',
+      order: 'scheduledAt:asc',
+      fields: 'event,orgUnit,scheduledAt,status',
+      paging: false,
+    },
+  },
+}
+
+/**
+ * Query to get the last completed inspection for a specific school
+ * Used to pre-fill inspection form with previous data
+ */
+export const lastInspectionQuery = {
+  events: {
+    resource: "tracker/events",
+    params: ({ orgUnit }) => ({
+      program: INSPECTION_PROGRAM_UID,
+      programStage: INSPECTION_STAGE_UID,
+      orgUnit,
+      order: "occurredAt:desc",
+      status: "COMPLETED",
+      fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
+      pageSize: 1,
+    }),
   },
 }
 
@@ -158,10 +195,11 @@ export const updateEventMutation = {
 /**
  * Mutation to schedule a new inspection visit
  * Creates an event with SCHEDULE status
+ * Using async=false to ensure immediate availability
  */
 export const scheduleVisitMutation = {
   type: "create",
-  resource: "tracker",
+  resource: "tracker?async=false",
   data: ({ schoolId, date }) => {
     const today = new Date().toISOString()
 

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useDataQuery } from '@dhis2/app-runtime'
 import {
   DataTable,
@@ -42,6 +42,32 @@ export default function ScheduledVisits({ onSelectScheduled }) {
   const events = data?.events?.events || []
   const namesReady = Object.keys(orgNames).length > 0 || !events.length
 
+  // Sort events by proximity to today: upcoming soonest first, then recent past, then undated
+  const sortedEvents = useMemo(() => {
+    if (!events?.length) return []
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+
+    const parseDate = (iso) => {
+      if (!iso) return null
+      const t = Date.parse(iso)
+      return Number.isNaN(t) ? null : new Date(t)
+    }
+
+    const withDates = events.map((ev) => ({ ev, date: parseDate(ev.scheduledAt) }))
+
+    const future = withDates.filter((x) => x.date && x.date >= today)
+    const past = withDates.filter((x) => x.date && x.date < today)
+    const noDate = withDates.filter((x) => !x.date)
+
+    // Upcoming: ascending (earliest first)
+    future.sort((a, b) => a.date - b.date)
+    // Past: closest to today first (i.e., more recent past first)
+    past.sort((a, b) => b.date - a.date)
+
+    return [...future, ...past, ...noDate].map((x) => x.ev)
+  }, [events])
+
   if (loading || orgLoading) return <NoticeBox>Loading scheduled visits...</NoticeBox>
   if (error) return <NoticeBox error>{error.message}</NoticeBox>
   if (orgError) return <NoticeBox error>{orgError.message}</NoticeBox>
@@ -63,8 +89,8 @@ export default function ScheduledVisits({ onSelectScheduled }) {
               Loading school names...
             </DataTableCell>
           </DataTableRow>
-        ) : events.length ? (
-          events.map(ev => {
+        ) : sortedEvents.length ? (
+          sortedEvents.map(ev => {
             const isSelected = selectedId === ev.event
             return (
               <DataTableRow

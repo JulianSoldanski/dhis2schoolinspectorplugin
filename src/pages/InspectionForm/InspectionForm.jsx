@@ -28,7 +28,7 @@ import {
   IconSync24
 } from '@dhis2/ui'
 
-import { useDataQuery, useDataMutation, useAlerts } from '@dhis2/app-runtime'
+import { useDataQuery, useDataMutation, useAlert } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
 import SchoolSelector from '../../components/school/SchoolSelector'
@@ -78,8 +78,15 @@ const categoryOptionCombosQuery = {
 }
 
 export function InspectionForm() {
-  const alerts = useAlerts()
-  const show = alerts?.show
+  // Setup alerts
+  const successAlert = useAlert('Inspection submitted successfully!', { success: true })
+  const updateAlert = useAlert('Scheduled visit updated and marked as completed!', { success: true })
+  const warningAlert = useAlert('Please fill in all required fields before continuing.', { warning: true })
+  const errorAlert = useAlert('Error loading previous inspection data', { warning: true })
+  const submissionErrorAlert = useAlert('Submission failed. Please try again.', { critical: true })
+  const preFillAlert = useAlert('Form pre-filled with last inspection data')
+  const noDataAlert = useAlert('No previous inspection data found')
+  
   const formApiRef = useRef(null)
   const [step, setStep] = useState(1)
   const [activeTab, setActiveTab] = useState('school')
@@ -87,6 +94,7 @@ export function InspectionForm() {
  
   const [organisationUnit, setOrganisationUnit] = useState(null)
   const [selectedScheduledEvent, setSelectedScheduledEvent] = useState(null)
+  const [preFillStatus, setPreFillStatus] = useState(null) // 'found', 'not-found', or null
   // === Step control ===
   // use `step` state (declared above) to control the wizard; remove redundant currentStep
  
@@ -175,6 +183,11 @@ export function InspectionForm() {
   const { data: userData, loading: userLoading, error: userError } = useDataQuery(userQuery)
   const [createEvent, { loading: creating, error: createError }] = useDataMutation(createEventMutation)
   const [updateEvent, { loading: updating, error: updateError }] = useDataMutation(updateEventMutation)
+  
+  // Lazy query to fetch last inspection when school is selected
+  const { refetch: fetchLastInspection } = useDataQuery(lastInspectionQuery, {
+    lazy: true,
+  })
  
  
   useEffect(() => {
@@ -182,6 +195,97 @@ export function InspectionForm() {
       formApiRef.current.change('inspectorName', userData.me.displayName)
     }
   }, [userData])
+
+  // Parse inspection event data into form values
+  const parseInspectionData = (event) => {
+    if (!event) return null
+
+    const dataValues = event.dataValues || []
+    const getValue = (dataElement) => {
+      const dv = dataValues.find(d => d.dataElement === dataElement)
+      return dv?.value || ''
+    }
+
+    // Parse textbook breakdown from comments
+    const comments = getValue('jp4yPOLBL9V')
+    let parsedGrades = []
+    if (comments) {
+      const match = comments.match(/\[TextbookBreakdown\]\s*(\[.*\])/)
+      if (match) {
+        try {
+          parsedGrades = JSON.parse(match[1])
+        } catch (e) {
+          console.warn('Could not parse textbook breakdown:', e)
+        }
+      }
+    }
+
+    // CwCO0onUS3i contains total seats/desks, split evenly
+    const totalSeatsDesks = getValue('CwCO0onUS3i')
+    const seatsDesks = totalSeatsDesks ? Number(totalSeatsDesks) : 0
+
+    return {
+      numberOfClassrooms: getValue('ya5SyA5hej4'),
+      numberOfChairs: seatsDesks ? String(Math.floor(seatsDesks / 2)) : '',
+      numberOfTables: seatsDesks ? String(Math.ceil(seatsDesks / 2)) : '',
+      toiletsMale: getValue('QXcKg7GSr4e'),
+      toiletsFemale: getValue('OGmIo4kFUYr'),
+      toiletsUnisex: getValue('I13NTyLrHBm'),
+      numberOfFemaleStudents: getValue('I6aqhOJ2rDV'),
+      numberOfMaleStudents: getValue('cHMygNmoXlN'),
+      numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
+      numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
+      resourceCondition: getValue('uH2ofT86Sbd'),
+      grades: parsedGrades,
+    }
+  }
+
+  // Pre-fill form when school is selected
+  const handleSchoolSelection = async (school, formApi) => {
+    setOrganisationUnit(school)
+    setPreFillStatus(null) // Reset status
+    
+    if (school?.id) {
+      try {
+        const result = await fetchLastInspection({ orgUnit: school.id })
+        const events = result?.events?.instances || result?.events?.events || result?.events || []
+        
+        if (events.length > 0) {
+          const lastEvent = events[0]
+          const parsedData = parseInspectionData(lastEvent)
+          
+          if (parsedData && formApi) {
+            // Pre-fill form fields
+            Object.keys(parsedData).forEach(key => {
+              if (key !== 'grades' && parsedData[key]) {
+                formApi.change(key, parsedData[key])
+              }
+            })
+            
+            // Pre-fill grades/subjects/textbooks
+            if (parsedData.grades?.length > 0) {
+              setGrades(parsedData.grades.map(g => ({
+                id: Date.now() + Math.random(),
+                name: g.grade || g.name || '',
+                subjects: (g.subjects || []).map(s => ({
+                  id: Date.now() + Math.random(),
+                  name: s.name || '',
+                  textbooks: String(s.textbooks || ''),
+                })),
+              })))
+            }
+            
+            setPreFillStatus('found')
+          }
+        } else {
+          setPreFillStatus('not-found')
+        }
+      } catch (e) {
+        console.error('Error fetching last inspection:', e)
+        errorAlert.show()
+      }
+    }
+  }
  
   // Form-level validation (RFF will handle field-level validation)
   const validateWholeForm = (values) => {
@@ -263,6 +367,14 @@ export function InspectionForm() {
   // ---- Step handlers ----
   const goNextFromStep1 = () => {
     if (!organisationUnit) return
+    
+    // Show alert based on pre-fill status when navigating to step 2
+    if (preFillStatus === 'found') {
+      preFillAlert.show()
+    } else if (preFillStatus === 'not-found') {
+      noDataAlert.show()
+    }
+    
     setStep(2)
   }
 
@@ -272,9 +384,7 @@ export function InspectionForm() {
     if (formApiRef.current) {
       const state = formApiRef.current.getState()
       if (state.hasValidationErrors || state.hasSubmitErrors) {
-        if (show && typeof show === 'function') {
-          show({ message: "Please fill in all required fields before continuing.", type: 'warning' })
-        }
+        warningAlert.show()
         return
       }
     }
@@ -439,9 +549,9 @@ export function InspectionForm() {
                 <SchoolSelector
                   selectedSchool={organisationUnit}
                   onSelectSchool={(school) => {
-                    setOrganisationUnit(school)
                     form.change('orgUnit', school.id)
                     form.change('schoolName', school.name)
+                    handleSchoolSelection(school, form)
                   }}
                 />
               </div>
@@ -483,7 +593,7 @@ export function InspectionForm() {
                 <Button 
                   primary
                   icon={<IconArrowRight24 />}
-                  onClick={() => setStep(2)}
+                  onClick={goNextFromStep1}
                 >
                   Continue to Inspection
                 </Button>
@@ -854,8 +964,8 @@ export function InspectionForm() {
           </Card>
         )}
       </div>
-    </div>
-          )
+      </div>
+        )
         }}
       </ReactFinalForm.Form>
     </LoadingErrorWrapper>
