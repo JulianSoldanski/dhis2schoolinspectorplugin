@@ -52,7 +52,7 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
       <Label className="menu-label">Select School:</Label>
       
       {validationMessage && (
-        <NoticeBox warning title="Invalid Selection" style={{ marginBottom: '1rem' }}>
+        <NoticeBox warning title="Invalid Selection" className="validation-notice">
           {validationMessage}
         </NoticeBox>
       )}
@@ -63,7 +63,6 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
           selected={selectedSchool ? [selectedSchool.path || selectedSchool.id] : []}
           onChange={handleChange}
           singleSelection
-          initiallyExpanded={['/QGMu6bmPtkD/yXVS0fePf7b']}
         />
       </div>
     </div>

@@ -18,8 +18,12 @@ import {
   DataTableBody,
   DataTableRow,
   DataTableCell,
-
-  IconAdd24
+  IconAdd24,
+  IconArrowRight24,
+  IconArrowLeft24,
+  IconCheckmark24,
+  IconSave24,
+  IconSync24
 } from '@dhis2/ui'
 
 import { useDataQuery, useDataMutation, useAlerts } from '@dhis2/app-runtime'
@@ -29,13 +33,14 @@ import SchoolSelector from '../../components/school/SchoolSelector'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
 import { Stepper } from '../../components/common/Stepper'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
-import { SchoolInfoCard } from '../../components/school/SchoolInfoCard'
 import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
 export function InspectionForm() {
-  const { show } = useAlerts()
+  const alerts = useAlerts()
+  const show = alerts?.show
   const formApiRef = useRef(null)
   const [step, setStep] = useState(1)
   const [activeTab, setActiveTab] = useState('school')
+  const [submitted, setSubmitted] = useState(false)
  
   const [organisationUnit, setOrganisationUnit] = useState(null)
   const [selectedScheduledEvent, setSelectedScheduledEvent] = useState(null)
@@ -154,7 +159,7 @@ export function InspectionForm() {
           program: 'UxK2o06ScIe',
           programStage: 'eJiBjm9Rl7E',
           orgUnit: data.orgUnit,
-          eventDate: new Date(data.visitDate).toISOString().split('T')[0],
+          occurredAt: new Date(data.visitDate).toISOString(),
           status: 'COMPLETED',
           dataValues: buildDataValues(
             data,
@@ -188,7 +193,9 @@ export function InspectionForm() {
     if (formApiRef.current) {
       const state = formApiRef.current.getState()
       if (state.hasValidationErrors || state.hasSubmitErrors) {
-        show({ message: "Please fill in all required fields before continuing.", type: 'warning' })
+        if (show && typeof show === 'function') {
+          show({ message: "Please fill in all required fields before continuing.", type: 'warning' })
+        }
         return
       }
     }
@@ -240,7 +247,7 @@ export function InspectionForm() {
         } else {
           console.error('show is not a function!', show)
         }
-        setStep(4)
+        setSubmitted(true)
       } else {
         // 🟩 Create a new event normally
         const payload = formatData({ ...values, numberOfTextbooks: textbooksTotal })
@@ -252,7 +259,7 @@ export function InspectionForm() {
         } else {
           console.error('show is not a function!', show)
         }
-        setStep(4)
+        setSubmitted(true)
       }
 
       setSelectedScheduledEvent(null)
@@ -272,6 +279,7 @@ export function InspectionForm() {
   const resetAll = () => {
     setOrganisationUnit(null)
     setStep(1)
+    setSubmitted(false)
     setGrades([])
     setSelectedScheduledEvent(null)
     if (formApiRef.current) {
@@ -283,15 +291,14 @@ export function InspectionForm() {
   const stepperSteps = [
     { label: 'Select School', clickable: true },
     { label: 'Inspection Details', clickable: !!organisationUnit },
-    { label: 'Review & Confirm', clickable: step >= 3 },
-    { label: 'Submitted', clickable: step === 4 },
+    { label: 'Review & Submit', clickable: step >= 3 },
   ]
 
   const initialValues = {
     orgUnit: '',
     schoolName: '',
     inspectorName: userData?.me?.displayName || '',
-    visitDate: '',
+    visitDate: new Date().toISOString().split('T')[0],
     numberOfChairs: '',
     numberOfTables: '',
     numberOfClassrooms: '',
@@ -354,7 +361,7 @@ export function InspectionForm() {
       {/* === Step 1: School Selection === */}
       {step === 1 && (
         <div className="step-container active">
-          <div className="section-card">
+          <Card className="section-card">
             <h3>Select School or Scheduled Visit</h3>
  
             {/* Tabs for switching between school selection and scheduled visits */}
@@ -375,7 +382,7 @@ export function InspectionForm() {
  
             {/* --- TAB 1: School Selector --- */}
             {activeTab === 'school' && (
-              <div style={{ marginTop: '1rem' }}>
+              <div className="tab-content">
                 <SchoolSelector
                   selectedSchool={organisationUnit}
                   onSelectSchool={(school) => {
@@ -389,7 +396,7 @@ export function InspectionForm() {
  
             {/* --- TAB 2: Scheduled Visits --- */}
             {activeTab === 'scheduled' && (
-              <div style={{ marginTop: '1rem' }}>
+              <div className="tab-content">
                 <ScheduledVisits
                   onSelectScheduled={(event) => {
                     // prefer name from mapping or fall back to ID
@@ -412,13 +419,24 @@ export function InspectionForm() {
               </div>
             )}
 
-            {/* --- School Info Card --- */}
-            <SchoolInfoCard 
-              school={organisationUnit}
-              onContinue={() => setStep(2)}
-              continueButtonLabel="Continue to Step 2 →"
-            />
-          </div>
+            {/* --- Selected School and Continue Button --- */}
+            {organisationUnit && (
+              <Box className="selected-school-container">
+                <Box className="selected-school-info">
+                  <p>
+                    Selected School: {organisationUnit.name}
+                  </p>
+                </Box>
+                <Button 
+                  primary
+                  icon={<IconArrowRight24 />}
+                  onClick={() => setStep(2)}
+                >
+                  Continue to Inspection
+                </Button>
+              </Box>
+            )}
+          </Card>
         </div>
       )}
  
@@ -427,8 +445,8 @@ export function InspectionForm() {
       {/* ========== STEP 2: Inspection details ========== */}
       <div className={`step-container ${step === 2 ? 'active' : ''}`}>
         <Card className="section-card">
-          <Box padding="16px">
-            <Box display="flex" alignItems="center" gap="8px" marginBottom="16px">
+          <Box className="box-padding-16">
+            <Box className="box-flex-row">
               <Chip>{values.schoolName || 'No school selected'}</Chip>
             </Box>
 
@@ -629,11 +647,12 @@ export function InspectionForm() {
             rows={4}
           />
  
-          <div className="actions-row" style={{ marginTop: '1rem' }}>
+          <div className="actions-row">
             <ButtonStrip>
-              <Button onClick={() => setStep(1)}>Back</Button>
+              <Button icon={<IconArrowLeft24 />} onClick={() => setStep(1)}>Back</Button>
               <Button
                 primary
+                icon={<IconArrowRight24 />}
                 onClick={handleReview}
                 disabled={!organisationUnit}
               >
@@ -645,64 +664,66 @@ export function InspectionForm() {
         </Card>
       </div>
  
-      {/* ========== STEP 3: Review & confirm ========== */}
+      {/* ========== STEP 3: Review & Submit / Success ========== */}
       <div className={`step-container ${step === 3 ? 'active' : ''}`}>
-        <Card className="section-card review-card">
-          <Box padding="16px">
-            <h3 style={{ marginTop: 0 }}>Review inspection</h3>
-            <Box className="modal-summary">
-            <p><b>School:</b> {values.schoolName}</p>
-            <p><b>Inspector:</b> {values.inspectorName}</p>
-            <p><b>Date:</b> {values.visitDate}</p>
-            <hr />
-            <p><b>Classrooms:</b> {values.numberOfClassrooms}</p>
-            <p><b>Chairs/Tables:</b> {values.numberOfChairs} / {values.numberOfTables} (Total {totalSeatsDesks})</p>
-            <p><b>Textbooks:</b> {totalTextbooksAllGrades}</p>
-            <p><b>Toilets (M/F/U):</b> {values.toiletsMale} / {values.toiletsFemale} / {values.toiletsUnisex}</p>
-            <p><b>Students (F/M):</b> {values.numberOfFemaleStudents} / {values.numberOfMaleStudents}</p>
-            <p><b>Teachers (F/M):</b> {values.numberOfFemaleTeachers} / {values.numberOfMaleTeachers}</p>
-            <p><b>Resource Condition:</b> {values.resourceCondition}</p>
-            <p><b>Comments:</b> {values.comments || 'None'}</p>
-          </Box>
- 
-          <Box marginTop="16px">
-            <ButtonStrip>
-              <Button onClick={() => setStep(2)}>Back</Button>
-              <Button
-                primary
-                onClick={() => handleFormSubmit(values)}
-                disabled={creating || updating}
-              >
-                {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
-              </Button>
-            </ButtonStrip>
-          </Box>
- 
-          </Box>
-        </Card>
-      </div>
- 
-      {/* ========== STEP 4: Success ========== */}
-      <div className={`step-container ${step === 4 ? 'active' : ''}`}>
-        <Card className="section-card success-card">
-          <Box padding="16px">
-            <h3 style={{ marginTop: 0 }}>Submitted</h3>
-            
-            <Box className="submitted-summary" marginTop="16px">
-              <p><b>School:</b> {values.schoolName}</p>
-              <p><b>Date:</b> {values.visitDate || '-'}</p>
-              <p><b>Inspector:</b> {values.inspectorName}</p>
+        {!submitted ? (
+          // Review and Submit view
+          <Card className="section-card review-card">
+            <Box className="box-padding-16">
+              <h3 className="review-heading">Review inspection</h3>
+              <Box className="modal-summary">
+                <p><b>School:</b> {values.schoolName}</p>
+                <p><b>Inspector:</b> {values.inspectorName}</p>
+                <p><b>Date:</b> {values.visitDate}</p>
+                <hr />
+                <p><b>Classrooms:</b> {values.numberOfClassrooms}</p>
+                <p><b>Chairs/Tables:</b> {values.numberOfChairs} / {values.numberOfTables} (Total {totalSeatsDesks})</p>
+                <p><b>Textbooks:</b> {totalTextbooksAllGrades}</p>
+                <p><b>Toilets (M/F/U):</b> {values.toiletsMale} / {values.toiletsFemale} / {values.toiletsUnisex}</p>
+                <p><b>Students (F/M):</b> {values.numberOfFemaleStudents} / {values.numberOfMaleStudents}</p>
+                <p><b>Teachers (F/M):</b> {values.numberOfFemaleTeachers} / {values.numberOfMaleTeachers}</p>
+                <p><b>Resource Condition:</b> {values.resourceCondition}</p>
+                <p><b>Comments:</b> {values.comments || 'None'}</p>
+              </Box>
+
+              <Box className="box-margin-top-16">
+                <ButtonStrip>
+                  <Button icon={<IconArrowLeft24 />} onClick={() => setStep(2)}>Back</Button>
+                  <Button
+                    primary
+                    icon={<IconCheckmark24 />}
+                    onClick={() => handleFormSubmit(values)}
+                    disabled={creating || updating}
+                  >
+                    {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
+                  </Button>
+                </ButtonStrip>
+              </Box>
             </Box>
-            <Box marginTop="16px">
-            <Button
-              primary
-              onClick={resetAll}
-            >
-              Start new inspection
-            </Button>
-          </Box>
-          </Box>
-        </Card>
+          </Card>
+        ) : (
+          // Success view
+          <Card className="section-card success-card">
+            <Box className="box-padding-16">
+              <h3 className="submitted-heading">Submitted Successfully!</h3>
+              
+              <Box className="submitted-summary box-margin-top-16">
+                <p><b>School:</b> {values.schoolName}</p>
+                <p><b>Date:</b> {values.visitDate || '-'}</p>
+                <p><b>Inspector:</b> {values.inspectorName}</p>
+              </Box>
+              <Box className="box-margin-top-16">
+                <Button
+                  primary
+                  icon={<IconSync24 />}
+                  onClick={resetAll}
+                >
+                  Start new inspection
+                </Button>
+              </Box>
+            </Box>
+          </Card>
+        )}
       </div>
     </div>
           )

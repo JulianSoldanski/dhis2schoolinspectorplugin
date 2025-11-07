@@ -1,6 +1,8 @@
 .content-panel {
-  width: 70%;
+  width: 100%;
+  max-width: 1400px;
   margin: 0 auto; /* center the panel horizontally within its parent */
+  padding: 0 1rem;
 }
  
 /* === WRAPPER / LAYOUT === */
@@ -149,3 +151,28 @@
   border-bottom: 2px solid #d1d5db; /* subtle divider line */
 }
  
+/* Planner page title */
+.planner-page-title {
+  margin: 12px;
+  text-align: center;
+}
+
+/* Box container styles */
+.box-padding-16 {
+  padding: 16px;
+}
+
+.divider-margin {
+  margin: 16px 0;
+}
+
+.cluster-container {
+  display: flex;
+  justify-content: center;
+}
+
+.planner-content {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}

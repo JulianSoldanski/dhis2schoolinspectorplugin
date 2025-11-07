@@ -3,9 +3,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  max-width: 800px;
+  max-width: 1400px;
   margin: auto;
-  padding: 1rem 0;
+  padding: 1rem;
   background-color: #f9f9f9;
 }
  
@@ -17,7 +17,7 @@
   margin-bottom: 1.8rem;
   position: relative;
   width: 100%;
-  max-width: 700px;
+  max-width: 1200px;
   margin-inline: auto;
 }
  
@@ -108,7 +108,7 @@
   border-radius: 8px;
   padding: 1.25rem 1.5rem;
   width: 100%;
-  max-width: 600px;
+  max-width: 1300px;
   box-shadow: 0 2px 5px rgba(0,0,0,0.05);
 }
  
@@ -204,7 +204,7 @@ textarea.form-control {
   padding: 1.5rem;
   border-radius: 10px;
   width: 90%;
-  max-width: 500px;
+  max-width: 800px;
   box-shadow: 0 4px 10px rgba(0,0,0,0.25);
 }
  
@@ -266,7 +266,7 @@ textarea.form-control {
   padding: 20px 30px;
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  max-width: 400px;
+  max-width: 600px;
   text-align: center;
 }
  
@@ -335,4 +335,78 @@ textarea.form-control {
   border-radius: 6px;
   padding: 10px;
   margin-top: 8px;
+}
+/* Tab content spacing */
+.tab-content {
+  margin-top: 1rem;
+}
+
+/* Actions row spacing */
+.actions-row {
+  margin-top: 1rem;
+}
+
+/* Review and submitted headings */
+.review-heading,
+.submitted-heading {
+  margin-top: 0;
+}
+
+/* Selected school info box */
+.selected-school-info {
+  padding: 12px;
+  margin-bottom: 12px;
+  background-color: #f0f9ff;
+  border: 1px solid #0369a1;
+  border-radius: 4px;
+}
+
+.selected-school-info p {
+  margin: 0;
+  font-weight: 500;
+  color: #0c4a6e;
+}
+
+.selected-school-container {
+  margin-top: 1rem;
+}
+
+/* Box container styles */
+.box-padding-16 {
+  padding: 16px;
+}
+
+.box-margin-top-16 {
+  margin-top: 16px;
+}
+
+.box-flex-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.modal-summary {
+  padding: 16px;
+}
+
+.submitted-summary {
+  padding: 16px;
+}
+
+/* Scrollable content wrapper */
+.form-content-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0 1rem 2rem 1rem;
+  display: flex;
+  justify-content: center;
+}
+
+/* Adjust step container for scrolling */
+.step-container {
+  width: 100%;
+  max-width: 1300px;
 }

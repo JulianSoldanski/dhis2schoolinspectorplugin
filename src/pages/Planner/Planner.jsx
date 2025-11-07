@@ -120,17 +120,13 @@ export function Planner() {
     >
       <Box className="content-panel">
         <Card>
-          <Box padding="16px">
-          <h2 style={{ margin: "12px", textAlign: "center" }}>
+          <Box className="box-padding-16">
+          <h2 className="planner-page-title">
             School Visit Planner
           </h2>
  
           {/* Cluster Selector */}
-          <Box
-            className="cluster-container"
-            display="flex"
-            justifyContent="center"
-          >
+          <Box className="cluster-container">
             <SingleSelectField
               label="Select Cluster from Region 1"
               inputWidth="320px"
@@ -151,18 +147,13 @@ export function Planner() {
             </SingleSelectField>
           </Box>
  
-          <Divider margin="16px 0" />
+          <Divider className="divider-margin" />
  
           {/* Table + Details */}
           {!selectedCluster ? (
             <NoticeBox>Please select a cluster to view schools.</NoticeBox>
           ) : (
-            <Box
-              display="flex"
-              gap="16px"
-              alignItems="flex-start"
-              className="planner-content"
-            >
+            <Box className="planner-content">
               <ClusterTable
                 filteredSchools={schoolsWithVisits}
                 selectedSchool={selectedSchool}

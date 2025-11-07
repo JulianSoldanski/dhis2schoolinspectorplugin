@@ -110,3 +110,7 @@
   background: #fff;
   padding: .9rem;
 }
+/* Validation notice box */
+.school-selector .validation-notice {
+  margin-bottom: 1rem;
+}
