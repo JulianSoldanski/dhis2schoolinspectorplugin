@@ -34,13 +34,9 @@ import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
 import SchoolSelector from '../../components/school/SchoolSelector'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
-import { Stepper } from '../../components/common/Stepper'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
-<<<<<<< HEAD
+import { Stepper } from '../../components/common/Stepper'
 import { userQuery, createEventMutation, updateEventMutation, lastInspectionQuery, todayScheduledVisitsQuery, orgUnitsByIdsQuery } from '../../api/queries'
-=======
-import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
-
 // ===== DHIS2 Category Queries =====
 const SCHOOL_LEVEL_CATEGORY_UID = 'azufLxOsLlA'
 const COURSES_CATEGORY_UID = 'phgaHbFHtiJ'
@@ -80,8 +76,6 @@ const categoryOptionCombosQuery = {
     }
   }
 }
-
->>>>>>> 8e3684a39089e733ac7cf2d5dfcab1f2212b8ff7
 export function InspectionForm() {
   // Setup alerts
   const successAlert = useAlert('Inspection submitted successfully!', { success: true })
@@ -432,48 +426,38 @@ export function InspectionForm() {
   // ---- Step handlers ----
   const goNextFromStep1 = () => {
     if (!organisationUnit) return
-    
-    // Show alert based on pre-fill status when navigating to step 2
-    if (preFillStatus === 'found') {
-      preFillAlert.show()
-    } else if (preFillStatus === 'not-found') {
-      noDataAlert.show()
-    }
-    
     setStep(2)
   }
 
   // Handler for clicking the today's scheduled visit notice
   const handleTodayVisitClick = async (visit) => {
     if (!visit || !formApiRef.current) return
-    
     // Set the organization unit
     const school = {
       id: visit.orgUnit,
       name: visit.schoolName,
     }
     setOrganisationUnit(school)
-    
     // Set form values
     formApiRef.current.change('orgUnit', school.id)
     formApiRef.current.change('schoolName', school.name)
-    
     // Remember the scheduled event for later update
     setSelectedScheduledEvent(visit)
-    
     // Pre-fill form from last inspection
     await handleSchoolSelection(school, formApiRef.current)
-    
     // Go directly to step 2
     setStep(2)
-    
-    // Show the pre-fill alert on step 2
-    if (preFillStatus === 'found') {
-      preFillAlert.show()
-    } else if (preFillStatus === 'not-found') {
-      noDataAlert.show()
-    }
   }
+  // Show previous visit alert when entering step 2
+  useEffect(() => {
+    if (step === 2) {
+      if (preFillStatus === 'found') {
+        preFillAlert.show()
+      } else if (preFillStatus === 'not-found') {
+        noDataAlert.show()
+      }
+    }
+  }, [step, preFillStatus])
 
   const handleReview = async () => {
     // RFF validation will handle field validation
