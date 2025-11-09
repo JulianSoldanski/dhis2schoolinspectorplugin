@@ -20,6 +20,7 @@ import {
   DataTableBody,
   DataTableRow,
   DataTableCell,
+  NoticeBox,
   IconAdd24,
   IconArrowRight24,
   IconArrowLeft24,
@@ -33,10 +34,9 @@ import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
 import SchoolSelector from '../../components/school/SchoolSelector'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
-import { Stepper } from '../../components/common/Stepper'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
-import { userQuery, createEventMutation, updateEventMutation, lastInspectionQuery } from '../../api/queries'
-
+import { Stepper } from '../../components/common/Stepper'
+import { userQuery, createEventMutation, updateEventMutation, lastInspectionQuery, todayScheduledVisitsQuery, orgUnitsByIdsQuery } from '../../api/queries'
 // ===== DHIS2 Category Queries =====
 const SCHOOL_LEVEL_CATEGORY_UID = 'azufLxOesLlA'
 const COURSES_CATEGORY_UID = 'phgaHbFHtiJ'
@@ -76,7 +76,6 @@ const categoryOptionCombosQuery = {
     }
   }
 }
-
 export function InspectionForm() {
   // Setup alerts
   const successAlert = useAlert('Inspection submitted successfully!', { success: true })
@@ -188,6 +187,18 @@ export function InspectionForm() {
   const { refetch: fetchLastInspection } = useDataQuery(lastInspectionQuery, {
     lazy: true,
   })
+
+  // Lazy query to fetch today's scheduled visits for current user
+  const { data: todayVisitsData, refetch: fetchTodayVisits } = useDataQuery(todayScheduledVisitsQuery, {
+    lazy: true,
+  })
+
+  // Lazy query to fetch org unit details
+  const { refetch: fetchOrgUnits } = useDataQuery(orgUnitsByIdsQuery, {
+    lazy: true,
+  })
+
+  const [todayScheduledVisits, setTodayScheduledVisits] = useState([]) // Changed to array
  
  
   useEffect(() => {
@@ -195,6 +206,54 @@ export function InspectionForm() {
       formApiRef.current.change('inspectorName', userData.me.displayName)
     }
   }, [userData])
+
+  // Check for today's scheduled visits when user data is loaded
+  useEffect(() => {
+    const checkTodayScheduledVisits = async () => {
+      if (userData?.me?.id) {
+        try {
+          const result = await fetchTodayVisits({ userId: userData.me.id })
+          const events = result?.events?.events || []
+          
+          // Filter to only include events scheduled for today (client-side filter as backup)
+          const today = new Date().toISOString().split('T')[0]
+          const todayEvents = events.filter(event => {
+            const eventDate = event.scheduledAt?.split('T')[0]
+            return eventDate === today
+          })
+          
+          if (todayEvents.length > 0) {
+            // Get all org unit IDs
+            const orgUnitIds = todayEvents.map(e => e.orgUnit)
+            
+            // Fetch all school names
+            const orgResult = await fetchOrgUnits({ ids: orgUnitIds })
+            const orgUnits = orgResult?.orgs?.organisationUnits || []
+            
+            // Create a map of orgUnit ID to name
+            const orgUnitMap = {}
+            orgUnits.forEach(org => {
+              orgUnitMap[org.id] = org.name
+            })
+            
+            // Map events with school names
+            const visitsWithNames = todayEvents.map(visit => ({
+              ...visit,
+              schoolName: orgUnitMap[visit.orgUnit] || visit.orgUnit,
+            }))
+            
+            setTodayScheduledVisits(visitsWithNames)
+          } else {
+            setTodayScheduledVisits([])
+          }
+        } catch (error) {
+          console.error('Error fetching today\'s scheduled visits:', error)
+        }
+      }
+    }
+    
+    checkTodayScheduledVisits()
+  }, [userData, fetchTodayVisits, fetchOrgUnits])
 
   // Parse inspection event data into form values
   const parseInspectionData = (event) => {
@@ -367,16 +426,38 @@ export function InspectionForm() {
   // ---- Step handlers ----
   const goNextFromStep1 = () => {
     if (!organisationUnit) return
-    
-    // Show alert based on pre-fill status when navigating to step 2
-    if (preFillStatus === 'found') {
-      preFillAlert.show()
-    } else if (preFillStatus === 'not-found') {
-      noDataAlert.show()
-    }
-    
     setStep(2)
   }
+
+  // Handler for clicking the today's scheduled visit notice
+  const handleTodayVisitClick = async (visit) => {
+    if (!visit || !formApiRef.current) return
+    // Set the organization unit
+    const school = {
+      id: visit.orgUnit,
+      name: visit.schoolName,
+    }
+    setOrganisationUnit(school)
+    // Set form values
+    formApiRef.current.change('orgUnit', school.id)
+    formApiRef.current.change('schoolName', school.name)
+    // Remember the scheduled event for later update
+    setSelectedScheduledEvent(visit)
+    // Pre-fill form from last inspection
+    await handleSchoolSelection(school, formApiRef.current)
+    // Go directly to step 2
+    setStep(2)
+  }
+  // Show previous visit alert when entering step 2
+  useEffect(() => {
+    if (step === 2) {
+      if (preFillStatus === 'found') {
+        preFillAlert.show()
+      } else if (preFillStatus === 'not-found') {
+        noDataAlert.show()
+      }
+    }
+  }, [step, preFillStatus])
 
   const handleReview = async () => {
     // RFF validation will handle field validation
@@ -525,7 +606,40 @@ export function InspectionForm() {
       {step === 1 && (
         <div className="step-container active">
           <Card className="section-card">
-            <h3>Select School or Scheduled Visit</h3>
+            {todayScheduledVisits.length > 0 && (
+              <h3 className="scheduled-visits-header">
+                Hello <span className="scheduled-visits-header-name">{userData?.me?.displayName || 'Inspector'}</span>, below you can find your scheduled {todayScheduledVisits.length === 1 ? 'visit' : 'visits'} for today
+              </h3>
+            )}
+
+            {/* Today's Scheduled Visits Notices */}
+            {todayScheduledVisits.length > 0 && (
+              <div style={{ marginBottom: '16px' }}>
+                {todayScheduledVisits.map((visit) => (
+                  <NoticeBox
+                    key={visit.event}
+                    title={visit.schoolName}
+                    info
+                    className="scheduled-visit-notice"
+                  >
+                    <div className="scheduled-visit-content">
+                      <span className="scheduled-visit-school-name">Click the button to start the inspection for this scheduled visit.</span>
+                      <Button
+                        primary
+                        small
+                        icon={<IconArrowRight24 />}
+                        onClick={() => handleTodayVisitClick(visit)}
+                      >
+                        Start Inspection
+                      </Button>
+                    </div>
+                  </NoticeBox>
+                ))}
+                <p className="scheduled-visits-note">
+                  <strong>Note:</strong> You can also select a different school using the tabs below if you prefer to start an inspection for another school.
+                </p>
+              </div>
+            )}
  
             {/* Tabs for switching between school selection and scheduled visits */}
             <TabBar>
