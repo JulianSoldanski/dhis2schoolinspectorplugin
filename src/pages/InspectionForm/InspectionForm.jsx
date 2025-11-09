@@ -35,10 +35,10 @@ import SchoolSelector from '../../components/school/SchoolSelector'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
 import { Stepper } from '../../components/common/Stepper'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
-import { userQuery, createEventMutation, updateEventMutation } from '../../api/queries'
+import { userQuery, createEventMutation, updateEventMutation, lastInspectionQuery } from '../../api/queries'
 
 // ===== DHIS2 Category Queries =====
-const SCHOOL_LEVEL_CATEGORY_UID = 'azufLxOsLlA'
+const SCHOOL_LEVEL_CATEGORY_UID = 'azufLxOesLlA'
 const COURSES_CATEGORY_UID = 'phgaHbFHtiJ'
 
 // Query for SchoolLevel Category Options
