@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react"
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import {
   Box,
   Card,
@@ -20,15 +20,52 @@ import {
   IconArrowLeft24,
   IconArrowRight24,
 } from "@dhis2/ui"
-import { useDataQuery, useDataMutation } from "@dhis2/app-runtime"
+import { useDataQuery, useDataEngine } from "@dhis2/app-runtime"
 import { ClusterTable } from "../../components/school/ClusterTable"
 import { SchoolDetails } from "../../components/school/SchoolDetails"
 import { LoadingErrorWrapper } from "../../components/common/LoadingErrorWrapper"
-import { plannerQuery, scheduleVisitMutation, deleteEventMutation, updateEventMutation, orgUnitsByIdsQuery, userScheduledVisitsQuery, INSPECTION_PROGRAM_UID, INSPECTION_STAGE_UID, PERFORMANCE_ELEMENT_UID, REGION1_UID } from "../../api/queries"
+import {
+  plannerQuery,
+  orgUnitsByIdsQuery,
+  userScheduledVisitsQuery,
+  INSPECTION_PROGRAM_UID,
+  inspectionProgramMetadataQuery,
+  resolveProgramStageId,
+  resolveDataElementId,
+  REGION1_UID,
+} from "../../api/queries"
+import {
+  scheduleTrackerVisit,
+  rescheduleTrackerVisit,
+  deleteTrackerEvent,
+} from "../../api/tracker"
 import "./Planner.css"
 
 export function Planner() {
+  const dataEngine = useDataEngine()
   const { loading, error, data, refetch } = useDataQuery(plannerQuery)
+  const {
+    data: metadataData,
+    loading: metadataLoading,
+    error: metadataError,
+  } = useDataQuery(inspectionProgramMetadataQuery)
+  const programMetadata = metadataData?.program
+  const inspectionStageId = useMemo(
+    () => resolveProgramStageId(programMetadata, "inspectionFindings"),
+    [programMetadata]
+  )
+  const performanceElementId = useMemo(() => {
+    const fromName = resolveDataElementId(
+      programMetadata,
+      "inspectionFindings",
+      "Resource Condition"
+    )
+    if (fromName) return fromName
+    return (
+      resolveDataElementId(programMetadata, "inspectionFindings", "uH2ofT86Sbd") ||
+      "uH2ofT86Sbd"
+    )
+  }, [programMetadata])
   
   // Fetch user's scheduled visits separately
   const { data: userVisitsData, refetch: refetchUserVisits } = useDataQuery(userScheduledVisitsQuery, {
@@ -80,11 +117,9 @@ export function Planner() {
   
  
     // === Mutation hook for scheduling visits ===
-  const [scheduleVisit, { loading: scheduling, error: scheduleError }] =
-  useDataMutation(scheduleVisitMutation)
-  // === Mutation hooks for calendar operations ===
-  const [deleteEvent] = useDataMutation(deleteEventMutation)
-  const [updateEvent] = useDataMutation(updateEventMutation)
+  const [scheduling, setScheduling] = useState(false)
+  const [scheduleError, setScheduleError] = useState(null)
+  const [rescheduling, setRescheduling] = useState(false)
   const orgUnitsQuery = useDataQuery(orgUnitsByIdsQuery, { lazy: true })
 
  
@@ -155,6 +190,37 @@ export function Planner() {
   // === Fetch org unit names for scheduled visits ===
   const lastFetchedOrgIdsRef = useRef("")
 
+  const scheduleVisit = useCallback(
+    async ({ schoolId, schoolName, districtName, schoolCode, date, assignedUserId }) => {
+      if (!inspectionStageId) {
+        throw new Error("Program stage metadata is not available")
+      }
+
+      try {
+        setScheduling(true)
+        setScheduleError(null)
+
+        const schoolIdentifier = schoolCode || schoolId
+
+        return await scheduleTrackerVisit(dataEngine, {
+          orgUnit: schoolId,
+          schoolIdentifier,
+          schoolName,
+          districtName,
+          scheduledDate: date,
+          assignedUserId,
+          programStageId: inspectionStageId,
+        })
+      } catch (error) {
+        setScheduleError(error)
+        throw error
+      } finally {
+        setScheduling(false)
+      }
+    },
+    [dataEngine, inspectionStageId]
+  )
+
   useEffect(() => {
     const fetchOrgUnitNames = async () => {
       if (!scheduledEvents || scheduledEvents.length === 0) return
@@ -216,9 +282,8 @@ export function Planner() {
     )[0]
  
     const perfValue =
-      latest.dataValues?.find(
-        (v) => v.dataElement === PERFORMANCE_ELEMENT_UID
-      )?.value || "No data"
+      latest.dataValues?.find((v) => v.dataElement === performanceElementId)?.value ||
+      "No data"
  
     return {
       date: latest.occurredAt,
@@ -302,7 +367,7 @@ export function Planner() {
     if (!selectedVisitForAction) return
 
     try {
-      await deleteEvent({ eventId: selectedVisitForAction.event })
+      await deleteTrackerEvent(dataEngine, { eventId: selectedVisitForAction.event })
       await refetch()
       if (visitScope === 'mine' && data?.me?.id) {
         await refetchUserVisits({ userId: data.me.id })
@@ -324,18 +389,23 @@ export function Planner() {
     if (!selectedVisitForAction || !newScheduledDate) return
 
     try {
-      const payload = {
-        events: [{
-          event: selectedVisitForAction.event,
-          program: INSPECTION_PROGRAM_UID,
-          programStage: INSPECTION_STAGE_UID,
-          orgUnit: selectedVisitForAction.orgUnit,
-          status: 'SCHEDULE',
-          scheduledAt: `${newScheduledDate}T00:00:00.000`,
-        }]
+      if (!inspectionStageId) {
+        throw new Error('Program stage metadata is not available')
       }
 
-      await updateEvent({ payload })
+      setRescheduling(true)
+
+      await rescheduleTrackerVisit(dataEngine, {
+        eventId: selectedVisitForAction.event,
+        orgUnit: selectedVisitForAction.orgUnit,
+        enrollment: selectedVisitForAction.enrollment,
+        trackedEntityInstance:
+          selectedVisitForAction.trackedEntityInstance || selectedVisitForAction.trackedEntity,
+        scheduledDate: newScheduledDate,
+        assignedUserId:
+          selectedVisitForAction.assignedUser?.uid || selectedVisitForAction.assignedUser,
+        programStageId: inspectionStageId,
+      })
       await refetch()
       if (visitScope === 'mine' && data?.me?.id) {
         await refetchUserVisits({ userId: data.me.id })
@@ -350,6 +420,8 @@ export function Planner() {
     } catch (error) {
       console.error('Error rescheduling visit:', error)
       alert('Failed to reschedule visit. Please try again.')
+    } finally {
+      setRescheduling(false)
     }
   }
 
@@ -362,10 +434,10 @@ export function Planner() {
 
   return (
     <LoadingErrorWrapper 
-      loading={loading} 
-      error={error}
+      loading={loading || metadataLoading} 
+      error={error || metadataError}
       loadingMessage="Loading Region 1 data..."
-      errorTitle="Error loading data"
+      errorTitle="Error loading planner data"
     >
       <Box className="content-panel">
         <Card>

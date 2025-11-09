@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
   ReactFinalForm,
   InputFieldFF,
@@ -29,53 +29,30 @@ import {
   IconSync24
 } from '@dhis2/ui'
 
-import { useDataQuery, useDataMutation, useAlert } from '@dhis2/app-runtime'
+import { useDataQuery, useAlert, useDataEngine } from '@dhis2/app-runtime'
 import './InspectionForm.css'
 import { validateTextInput, validateNumberInput, validateNoErrors } from '../../utils/validation'
 import SchoolSelector from '../../components/school/SchoolSelector'
 import ScheduledVisits from '../../components/visits/ScheduledVisits'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper'
 import { Stepper } from '../../components/common/Stepper'
-import { userQuery, createEventMutation, updateEventMutation, lastInspectionQuery, todayScheduledVisitsQuery, orgUnitsByIdsQuery } from '../../api/queries'
-// ===== DHIS2 Category Queries =====
-const SCHOOL_LEVEL_CATEGORY_UID = 'azufLxOesLlA'
-const COURSES_CATEGORY_UID = 'phgaHbFHtiJ'
-
-// Query for SchoolLevel Category Options
-const schoolLevelCategoryQuery = {
-  levelOptions: {
-    resource: `categories/${SCHOOL_LEVEL_CATEGORY_UID}`,
-    params: {
-      fields: 'categoryOptions[id,displayName]'
-    }
-  }
-}
-
-// Query for Courses Category Options
-const coursesCategoryQuery = {
-  courseOptions: {
-    resource: `categories/${COURSES_CATEGORY_UID}`,
-    params: {
-      fields: 'categoryOptions[id,displayName]'
-    }
-  }
-}
-
-// Query for CategoryOptionCombos (to get UIDs for each level+course combination)
-// Note: This fetches all categoryOptionCombos. In production, you should filter by 
-// categoryCombo.id:eq:YOUR_CATCOMBO_UID for better performance.
-// To find your CategoryCombo UID: Maintenance → Category → Category Combination → 
-// Click on your "SchoolLevel+Courses" combination → Copy UID from URL
-const categoryOptionCombosQuery = {
-  combos: {
-    resource: 'categoryOptionCombos',
-    params: {
-      // TODO: Replace with filter: 'categoryCombo.id:eq:YOUR_CATCOMBO_UID' for production
-      fields: 'id,displayName,categoryOptions[id,displayName]',
-      paging: false
-    }
-  }
-}
+import {
+  userQuery,
+  lastInspectionQuery,
+  todayScheduledVisitsQuery,
+  orgUnitsByIdsQuery,
+  inspectionProgramMetadataQuery,
+  resolveProgramStageId,
+  resolveProgramStageDataElement,
+  resolveDataElementId,
+  TRACKER_ATTRIBUTE_IDS,
+} from '../../api/queries'
+import {
+  findTrackedEntityInstance,
+  ensureTrackerContext,
+  createEvent as createTrackerEvent,
+  updateEvent as updateTrackerEvent,
+} from '../../api/tracker'
 export function InspectionForm() {
   // Setup alerts
   const successAlert = useAlert('Inspection submitted successfully!', { success: true })
@@ -97,11 +74,6 @@ export function InspectionForm() {
   // === Step control ===
   // use `step` state (declared above) to control the wizard; remove redundant currentStep
  
-  // ===== Load Category Options from DHIS2 =====
-  const { data: schoolLevelData, loading: loadingLevels } = useDataQuery(schoolLevelCategoryQuery)
-  const { data: coursesData, loading: loadingCourses } = useDataQuery(coursesCategoryQuery)
-  const { data: comboData, loading: loadingCombos } = useDataQuery(categoryOptionCombosQuery)
-
   // === Textbooks by Grade: grades -> subjects -> textbooks ===
   const [grades, setGrades] = useState([])
 
@@ -111,26 +83,32 @@ export function InspectionForm() {
     (grade?.subjects || []).reduce((sum, subject) => sum + parseIntOrZero(subject.textbooks), 0)
   const totalTextbooksAllGrades = grades.reduce((sum, g) => sum + gradeTotal(g), 0)
 
-  // Helper: Find the CategoryOptionCombo UID for a given level+course combination
-  const findCategoryOptionComboUID = (levelOptionId, courseOptionId) => {
-    if (!comboData?.combos?.categoryOptionCombos) return null
-    
-    const combo = comboData.combos.categoryOptionCombos.find(c => {
-      const optionIds = c.categoryOptions?.map(opt => opt.id) || []
-      return optionIds.includes(levelOptionId) && optionIds.includes(courseOptionId)
-    })
-    
-    return combo?.id
-  }
-
   const addGrade = () =>
     setGrades((prev) => [
       ...prev,
-      { id: Date.now() + Math.random(), levelOptionId: '', subjects: [] },
+      {
+        id: Date.now() + Math.random(),
+        levelOptionId: '',
+        levelOptionCode: '',
+        levelLabel: '',
+        subjects: [],
+      },
     ])
 
-  const updateGradeLevel = (gradeIndex, levelOptionId) =>
-    setGrades((prev) => prev.map((g, i) => (i === gradeIndex ? { ...g, levelOptionId } : g)))
+  const setGradeOption = (gradeIndex, optionId, optionMeta) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              levelOptionId: optionId || '',
+              levelOptionCode: optionMeta?.code || optionId || '',
+              levelLabel:
+                optionMeta?.displayName || optionMeta?.name || optionMeta?.code || optionId || '',
+            }
+          : g
+      )
+    )
 
   const addSubject = (gradeIndex) =>
     setGrades((prev) =>
@@ -140,8 +118,36 @@ export function InspectionForm() {
               ...g,
               subjects: [
                 ...g.subjects,
-                { id: Date.now() + Math.random(), courseOptionId: '', textbooks: '' },
+                {
+                  id: Date.now() + Math.random(),
+                  courseOptionId: '',
+                  courseOptionCode: '',
+                  courseLabel: '',
+                  textbooks: '',
+                },
               ],
+            }
+          : g
+      )
+    )
+
+  const setSubjectCourseOption = (gradeIndex, subjectIndex, optionId, optionMeta) =>
+    setGrades((prev) =>
+      prev.map((g, i) =>
+        i === gradeIndex
+          ? {
+              ...g,
+              subjects: g.subjects.map((s, j) =>
+                j === subjectIndex
+                  ? {
+                      ...s,
+                      courseOptionId: optionId || '',
+                      courseOptionCode: optionMeta?.code || optionId || '',
+                      courseLabel:
+                        optionMeta?.displayName || optionMeta?.name || optionMeta?.code || optionId || '',
+                    }
+                  : s
+              ),
             }
           : g
       )
@@ -179,9 +185,51 @@ export function InspectionForm() {
   })
  
  
+  const dataEngine = useDataEngine()
   const { data: userData, loading: userLoading, error: userError } = useDataQuery(userQuery)
-  const [createEvent, { loading: creating, error: createError }] = useDataMutation(createEventMutation)
-  const [updateEvent, { loading: updating, error: updateError }] = useDataMutation(updateEventMutation)
+  const {
+    data: programMetadataData,
+    loading: programMetadataLoading,
+    error: programMetadataError,
+  } = useDataQuery(inspectionProgramMetadataQuery)
+  const programMetadata = programMetadataData?.program
+  const [submitting, setSubmitting] = useState(false)
+  const inspectionStageId = useMemo(
+    () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
+    [programMetadata]
+  )
+  const textbooksStageId = useMemo(
+    () => resolveProgramStageId(programMetadata, 'textbooks'),
+    [programMetadata]
+  )
+  const textbooksGradeDataElement = useMemo(
+    () => resolveProgramStageDataElement(programMetadata, 'textbooks', 'Grade'),
+    [programMetadata]
+  )
+  const textbooksCourseDataElement = useMemo(
+    () => resolveProgramStageDataElement(programMetadata, 'textbooks', 'Courses'),
+    [programMetadata]
+  )
+  const textbooksGradeElementId = useMemo(
+    () => resolveDataElementId(programMetadata, 'textbooks', 'Grade'),
+    [programMetadata]
+  )
+  const textbooksCourseElementId = useMemo(
+    () => resolveDataElementId(programMetadata, 'textbooks', 'Courses'),
+    [programMetadata]
+  )
+  const textbooksCountElementId = useMemo(
+    () => resolveDataElementId(programMetadata, 'textbooks', 'CHK Number of textbooks'),
+    [programMetadata]
+  )
+  const gradeOptions = useMemo(
+    () => textbooksGradeDataElement?.optionSet?.options || [],
+    [textbooksGradeDataElement]
+  )
+  const courseOptions = useMemo(
+    () => textbooksCourseDataElement?.optionSet?.options || [],
+    [textbooksCourseDataElement]
+  )
   
   // Lazy query to fetch last inspection when school is selected
   const { refetch: fetchLastInspection } = useDataQuery(lastInspectionQuery, {
@@ -303,10 +351,35 @@ export function InspectionForm() {
   const handleSchoolSelection = async (school, formApi) => {
     setOrganisationUnit(school)
     setPreFillStatus(null) // Reset status
+    setGrades([])
     
     if (school?.id) {
       try {
-        const result = await fetchLastInspection({ orgUnit: school.id })
+        const schoolIdentifier = school.code || school.id
+        let trackedEntityInstanceId = null
+
+        if (schoolIdentifier) {
+          const existingTei = await findTrackedEntityInstance(dataEngine, {
+            attributeId: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
+            value: schoolIdentifier,
+          })
+          trackedEntityInstanceId =
+            existingTei?.trackedEntityInstance || existingTei?.trackedEntity || null
+          if (trackedEntityInstanceId) {
+            setOrganisationUnit((prev) =>
+              prev && prev.id === school.id
+                ? { ...prev, trackedEntityInstance: trackedEntityInstanceId }
+                : prev
+            )
+          }
+        }
+
+        if (!trackedEntityInstanceId) {
+          setPreFillStatus('not-found')
+          return
+        }
+
+        const result = await fetchLastInspection({ trackedEntityInstance: trackedEntityInstanceId })
         const events = result?.events?.instances || result?.events?.events || result?.events || []
         
         if (events.length > 0) {
@@ -323,15 +396,67 @@ export function InspectionForm() {
             
             // Pre-fill grades/subjects/textbooks
             if (parsedData.grades?.length > 0) {
-              setGrades(parsedData.grades.map(g => ({
-                id: Date.now() + Math.random(),
-                name: g.grade || g.name || '',
-                subjects: (g.subjects || []).map(s => ({
-                  id: Date.now() + Math.random(),
-                  name: s.name || '',
-                  textbooks: String(s.textbooks || ''),
-                })),
-              })))
+              setGrades(
+                parsedData.grades.map((g) => {
+                  const gradeValue =
+                    g.levelOptionCode ||
+                    g.levelOptionId ||
+                    g.levelLabel ||
+                    g.grade ||
+                    g.name ||
+                    ''
+                  const gradeOption = gradeOptions.find((opt) => {
+                    const normalized = (val) => (val || '').toString().toLowerCase()
+                    const candidate = normalized(gradeValue)
+                    return (
+                      normalized(opt.id) === candidate ||
+                      normalized(opt.code) === candidate ||
+                      normalized(opt.displayName) === candidate ||
+                      normalized(opt.name) === candidate
+                    )
+                  })
+
+                  return {
+                    id: Date.now() + Math.random(),
+                    levelOptionId: gradeOption?.id || g.levelOptionId || '',
+                    levelOptionCode: gradeOption?.code || g.levelOptionCode || gradeOption?.id || '',
+                    levelLabel:
+                      gradeOption?.displayName ||
+                      g.levelLabel ||
+                      g.levelName ||
+                      g.grade ||
+                      g.name ||
+                      '',
+                    subjects: (g.subjects || []).map((s) => {
+                      const courseValue =
+                        s.courseOptionCode || s.courseOptionId || s.courseLabel || s.name || ''
+                      const courseOption = courseOptions.find((opt) => {
+                        const normalized = (val) => (val || '').toString().toLowerCase()
+                        const candidate = normalized(courseValue)
+                        return (
+                          normalized(opt.id) === candidate ||
+                          normalized(opt.code) === candidate ||
+                          normalized(opt.displayName) === candidate ||
+                          normalized(opt.name) === candidate
+                        )
+                      })
+                      return {
+                        id: Date.now() + Math.random(),
+                        courseOptionId: courseOption?.id || s.courseOptionId || '',
+                        courseOptionCode:
+                          courseOption?.code || s.courseOptionCode || courseOption?.id || '',
+                        courseLabel:
+                          courseOption?.displayName ||
+                          s.courseLabel ||
+                          s.name ||
+                          courseOption?.code ||
+                          '',
+                        textbooks: String(s.textbooks || ''),
+                      }
+                    }),
+                  }
+                })
+              )
             }
             
             setPreFillStatus('found')
@@ -354,7 +479,7 @@ export function InspectionForm() {
   }
  
   // Build data values array with proper category disaggregation
-  const buildDataValues = (data, grades, totalSeatsDesks) => {
+  const buildDataValues = (data, totalSeatsDesks) => {
     // Base data values (non-disaggregated)
     const baseValues = [
       { dataElement: 'CwCO0onUS3i', value: String(totalSeatsDesks) },
@@ -377,50 +502,53 @@ export function InspectionForm() {
       })
     }*/
 
-    // Textbook values with CategoryOptionCombo UIDs (one per level+course combination)
-    const textbookValues = []
-    
-    grades.forEach(grade => {
-      if (!grade.levelOptionId) return // Skip if no level selected
-      
-      grade.subjects.forEach(subject => {
-        if (!subject.courseOptionId || !subject.textbooks) return // Skip incomplete entries
-        
-        // Find the UID for this SchoolLevel+Course combination
-        const catOptionComboUID = findCategoryOptionComboUID(
-          grade.levelOptionId, 
-          subject.courseOptionId
-        )
-        
-        if (catOptionComboUID) {
-          textbookValues.push({
-            dataElement: 'j9exWEUEWcI', // SchoolbookCount data element
-            categoryOptionCombo: catOptionComboUID, // ← DHIS2 will disaggregate by this
-            value: String(subject.textbooks)
-          })
-        } else {
-          console.warn(`Could not find CategoryOptionCombo for level=${grade.levelOptionId}, course=${subject.courseOptionId}`)
-        }
+    return { baseValues }
+  }
+
+  const buildTextbookEntries = () => {
+    const entries = []
+
+    grades.forEach((grade) => {
+      const gradeOption =
+        gradeOptions.find((opt) => opt.id === grade.levelOptionId) || null
+      const gradeCode = grade.levelOptionCode || gradeOption?.code || grade.levelOptionId || ''
+      if (!gradeCode) return
+
+      const gradeLabel =
+        grade.levelLabel ||
+        gradeOption?.displayName ||
+        gradeOption?.name ||
+        gradeOption?.code ||
+        gradeCode
+
+      ;(grade.subjects || []).forEach((subject) => {
+        const courseOption =
+          courseOptions.find((opt) => opt.id === subject.courseOptionId) || null
+        const courseCode =
+          subject.courseOptionCode || courseOption?.code || subject.courseOptionId || ''
+        const textbooks = subject?.textbooks?.toString().trim()
+
+        if (!courseCode || !textbooks) return
+
+        const courseLabel =
+          subject.courseLabel ||
+          courseOption?.displayName ||
+          courseOption?.name ||
+          courseOption?.code ||
+          courseCode
+
+        entries.push({
+          id: subject.id,
+          gradeCode,
+          gradeLabel,
+          courseCode,
+          courseLabel,
+          textbooks,
+        })
       })
     })
 
-    return [...baseValues, ...textbookValues]
-  }
- 
-  const formatData = data => {
-    const { totalSeatsDesks } = computeTotals(data)
-    return {
-      events: [
-        {
-          program: 'UxK2o06ScIe',
-          programStage: 'eJiBjm9Rl7E',
-          orgUnit: data.orgUnit,
-          occurredAt: new Date(data.visitDate).toISOString(),
-          status: 'COMPLETED',
-          dataValues: buildDataValues(data, grades, totalSeatsDesks),
-        },
-      ],
-    }
+    return entries
   }
  
   // ---- Step handlers ----
@@ -436,6 +564,7 @@ export function InspectionForm() {
     const school = {
       id: visit.orgUnit,
       name: visit.schoolName,
+      trackedEntityInstance: visit.trackedEntityInstance || null,
     }
     setOrganisationUnit(school)
     // Set form values
@@ -473,48 +602,125 @@ export function InspectionForm() {
   }
  
   const handleFormSubmit = async (values) => {
+    if (submitting) return
+
     try {
+      setSubmitting(true)
+
       const { totalSeatsDesks } = computeTotals(values)
+      const { baseValues } = buildDataValues(values, totalSeatsDesks)
+      const textbookEntries = buildTextbookEntries()
+      const occurredAt = new Date(values.visitDate).toISOString()
 
-      if (selectedScheduledEvent) {
-        // 🟦 Update existing scheduled event instead of creating a new one
-        const payload = {
-          events: [
-            {
-              event: selectedScheduledEvent.event,
-              program: 'UxK2o06ScIe',
-              programStage: 'eJiBjm9Rl7E',
-              orgUnit: values.orgUnit,
-              occurredAt: new Date(values.visitDate).toISOString(),
-              status: 'COMPLETED',
-              dataValues: buildDataValues(values, grades, totalSeatsDesks),
-            },
-          ],
-        }
-
-        await updateEvent({ payload })
-        console.log('Scheduled visit updated and marked as completed.')
-        if (typeof show === 'function') {
-          show({ message: 'Scheduled visit updated and marked as completed.', type: 'success' })
-        }
-        setSubmitted(true)
-      } else {
-        // 🟩 Create a new event normally
-        const payload = formatData(values)
-        await createEvent({ payload })
-        console.log('New inspection submitted successfully.')
-        if (typeof show === 'function') {
-          show({ message: 'New inspection submitted successfully.', type: 'success' })
-        }
-        setSubmitted(true)
+      if (!values.orgUnit) {
+        throw new Error('Organisation unit is required for submission')
       }
 
+      if (!programMetadata) {
+        throw new Error('Program metadata is unavailable')
+      }
+
+      if (!inspectionStageId) {
+        throw new Error('Inspection stage metadata is unavailable')
+      }
+
+      const orgUnitResult = await fetchOrgUnits({ ids: [values.orgUnit] })
+      const orgUnitDetails =
+        orgUnitResult?.orgs?.organisationUnits?.find((ou) => ou.id === values.orgUnit) || {}
+
+      const schoolName =
+        orgUnitDetails?.name || organisationUnit?.name || values.schoolName || ''
+
+      const districtName =
+        orgUnitDetails?.parent?.name ||
+        (orgUnitDetails?.ancestors || [])
+          .slice()
+          .reverse()
+          .find((ancestor) => ancestor?.name)?.name ||
+        organisationUnit?.districtName ||
+        ''
+
+      const schoolIdentifier =
+        orgUnitDetails?.code || organisationUnit?.code || values.schoolId || values.orgUnit
+
+      const { trackedEntityInstanceId, enrollmentId } = await ensureTrackerContext(dataEngine, {
+        orgUnit: values.orgUnit,
+        schoolIdentifier,
+        schoolName,
+        districtName,
+        visitDate: values.visitDate,
+        existingTrackedEntityInstance:
+          selectedScheduledEvent?.trackedEntityInstance || organisationUnit?.trackedEntityInstance,
+      })
+
+      setOrganisationUnit((prev) =>
+        prev && prev.id === values.orgUnit
+          ? { ...prev, trackedEntityInstance: trackedEntityInstanceId }
+          : prev
+      )
+
+      if (selectedScheduledEvent?.event) {
+        await updateTrackerEvent(dataEngine, {
+          event: selectedScheduledEvent.event,
+          enrollment: enrollmentId,
+          trackedEntityInstance: trackedEntityInstanceId,
+          trackedEntity: trackedEntityInstanceId,
+          orgUnit: values.orgUnit,
+          programStage: inspectionStageId,
+          eventDate: occurredAt,
+          status: 'COMPLETED',
+          dataValues: baseValues,
+        })
+        updateAlert.show()
+      } else {
+        await createTrackerEvent(dataEngine, {
+          enrollment: enrollmentId,
+          trackedEntityInstance: trackedEntityInstanceId,
+          trackedEntity: trackedEntityInstanceId,
+          orgUnit: values.orgUnit,
+          programStage: inspectionStageId,
+          eventDate: occurredAt,
+          status: 'COMPLETED',
+          dataValues: baseValues,
+        })
+        successAlert.show()
+      }
+
+      if (textbookEntries.length > 0 && textbooksStageId) {
+        for (const entry of textbookEntries) {
+          const dataValues = []
+          if (textbooksGradeElementId) {
+            dataValues.push({ dataElement: textbooksGradeElementId, value: entry.gradeCode })
+          }
+          if (textbooksCourseElementId) {
+            dataValues.push({ dataElement: textbooksCourseElementId, value: entry.courseCode })
+          }
+          if (textbooksCountElementId) {
+            dataValues.push({ dataElement: textbooksCountElementId, value: entry.textbooks })
+          }
+
+          if (dataValues.length === 0) continue
+
+          await createTrackerEvent(dataEngine, {
+            enrollment: enrollmentId,
+            trackedEntityInstance: trackedEntityInstanceId,
+            trackedEntity: trackedEntityInstanceId,
+            orgUnit: values.orgUnit,
+            programStage: textbooksStageId,
+            eventDate: occurredAt,
+            status: 'COMPLETED',
+            dataValues,
+          })
+        }
+      }
+
+      setSubmitted(true)
       setSelectedScheduledEvent(null)
     } catch (err) {
       console.error(err)
-      if (typeof show === 'function') {
-        show({ message: `Submission failed: ${err.message}`, type: 'critical' })
-      }
+      submissionErrorAlert.show()
+    } finally {
+      setSubmitting(false)
     }
   }
  
@@ -559,9 +765,9 @@ export function InspectionForm() {
 
   return (
     <LoadingErrorWrapper 
-      loading={userLoading} 
-      error={userError}
-      errorTitle="Error loading user"
+      loading={userLoading || programMetadataLoading} 
+      error={userError || programMetadataError}
+      errorTitle="Error loading required metadata"
     >
       <ReactFinalForm.Form
         onSubmit={handleFormSubmit}
@@ -855,33 +1061,32 @@ export function InspectionForm() {
 
           {/* === Textbooks by School Level & Course === */}
           <h4 className="sub-header">Textbooks by School Level & Course</h4>
-          <p className="muted-help">Select school level and courses from predefined options</p>
-          
-          {(loadingLevels || loadingCourses || loadingCombos) && (
-            <p style={{ fontStyle: 'italic', color: '#888' }}>Loading category options...</p>
-          )}
+          <p className="muted-help">
+            Select a school level and course from the defined option sets, then enter the number of textbooks
+          </p>
 
           <div className="textbooks-box">
             {grades.map((g, gi) => {
-              // Find selected level name for display
-              const selectedLevel = schoolLevelData?.levelOptions?.categoryOptions?.find(
-                opt => opt.id === g.levelOptionId
-              )
-              
               return (
                 <div key={g.id} className="grade-card">
-                  {/* School Level Dropdown */}
+                  {/* School Level select */}
                   <SingleSelectField
                     label="School Level"
                     selected={g.levelOptionId}
-                    onChange={({ selected }) => updateGradeLevel(gi, selected)}
-                    placeholder="Select school level..."
+                    onChange={({ selected }) => {
+                      const meta = gradeOptions.find((opt) => opt.id === selected)
+                      setGradeOption(gi, selected, meta)
+                    }}
+                    placeholder={
+                      gradeOptions.length > 0 ? 'Select school level...' : 'No options available'
+                    }
+                    disabled={gradeOptions.length === 0}
                   >
-                    {schoolLevelData?.levelOptions?.categoryOptions?.map(opt => (
-                      <SingleSelectOption 
-                        key={opt.id} 
-                        value={opt.id} 
-                        label={opt.displayName} 
+                    {gradeOptions.map((opt) => (
+                      <SingleSelectOption
+                        key={opt.id}
+                        value={opt.id}
+                        label={opt.displayName || opt.name || opt.code || opt.id}
                       />
                     ))}
                   </SingleSelectField>
@@ -893,18 +1098,24 @@ export function InspectionForm() {
                         {(g.subjects || []).map((s, si) => (
                           <DataTableRow key={s.id}>
                             <DataTableCell>
-                              {/* Course Dropdown */}
+                              {/* Course select */}
                               <SingleSelectField
                                 label="Course"
                                 selected={s.courseOptionId}
-                                onChange={({ selected }) => updateSubject(gi, si, 'courseOptionId', selected)}
-                                placeholder="Select course..."
+                                onChange={({ selected }) => {
+                                  const meta = courseOptions.find((opt) => opt.id === selected)
+                                  setSubjectCourseOption(gi, si, selected, meta)
+                                }}
+                                placeholder={
+                                  courseOptions.length > 0 ? 'Select course...' : 'No options available'
+                                }
+                                disabled={courseOptions.length === 0}
                               >
-                                {coursesData?.courseOptions?.categoryOptions?.map(opt => (
-                                  <SingleSelectOption 
-                                    key={opt.id} 
-                                    value={opt.id} 
-                                    label={opt.displayName} 
+                                {courseOptions.map((opt) => (
+                                  <SingleSelectOption
+                                    key={opt.id}
+                                    value={opt.id}
+                                    label={opt.displayName || opt.name || opt.code || opt.id}
                                   />
                                 ))}
                               </SingleSelectField>
@@ -932,7 +1143,10 @@ export function InspectionForm() {
                   
                   {/* Display total for this level */}
                   <div className="grade-total">
-                    {selectedLevel?.displayName || 'Level'} Total: {gradeTotal(g)} textbooks
+                    {(g.levelLabel?.trim() ||
+                      gradeOptions.find((opt) => opt.id === g.levelOptionId)?.displayName ||
+                      'Level')}{' '}
+                    Total: {gradeTotal(g)} textbooks
                   </div>
                 </div>
               )
@@ -1001,25 +1215,27 @@ export function InspectionForm() {
                 {grades.length > 0 && (
                   <div style={{ marginLeft: '1rem', marginTop: '0.5rem' }}>
                     {grades.map((grade, gi) => {
-                      // Find level name
-                      const levelName = schoolLevelData?.levelOptions?.categoryOptions?.find(
-                        opt => opt.id === grade.levelOptionId
-                      )?.displayName || 'Unknown Level'
-                      
+                      const levelLabel =
+                        grade.levelLabel ||
+                        gradeOptions.find((opt) => opt.id === grade.levelOptionId)?.displayName ||
+                        grade.levelOptionCode ||
+                        grade.levelOptionId ||
+                        'Unknown Level'
                       return (
                         <div key={grade.id} style={{ marginBottom: '0.5rem' }}>
                           <p style={{ fontWeight: 600, marginBottom: '0.25rem' }}>
-                            📚 {levelName}:
+                            📚 {levelLabel}:
                           </p>
                           {grade.subjects.map((subject, si) => {
-                            // Find course name
-                            const courseName = coursesData?.courseOptions?.categoryOptions?.find(
-                              opt => opt.id === subject.courseOptionId
-                            )?.displayName || 'Unknown Course'
-                            
+                            const courseLabel =
+                              subject.courseLabel ||
+                              courseOptions.find((opt) => opt.id === subject.courseOptionId)?.displayName ||
+                              subject.courseOptionCode ||
+                              subject.courseOptionId ||
+                              'Unknown Course'
                             return (
                               <p key={subject.id} style={{ marginLeft: '1rem', fontSize: '0.9em' }}>
-                                • {courseName}: {subject.textbooks} textbooks
+                                • {courseLabel}: {subject.textbooks} textbooks
                               </p>
                             )
                           })}
@@ -1046,9 +1262,9 @@ export function InspectionForm() {
                     primary
                     icon={<IconCheckmark24 />}
                     onClick={() => handleFormSubmit(values)}
-                    disabled={creating || updating}
+                    disabled={submitting}
                   >
-                    {creating || updating ? 'Submitting…' : 'Confirm & Submit'}
+                    {submitting ? 'Submitting…' : 'Confirm & Submit'}
                   </Button>
                 </ButtonStrip>
               </Box>

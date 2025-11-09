@@ -6,10 +6,177 @@
  */
 
 // === DHIS2 Tracker Program Configuration ===
-export const INSPECTION_PROGRAM_UID = "UxK2o06ScIe"
-export const INSPECTION_STAGE_UID = "eJiBjm9Rl7E"
-export const PERFORMANCE_ELEMENT_UID = "uH2ofT86Sbd"
+export const INSPECTION_PROGRAM_UID = "YvsAUSlNNSL"
+export const TRACKED_ENTITY_TYPE_UID = "tKEZhFfAd8S"
+export const INSPECTION_FINDINGS_STAGE_UID = "Fz2XnfFM1Zd"
+export const TEXTBOOKS_STAGE_UID = "EeTW0XJOcvd"
+export const ACTION_POINTS_STAGE_UID = "qo8gghpSpnZ"
+export const INSPECTION_STAGE_UID = INSPECTION_FINDINGS_STAGE_UID
 export const REGION1_UID = "yXVS0fePf7b"
+
+export const TRACKER_ATTRIBUTE_IDS = {
+  SCHOOL_ID: "VUSCHOcTiXY",
+  SCHOOL_NAME: "l4F6FQVSDYA",
+  DISTRICT: "Ea8kwlWZWsp",
+}
+
+export const PROGRAM_STAGE_CONFIG = {
+  inspectionFindings: {
+    key: "inspectionFindings",
+    name: "Inspection Findings",
+    fallbackUid: INSPECTION_FINDINGS_STAGE_UID,
+    repeatable: false,
+  },
+  textbooks: {
+    key: "textbooks",
+    name: "Textbooks",
+    fallbackUid: TEXTBOOKS_STAGE_UID,
+    repeatable: true,
+  },
+  actionPoints: {
+    key: "actionPoints",
+    name: "Action Points",
+    fallbackUid: ACTION_POINTS_STAGE_UID,
+    repeatable: true,
+  },
+}
+
+// Legacy fallback constants still used in parts of the app.
+// TODO: replace remaining usages with metadata-driven lookups.
+export const PERFORMANCE_ELEMENT_UID = "uH2ofT86Sbd"
+
+export const inspectionProgramMetadataQuery = {
+  program: {
+    resource: `programs/${INSPECTION_PROGRAM_UID}`,
+    params: {
+      fields: [
+        "id,displayName,trackedEntityType[id]",
+        "programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName]]",
+        "programStages[id,displayName,repeatable,programStageDataElements[dataElement[id,code,displayName,formName,optionSet[id,displayName,code,options[id,code,displayName]]]]]",
+      ].join(","),
+    },
+  },
+}
+
+export const buildProgramMetadataIndex = (programMetadata) => {
+  if (!programMetadata) return { stagesByName: {}, dataElementsByStage: {} }
+
+  const stagesByName = {}
+  const dataElementsByStage = {}
+
+  ;(programMetadata.programStages || []).forEach((stage) => {
+    const key = stage.displayName?.toLowerCase()
+    if (key) {
+      stagesByName[key] = stage
+    }
+
+    const ded = {}
+    ;(stage.programStageDataElements || []).forEach((pde) => {
+      const { dataElement } = pde
+      if (!dataElement) return
+      const identifiers = [
+        dataElement.id,
+        dataElement.code,
+        dataElement.displayName,
+        dataElement.formName,
+      ]
+        .filter(Boolean)
+        .map((val) => val.toLowerCase())
+
+      identifiers.forEach((identifier) => {
+        if (!ded[identifier]) {
+          ded[identifier] = dataElement
+        }
+      })
+    })
+
+    dataElementsByStage[stage.id] = ded
+  })
+
+  return { stagesByName, dataElementsByStage }
+}
+
+export const resolveProgramStageId = (programMetadata, stageKeyOrName) => {
+  if (!stageKeyOrName) return undefined
+  const config =
+    PROGRAM_STAGE_CONFIG[stageKeyOrName] ||
+    Object.values(PROGRAM_STAGE_CONFIG).find(
+      (stage) =>
+        stage.name?.toLowerCase() === stageKeyOrName.toLowerCase() ||
+        stage.fallbackUid === stageKeyOrName
+    )
+
+  const desiredName = config?.name || stageKeyOrName
+  const desiredUid = config?.fallbackUid || stageKeyOrName
+
+  const stages = programMetadata?.programStages || []
+
+  const byId = stages.find((stage) => stage.id === desiredUid)
+  if (byId) return byId.id
+
+  const byName = stages.find(
+    (stage) => stage.displayName?.toLowerCase() === desiredName.toLowerCase()
+  )
+  if (byName) return byName.id
+
+  const idx = buildProgramMetadataIndex(programMetadata)
+  const byIndex = idx.stagesByName[desiredName.toLowerCase()]
+  if (byIndex) return byIndex.id
+
+  return desiredUid
+}
+
+export const resolveDataElementId = (
+  programMetadata,
+  stageKeyOrId,
+  dataElementIdentifier
+) => {
+  if (!dataElementIdentifier) return undefined
+
+  const stageId = resolveProgramStageId(programMetadata, stageKeyOrId) || stageKeyOrId
+  const stages = programMetadata?.programStages || []
+  const stage = stages.find((s) => s.id === stageId)
+  if (!stage) return undefined
+
+  const index = buildProgramMetadataIndex(programMetadata)
+  const ded = index.dataElementsByStage[stage.id] || {}
+  const identifier = dataElementIdentifier.toLowerCase()
+
+  if (ded[identifier]) {
+    return ded[identifier].id
+  }
+
+  // Fallback to matching id directly if identifier is already the UID
+  const fallback = stage.programStageDataElements?.find(
+    (pde) => pde.dataElement?.id === dataElementIdentifier
+  )
+  return fallback?.dataElement?.id
+}
+
+export const resolveProgramStageDataElement = (
+  programMetadata,
+  stageKeyOrId,
+  dataElementIdentifier
+) => {
+  if (!dataElementIdentifier) return undefined
+
+  const stageId = resolveProgramStageId(programMetadata, stageKeyOrId) || stageKeyOrId
+  const stages = programMetadata?.programStages || []
+  const stage = stages.find((s) => s.id === stageId)
+  if (!stage) return undefined
+
+  const index = buildProgramMetadataIndex(programMetadata)
+  const ded = index.dataElementsByStage[stage.id] || {}
+  const identifier = dataElementIdentifier.toLowerCase()
+
+  if (ded[identifier]) {
+    return ded[identifier]
+  }
+
+  return stage.programStageDataElements?.find(
+    (pde) => pde.dataElement?.id === dataElementIdentifier
+  )?.dataElement
+}
 
 // ========== USER QUERIES ==========
 
@@ -35,7 +202,7 @@ export const orgUnitsQuery = {
     resource: 'organisationUnits',
     id: ({ id }) => id,
     params: {
-      fields: 'id,displayName,path,children::size'
+      fields: 'id,displayName,code,path,children::size,ancestors[id,displayName,level]'
     }
   }
 }
@@ -50,7 +217,7 @@ export const orgUnitsByIdsQuery = {
     resource: 'organisationUnits',
     params: ({ ids }) => ({
       filter: `id:in:[${ids.join(',')}]`,
-      fields: 'id,name',
+      fields: 'id,name,code,parent[id,name],ancestors[id,name,level]',
       paging: false,
     }),
   },
@@ -79,12 +246,13 @@ export const regionQuery = {
  */
 export const scheduledEventsQuery = {
   events: {
-    resource: 'tracker/events',
+    resource: 'events',
     params: {
       program: INSPECTION_PROGRAM_UID,
+      programStage: INSPECTION_FINDINGS_STAGE_UID,
       status: 'SCHEDULE',
       order: 'scheduledAt:asc',
-      fields: 'event,orgUnit,scheduledAt,status',
+      fields: 'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status',
       skipPaging: true,
     },
   },
@@ -101,14 +269,15 @@ export const scheduledEventsQuery = {
  */
 export const userScheduledVisitsQuery = {
   events: {
-    resource: 'tracker/events',
+    resource: 'events',
     params: ({ userId }) => ({
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
+      programStage: INSPECTION_FINDINGS_STAGE_UID,
       status: 'SCHEDULE',
       assignedUser: userId,
       order: 'scheduledAt:asc',
-      fields: 'event,orgUnit,scheduledAt,status,assignedUser',
+      fields:
+        'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser',
       skipPaging: true,
     }),
   },
@@ -120,17 +289,19 @@ export const userScheduledVisitsQuery = {
  */
 export const todayScheduledVisitsQuery = {
   events: {
-    resource: 'tracker/events',
+    resource: 'events',
     params: ({ userId }) => {
       const today = new Date()
       const dateStr = today.toISOString().split('T')[0] // YYYY-MM-DD
       
       return {
         program: INSPECTION_PROGRAM_UID,
+        programStage: INSPECTION_FINDINGS_STAGE_UID,
         status: 'SCHEDULE',
         assignedUser: userId,
         scheduledAt: dateStr, // Filter by today's date
-        fields: 'event,orgUnit,scheduledAt,status,assignedUser',
+        fields:
+          'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser',
         skipPaging: true,
       }
     },
@@ -143,13 +314,14 @@ export const todayScheduledVisitsQuery = {
  */
 export const completedEventsQuery = {
   events: {
-    resource: "tracker/events",
+    resource: "events",
     params: {
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
+      programStage: INSPECTION_FINDINGS_STAGE_UID,
       order: "occurredAt:desc",
       status: "COMPLETED",
-      fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
+      fields:
+        "event,trackedEntityInstance,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]",
       paging: false,
     },
   },
@@ -186,13 +358,14 @@ export const plannerQuery = {
     },
   },
   events: {
-    resource: "tracker/events",
+    resource: "events",
     params: {
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
+      programStage: INSPECTION_FINDINGS_STAGE_UID,
       order: "occurredAt:desc",
       status: "COMPLETED",
-      fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
+      fields:
+        "event,trackedEntityInstance,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]",
       paging: false,
     },
   },
@@ -204,14 +377,15 @@ export const plannerQuery = {
  */
 export const lastInspectionQuery = {
   events: {
-    resource: "tracker/events",
-    params: ({ orgUnit }) => ({
+    resource: "events",
+    params: ({ trackedEntityInstance }) => ({
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
-      orgUnit,
+      programStage: INSPECTION_FINDINGS_STAGE_UID,
+      trackedEntityInstance,
       order: "occurredAt:desc",
       status: "COMPLETED",
-      fields: "event,orgUnit,occurredAt,dataValues[dataElement,value]",
+      fields:
+        "event,trackedEntityInstance,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]",
       pageSize: 1,
     }),
   },
@@ -286,3 +460,4 @@ export const deleteEventMutation = {
     }]
   }),
 }
+
