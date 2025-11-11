@@ -1,32 +1,32 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import {
-  ReactFinalForm,
-  InputFieldFF,
-  TextAreaFieldFF,
-  hasValue,
-  number,
-  composeValidators,
-  TabBar,
-  Tab,
-  Button,
-  ButtonStrip,
-  InputField,
-  SingleSelectField,
-  SingleSelectOption,
-  Card,
-  Chip,
-  Box,
-  DataTable,
-  DataTableBody,
-  DataTableRow,
-  DataTableCell,
-  NoticeBox,
-  IconAdd24,
-  IconArrowRight24,
-  IconArrowLeft24,
-  IconCheckmark24,
-  IconSave24,
-  IconSync24
+    ReactFinalForm,
+    InputFieldFF,
+    TextAreaFieldFF,
+    hasValue,
+    number,
+    composeValidators,
+    TabBar,
+    Tab,
+    Button,
+    ButtonStrip,
+    InputField,
+    SingleSelectField,
+    SingleSelectOption,
+    Card,
+    Chip,
+    Box,
+    DataTable,
+    DataTableBody,
+    DataTableRow,
+    DataTableCell,
+    NoticeBox,
+    IconAdd24,
+    IconArrowRight24,
+    IconArrowLeft24,
+    IconCheckmark24,
+    IconSync24,
+    IconDelete24,
 } from '@dhis2/ui'
 
 import { useDataQuery, useAlert, useDataEngine } from '@dhis2/app-runtime'
@@ -236,116 +236,131 @@ export function InspectionForm() {
     lazy: true,
   })
 
-  // Lazy query to fetch today's scheduled visits for current user
-  const { data: todayVisitsData, refetch: fetchTodayVisits } = useDataQuery(todayScheduledVisitsQuery, {
-    lazy: true,
-  })
-
-  // Lazy query to fetch org unit details
-  const { refetch: fetchOrgUnits } = useDataQuery(orgUnitsByIdsQuery, {
-    lazy: true,
-  })
-
-  const [todayScheduledVisits, setTodayScheduledVisits] = useState([]) // Changed to array
- 
- 
-  useEffect(() => {
-    if (userData?.me?.displayName && formApiRef.current) {
-      formApiRef.current.change('inspectorName', userData.me.displayName)
-    }
-  }, [userData])
-
-  // Check for today's scheduled visits when user data is loaded
-  useEffect(() => {
-    const checkTodayScheduledVisits = async () => {
-      if (userData?.me?.id) {
-        try {
-          const result = await fetchTodayVisits({ userId: userData.me.id })
-          const events = result?.events?.events || []
-          
-          // Filter to only include events scheduled for today (client-side filter as backup)
-          const today = new Date().toISOString().split('T')[0]
-          const todayEvents = events.filter(event => {
-            const eventDate = event.scheduledAt?.split('T')[0]
-            return eventDate === today
-          })
-          
-          if (todayEvents.length > 0) {
-            // Get all org unit IDs
-            const orgUnitIds = todayEvents.map(e => e.orgUnit)
-            
-            // Fetch all school names
-            const orgResult = await fetchOrgUnits({ ids: orgUnitIds })
-            const orgUnits = orgResult?.orgs?.organisationUnits || []
-            
-            // Create a map of orgUnit ID to name
-            const orgUnitMap = {}
-            orgUnits.forEach(org => {
-              orgUnitMap[org.id] = org.name
-            })
-            
-            // Map events with school names
-            const visitsWithNames = todayEvents.map(visit => ({
-              ...visit,
-              schoolName: orgUnitMap[visit.orgUnit] || visit.orgUnit,
-            }))
-            
-            setTodayScheduledVisits(visitsWithNames)
-          } else {
-            setTodayScheduledVisits([])
-          }
-        } catch (error) {
-          console.error('Error fetching today\'s scheduled visits:', error)
+    // Lazy query to fetch today's scheduled visits for current user
+    const { refetch: fetchTodayVisits } = useDataQuery(
+        todayScheduledVisitsQuery,
+        {
+            lazy: true,
         }
-      }
-    }
-    
-    checkTodayScheduledVisits()
-  }, [userData, fetchTodayVisits, fetchOrgUnits])
+    )
 
-  // Parse inspection event data into form values
-  const parseInspectionData = (event) => {
-    if (!event) return null
+    // Lazy query to fetch org unit details
+    const { refetch: fetchOrgUnits } = useDataQuery(orgUnitsByIdsQuery, {
+        lazy: true,
+    })
 
-    const dataValues = event.dataValues || []
-    const getValue = (dataElement) => {
-      const dv = dataValues.find(d => d.dataElement === dataElement)
-      return dv?.value || ''
-    }
+    const [todayScheduledVisits, setTodayScheduledVisits] = useState([]) // Changed to array
 
-    // Parse textbook breakdown from comments
-    const comments = getValue('jp4yPOLBL9V')
-    let parsedGrades = []
-    if (comments) {
-      const match = comments.match(/\[TextbookBreakdown\]\s*(\[.*\])/)
-      if (match) {
-        try {
-          parsedGrades = JSON.parse(match[1])
-        } catch (e) {
-          console.warn('Could not parse textbook breakdown:', e)
+    useEffect(() => {
+        if (userData?.me?.displayName && formApiRef.current) {
+            formApiRef.current.change('inspectorName', userData.me.displayName)
         }
-      }
-    }
+    }, [userData])
 
-    // CwCO0onUS3i contains total seats/desks, split evenly
-    const totalSeatsDesks = getValue('CwCO0onUS3i')
-    const seatsDesks = totalSeatsDesks ? Number(totalSeatsDesks) : 0
+    // Check for today's scheduled visits when user data is loaded
+    useEffect(() => {
+        const checkTodayScheduledVisits = async () => {
+            if (userData?.me?.id) {
+                try {
+                    const result = await fetchTodayVisits({
+                        userId: userData.me.id,
+                    })
+                    const events = result?.events?.events || []
 
-    return {
-      numberOfClassrooms: getValue('ya5SyA5hej4'),
-      numberOfChairs: seatsDesks ? String(Math.floor(seatsDesks / 2)) : '',
-      numberOfTables: seatsDesks ? String(Math.ceil(seatsDesks / 2)) : '',
-      toiletsMale: getValue('QXcKg7GSr4e'),
-      toiletsFemale: getValue('OGmIo4kFUYr'),
-      toiletsUnisex: getValue('I13NTyLrHBm'),
-      numberOfFemaleStudents: getValue('I6aqhOJ2rDV'),
-      numberOfMaleStudents: getValue('cHMygNmoXlN'),
-      numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
-      numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
-      resourceCondition: getValue('uH2ofT86Sbd'),
-      grades: parsedGrades,
+                    // Filter to only include events scheduled for today (client-side filter as backup)
+                    const today = new Date().toISOString().split('T')[0]
+                    const todayEvents = events.filter((event) => {
+                        const eventDate = event.scheduledAt?.split('T')[0]
+                        return eventDate === today
+                    })
+
+                    if (todayEvents.length > 0) {
+                        // Get all org unit IDs
+                        const orgUnitIds = todayEvents.map((e) => e.orgUnit)
+
+                        // Fetch all school names
+                        const orgResult = await fetchOrgUnits({
+                            ids: orgUnitIds,
+                        })
+                        const orgUnits =
+                            orgResult?.orgs?.organisationUnits || []
+
+                        // Create a map of orgUnit ID to name
+                        const orgUnitMap = {}
+                        orgUnits.forEach((org) => {
+                            orgUnitMap[org.id] = org.name
+                        })
+
+                        // Map events with school names
+                        const visitsWithNames = todayEvents.map((visit) => ({
+                            ...visit,
+                            schoolName:
+                                orgUnitMap[visit.orgUnit] || visit.orgUnit,
+                        }))
+
+                        setTodayScheduledVisits(visitsWithNames)
+                    } else {
+                        setTodayScheduledVisits([])
+                    }
+                } catch (error) {
+                    console.error(
+                        "Error fetching today's scheduled visits:",
+                        error
+                    )
+                }
+            }
+        }
+
+        checkTodayScheduledVisits()
+    }, [userData, fetchTodayVisits, fetchOrgUnits])
+
+    // Parse inspection event data into form values
+    const parseInspectionData = (event) => {
+        if (!event) {
+            return null
+        }
+
+        const dataValues = event.dataValues || []
+        const getValue = (dataElement) => {
+            const dv = dataValues.find((d) => d.dataElement === dataElement)
+            return dv?.value || ''
+        }
+
+        // Parse textbook breakdown from comments
+        const comments = getValue('jp4yPOLBL9V')
+        let parsedGrades = []
+        if (comments) {
+            const match = comments.match(/\[TextbookBreakdown\]\s*(\[.*\])/)
+            if (match) {
+                try {
+                    parsedGrades = JSON.parse(match[1])
+                } catch (e) {
+                    console.warn('Could not parse textbook breakdown:', e)
+                }
+            }
+        }
+
+        // CwCO0onUS3i contains total seats/desks, split evenly
+        const totalSeatsDesks = getValue('CwCO0onUS3i')
+        const seatsDesks = totalSeatsDesks ? Number(totalSeatsDesks) : 0
+
+        return {
+            numberOfClassrooms: getValue('ya5SyA5hej4'),
+            numberOfChairs: seatsDesks
+                ? String(Math.floor(seatsDesks / 2))
+                : '',
+            numberOfTables: seatsDesks ? String(Math.ceil(seatsDesks / 2)) : '',
+            toiletsMale: getValue('QXcKg7GSr4e'),
+            toiletsFemale: getValue('OGmIo4kFUYr'),
+            toiletsUnisex: getValue('I13NTyLrHBm'),
+            numberOfFemaleStudents: getValue('I6aqhOJ2rDV'),
+            numberOfMaleStudents: getValue('cHMygNmoXlN'),
+            numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
+            numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
+            resourceCondition: getValue('uH2ofT86Sbd'),
+            grades: parsedGrades,
+        }
     }
-  }
 
   // Pre-fill form when school is selected
   const handleSchoolSelection = async (school, formApi) => {
@@ -494,8 +509,8 @@ export function InspectionForm() {
       { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
     ]
 
-    // Add comments if present (TODO: User needs to provide comments data element UID)
-   /* if (data.comments && data.comments.trim()) {
+        // Add comments if present (TODO: User needs to provide comments data element UID)
+        /* if (data.comments && data.comments.trim()) {
       baseValues.push({
         dataElement: 'COMMENTS_DATA_ELEMENT_UID', // TODO: Replace with actual UID
         value: data.comments
@@ -737,31 +752,31 @@ export function InspectionForm() {
     }
   }
 
-  // Define stepper configuration
-  const stepperSteps = [
-    { label: 'Select School', clickable: true },
-    { label: 'Inspection Details', clickable: !!organisationUnit },
-    { label: 'Review & Submit', clickable: step >= 3 },
-  ]
+    // Define stepper configuration
+    const stepperSteps = [
+        { label: 'Select School', clickable: true },
+        { label: 'Inspection Details', clickable: !!organisationUnit },
+        { label: 'Review & Submit', clickable: step >= 3 },
+    ]
 
-  const initialValues = {
-    orgUnit: '',
-    schoolName: '',
-    inspectorName: userData?.me?.displayName || '',
-    visitDate: new Date().toISOString().split('T')[0],
-    numberOfChairs: '',
-    numberOfTables: '',
-    numberOfClassrooms: '',
-    toiletsMale: '',
-    toiletsFemale: '',
-    toiletsUnisex: '',
-    numberOfFemaleStudents: '',
-    numberOfMaleStudents: '',
-    numberOfFemaleTeachers: '',
-    numberOfMaleTeachers: '',
-    resourceCondition: '',
-    comments: '',
-  }
+    const initialValues = {
+        orgUnit: '',
+        schoolName: '',
+        inspectorName: userData?.me?.displayName || '',
+        visitDate: new Date().toISOString().split('T')[0],
+        numberOfChairs: '',
+        numberOfTables: '',
+        numberOfClassrooms: '',
+        toiletsMale: '',
+        toiletsFemale: '',
+        toiletsUnisex: '',
+        numberOfFemaleStudents: '',
+        numberOfMaleStudents: '',
+        numberOfFemaleTeachers: '',
+        numberOfMaleTeachers: '',
+        resourceCondition: '',
+        comments: '',
+    }
 
   return (
     <LoadingErrorWrapper 
@@ -781,22 +796,22 @@ export function InspectionForm() {
             formApiRef.current = form
           }
 
-          // Compute totals from current form values
-          const { totalLearners, totalTeachers, totalToilets, totalSeatsDesks } = computeTotals(values)
+                    // Compute totals from current form values
+                    const { totalLearners, totalTeachers, totalSeatsDesks } =
+                        computeTotals(values)
 
-          return (
-            <div className="form-container">
-              <h2>School Inspection</h2>
+                    return (
+                        <div className="form-container">
+                            <h2>School Inspection</h2>
 
-              <Stepper 
-                currentStep={step} 
-                steps={stepperSteps} 
-                onStepClick={setStep}
-              />
- 
- 
-      {/* ========== STEP 1: Select school ========== */}
-      {/* <div className={`step-container ${step === 1 ? 'active' : ''}`}>
+                            <Stepper
+                                currentStep={step}
+                                steps={stepperSteps}
+                                onStepClick={setStep}
+                            />
+
+                            {/* ========== STEP 1: Select school ========== */}
+                            {/* <div className={`step-container ${step === 1 ? 'active' : ''}`}>
         <div className="section-card">
           <SchoolSelector
             selectedSchool={organisationUnit}
@@ -808,256 +823,398 @@ export function InspectionForm() {
           />
         </div>
       </div> */}
-      {/* === Step 1: School Selection === */}
-      {step === 1 && (
-        <div className="step-container active">
-          <Card className="section-card">
-            {todayScheduledVisits.length > 0 && (
-              <h3 className="scheduled-visits-header">
-                Hello <span className="scheduled-visits-header-name">{userData?.me?.displayName || 'Inspector'}</span>, below you can find your scheduled {todayScheduledVisits.length === 1 ? 'visit' : 'visits'} for today
-              </h3>
-            )}
+                            {/* === Step 1: School Selection === */}
+                            {step === 1 && (
+                                <div className="step-container active">
+                                    <Card className="section-card">
+                                        {todayScheduledVisits.length > 0 && (
+                                            <h3 className="scheduled-visits-header">
+                                                Hello{' '}
+                                                <span className="scheduled-visits-header-name">
+                                                    {userData?.me
+                                                        ?.displayName ||
+                                                        'Inspector'}
+                                                </span>
+                                                , below you can find your
+                                                scheduled{' '}
+                                                {todayScheduledVisits.length ===
+                                                1
+                                                    ? 'visit'
+                                                    : 'visits'}{' '}
+                                                for today
+                                            </h3>
+                                        )}
 
-            {/* Today's Scheduled Visits Notices */}
-            {todayScheduledVisits.length > 0 && (
-              <div style={{ marginBottom: '16px' }}>
-                {todayScheduledVisits.map((visit) => (
-                  <NoticeBox
-                    key={visit.event}
-                    title={visit.schoolName}
-                    info
-                    className="scheduled-visit-notice"
-                  >
-                    <div className="scheduled-visit-content">
-                      <span className="scheduled-visit-school-name">Click the button to start the inspection for this scheduled visit.</span>
-                      <Button
-                        primary
-                        small
-                        icon={<IconArrowRight24 />}
-                        onClick={() => handleTodayVisitClick(visit)}
-                      >
-                        Start Inspection
-                      </Button>
-                    </div>
-                  </NoticeBox>
-                ))}
-                <p className="scheduled-visits-note">
-                  <strong>Note:</strong> You can also select a different school using the tabs below if you prefer to start an inspection for another school.
-                </p>
-              </div>
-            )}
- 
-            {/* Tabs for switching between school selection and scheduled visits */}
-            <TabBar>
-              <Tab
-                selected={activeTab === 'school'}
-                onClick={() => setActiveTab('school')}
-              >
-                Select School
-              </Tab>
-              <Tab
-                selected={activeTab === 'scheduled'}
-                onClick={() => setActiveTab('scheduled')}
-              >
-                Scheduled Visits
-              </Tab>
-            </TabBar>
- 
-            {/* --- TAB 1: School Selector --- */}
-            {activeTab === 'school' && (
-              <div className="tab-content">
-                <SchoolSelector
-                  selectedSchool={organisationUnit}
-                  onSelectSchool={(school) => {
-                    form.change('orgUnit', school.id)
-                    form.change('schoolName', school.name)
-                    handleSchoolSelection(school, form)
-                  }}
-                />
-              </div>
-            )}
- 
-            {/* --- TAB 2: Scheduled Visits --- */}
-            {activeTab === 'scheduled' && (
-              <div className="tab-content">
-                <ScheduledVisits
-                  onSelectScheduled={(event) => {
-                    // prefer name from mapping or fall back to ID
-                    const schoolName = event.orgUnitName || event.orgUnit
- 
-                    setOrganisationUnit({
-                      id: event.orgUnit,
-                      name: schoolName,
-                    })
+                                        {/* Today's Scheduled Visits Notices */}
+                                        {todayScheduledVisits.length > 0 && (
+                                            <div
+                                                style={{ marginBottom: '16px' }}
+                                            >
+                                                {todayScheduledVisits.map(
+                                                    (visit) => (
+                                                        <NoticeBox
+                                                            key={visit.event}
+                                                            title={
+                                                                visit.schoolName
+                                                            }
+                                                            info
+                                                            className="scheduled-visit-notice"
+                                                        >
+                                                            <div className="scheduled-visit-content">
+                                                                <span className="scheduled-visit-school-name">
+                                                                    Click the
+                                                                    button to
+                                                                    start the
+                                                                    inspection
+                                                                    for this
+                                                                    scheduled
+                                                                    visit.
+                                                                </span>
+                                                                <Button
+                                                                    primary
+                                                                    small
+                                                                    icon={
+                                                                        <IconArrowRight24 />
+                                                                    }
+                                                                    onClick={() =>
+                                                                        handleTodayVisitClick(
+                                                                            visit
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    Start
+                                                                    Inspection
+                                                                </Button>
+                                                            </div>
+                                                        </NoticeBox>
+                                                    )
+                                                )}
+                                                <p className="scheduled-visits-note">
+                                                    <strong>Note:</strong> You
+                                                    can also select a different
+                                                    school using the tabs below
+                                                    if you prefer to start an
+                                                    inspection for another
+                                                    school.
+                                                </p>
+                                            </div>
+                                        )}
 
-                    form.change('orgUnit', event.orgUnit)
-                    form.change('schoolName', schoolName)
-                    form.change('visitDate', event.scheduledAt?.split('T')[0] || '')
-                     // Remember which event was selected
-                    //setSelectedScheduledEvent(event.event)
-                    setSelectedScheduledEvent(event)
-                   
-                  }}
-                />
-              </div>
-            )}
+                                        {/* Tabs for switching between school selection and scheduled visits */}
+                                        <TabBar>
+                                            <Tab
+                                                selected={
+                                                    activeTab === 'school'
+                                                }
+                                                onClick={() =>
+                                                    setActiveTab('school')
+                                                }
+                                            >
+                                                Select School
+                                            </Tab>
+                                            <Tab
+                                                selected={
+                                                    activeTab === 'scheduled'
+                                                }
+                                                onClick={() =>
+                                                    setActiveTab('scheduled')
+                                                }
+                                            >
+                                                Scheduled Visits
+                                            </Tab>
+                                        </TabBar>
 
-            {/* --- Selected School and Continue Button --- */}
-            {organisationUnit && (
-              <Box className="selected-school-container">
-                <Box className="selected-school-info">
-                  <p>
-                    Selected School: {organisationUnit.name}
-                  </p>
-                </Box>
-                <Button 
-                  primary
-                  icon={<IconArrowRight24 />}
-                  onClick={goNextFromStep1}
-                >
-                  Continue to Inspection
-                </Button>
-              </Box>
-            )}
-          </Card>
-        </div>
-      )}
- 
- 
- 
-      {/* ========== STEP 2: Inspection details ========== */}
-      <div className={`step-container ${step === 2 ? 'active' : ''}`}>
-        <Card className="section-card">
-          <Box className="box-padding-16">
-            <Box className="box-flex-row">
-              <Chip>{values.schoolName || 'No school selected'}</Chip>
-            </Box>
+                                        {/* --- TAB 1: School Selector --- */}
+                                        {activeTab === 'school' && (
+                                            <div className="tab-content">
+                                                <SchoolSelector
+                                                    selectedSchool={
+                                                        organisationUnit
+                                                    }
+                                                    onSelectSchool={(
+                                                        school
+                                                    ) => {
+                                                        form.change(
+                                                            'orgUnit',
+                                                            school.id
+                                                        )
+                                                        form.change(
+                                                            'schoolName',
+                                                            school.name
+                                                        )
+                                                        handleSchoolSelection(
+                                                            school,
+                                                            form
+                                                        )
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
 
-          {/* Top meta */}
-          <ReactFinalForm.Field
-            name="inspectorName"
-            label="Inspector Name"
-            component={InputFieldFF}
-            disabled
-            validate={hasValue}
-          />
-          <ReactFinalForm.Field
-            name="visitDate"
-            label="Visit Date"
-            component={InputFieldFF}
-            type="date"
-            validate={hasValue}
-          />
- 
-          {/* Student Enrollment */}
-          <h4 className="sub-header">Student Enrollment</h4>
-          <p className="muted-help">Current number of learners at the school</p>
-          <div className="grid-2">
-            <ReactFinalForm.Field
-              name="numberOfMaleStudents"
-              label="Male Students"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-            <ReactFinalForm.Field
-              name="numberOfFemaleStudents"
-              label="Female Students"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-          </div>
-          <div className="total-banner banner-row">
-            <span>Total Number of Learners:</span>
-            <span className="banner-count-right">{totalLearners}</span>
-          </div>
+                                        {/* --- TAB 2: Scheduled Visits --- */}
+                                        {activeTab === 'scheduled' && (
+                                            <div className="tab-content">
+                                                <ScheduledVisits
+                                                    onSelectScheduled={async (
+                                                        event
+                                                    ) => {
+                                                        // prefer name from mapping or fall back to ID
+                                                        const schoolName =
+                                                            event.orgUnitName ||
+                                                            event.orgUnit
 
-          {/* Teaching Staff */}
-          <h4 className="sub-header">Teaching Staff</h4>
-          <p className="muted-help">Number of active teachers at the school</p>
-          <div className="grid-2">
-            <ReactFinalForm.Field
-              name="numberOfMaleTeachers"
-              label="Male Teachers"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-            <ReactFinalForm.Field
-              name="numberOfFemaleTeachers"
-              label="Female Teachers"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-          </div>
-          <div className="total-banner banner-row">
-            <span>Total Number of Teachers:</span>
-            <span className="banner-count-right">{totalTeachers}</span>
-          </div>
+                                                        const school = {
+                                                            id: event.orgUnit,
+                                                            name: schoolName,
+                                                        }
 
-          {/* School Resources */}
-          <h4 className="sub-header">School Resources</h4>
-          <p className="muted-help">Current physical resources available</p>
-          <div className="grid-2">
-            <ReactFinalForm.Field
-              name="numberOfClassrooms"
-              label="Number of Classrooms"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-            <ReactFinalForm.Field
-              name="numberOfChairs"
-              label="Number of Chairs"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-          </div>
-          <div className="grid-2">
-            <ReactFinalForm.Field
-              name="numberOfTables"
-              label="Number of Tables"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-          </div>
-          <div className="grid-3">
-            <ReactFinalForm.Field
-              name="toiletsMale"
-              label="Toilets (Male)"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-            <ReactFinalForm.Field
-              name="toiletsFemale"
-              label="Toilets (Female)"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-            <ReactFinalForm.Field
-              name="toiletsUnisex"
-              label="Toilets (Unisex)"
-              component={InputFieldFF}
-              type="number"
-              min="0"
-              validate={composeValidators(hasValue, number)}
-            />
-          </div>
+                                                        setOrganisationUnit(
+                                                            school
+                                                        )
+
+                                                        form.change(
+                                                            'orgUnit',
+                                                            event.orgUnit
+                                                        )
+                                                        form.change(
+                                                            'schoolName',
+                                                            schoolName
+                                                        )
+                                                        form.change(
+                                                            'visitDate',
+                                                            event.scheduledAt?.split(
+                                                                'T'
+                                                            )[0] || ''
+                                                        )
+                                                        // Remember which event was selected
+                                                        setSelectedScheduledEvent(
+                                                            event
+                                                        )
+
+                                                        // Pre-fill form from last inspection (this will set preFillStatus)
+                                                        await handleSchoolSelection(
+                                                            school,
+                                                            form
+                                                        )
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+
+                                        {/* --- Selected School and Continue Button --- */}
+                                        {organisationUnit && (
+                                            <Box className="selected-school-container">
+                                                <Box className="selected-school-info">
+                                                    <p>
+                                                        Selected School:{' '}
+                                                        {organisationUnit.name}
+                                                    </p>
+                                                </Box>
+                                                <Button
+                                                    primary
+                                                    icon={<IconArrowRight24 />}
+                                                    onClick={goNextFromStep1}
+                                                >
+                                                    Continue to Inspection
+                                                </Button>
+                                            </Box>
+                                        )}
+                                    </Card>
+                                </div>
+                            )}
+
+                            {/* ========== STEP 2: Inspection details ========== */}
+                            <div
+                                className={`step-container ${
+                                    step === 2 ? 'active' : ''
+                                }`}
+                            >
+                                <Card className="section-card">
+                                    <Box className="box-padding-16">
+                                        <Box className="box-flex-row">
+                                            <Chip>
+                                                {values.schoolName ||
+                                                    'No school selected'}
+                                            </Chip>
+                                        </Box>
+
+                                        {/* Top meta */}
+                                        <ReactFinalForm.Field
+                                            name="inspectorName"
+                                            label="Inspector Name"
+                                            component={InputFieldFF}
+                                            disabled
+                                            validate={hasValue}
+                                        />
+                                        <ReactFinalForm.Field
+                                            name="visitDate"
+                                            label="Visit Date"
+                                            component={InputFieldFF}
+                                            type="date"
+                                            validate={hasValue}
+                                        />
+
+                                        {/* Student Enrollment */}
+                                        <h4 className="sub-header">
+                                            Student Enrollment
+                                        </h4>
+                                        <p className="muted-help">
+                                            Current number of learners at the
+                                            school
+                                        </p>
+                                        <div className="grid-2">
+                                            <ReactFinalForm.Field
+                                                name="numberOfMaleStudents"
+                                                label="Male Students"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                            <ReactFinalForm.Field
+                                                name="numberOfFemaleStudents"
+                                                label="Female Students"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                        </div>
+                                        <div className="total-banner banner-row">
+                                            <span>
+                                                Total Number of Learners:
+                                            </span>
+                                            <span className="banner-count-right">
+                                                {totalLearners}
+                                            </span>
+                                        </div>
+
+                                        {/* Teaching Staff */}
+                                        <h4 className="sub-header">
+                                            Teaching Staff
+                                        </h4>
+                                        <p className="muted-help">
+                                            Number of active teachers at the
+                                            school
+                                        </p>
+                                        <div className="grid-2">
+                                            <ReactFinalForm.Field
+                                                name="numberOfMaleTeachers"
+                                                label="Male Teachers"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                            <ReactFinalForm.Field
+                                                name="numberOfFemaleTeachers"
+                                                label="Female Teachers"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                        </div>
+                                        <div className="total-banner banner-row">
+                                            <span>
+                                                Total Number of Teachers:
+                                            </span>
+                                            <span className="banner-count-right">
+                                                {totalTeachers}
+                                            </span>
+                                        </div>
+
+                                        {/* School Resources */}
+                                        <h4 className="sub-header">
+                                            School Resources
+                                        </h4>
+                                        <p className="muted-help">
+                                            Current physical resources available
+                                        </p>
+                                        <div className="grid-2">
+                                            <ReactFinalForm.Field
+                                                name="numberOfClassrooms"
+                                                label="Number of Classrooms"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                            <ReactFinalForm.Field
+                                                name="numberOfChairs"
+                                                label="Number of Chairs"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                        </div>
+                                        <div className="grid-2">
+                                            <ReactFinalForm.Field
+                                                name="numberOfTables"
+                                                label="Number of Tables"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                        </div>
+                                        <div className="grid-3">
+                                            <ReactFinalForm.Field
+                                                name="toiletsMale"
+                                                label="Toilets (Male)"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                            <ReactFinalForm.Field
+                                                name="toiletsFemale"
+                                                label="Toilets (Female)"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                            <ReactFinalForm.Field
+                                                name="toiletsUnisex"
+                                                label="Toilets (Unisex)"
+                                                component={InputFieldFF}
+                                                type="number"
+                                                min="0"
+                                                validate={composeValidators(
+                                                    hasValue,
+                                                    number
+                                                )}
+                                            />
+                                        </div>
 
           {/* === Textbooks by School Level & Course === */}
           <h4 className="sub-header">Textbooks by School Level & Course</h4>
@@ -1301,5 +1458,3 @@ export function InspectionForm() {
     </LoadingErrorWrapper>
   )
 }
- 
- 

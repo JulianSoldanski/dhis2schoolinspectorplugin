@@ -1,6 +1,6 @@
 /**
  * Centralized DHIS2 API Queries and Mutations
- * 
+ *
  * This file contains all DHIS2 data queries and mutations used throughout the application.
  * Organized by domain: User, Events/Tracker, Organization Units, and Inspections.
  */
@@ -183,10 +183,10 @@ export const resolveProgramStageDataElement = (
 /**
  * Query to get current user information
  */
-export const userQuery = { 
-  me: { 
-    resource: 'me' 
-  } 
+export const userQuery = {
+    me: {
+        resource: 'me',
+    },
 }
 
 // ========== ORGANIZATION UNIT QUERIES ==========
@@ -206,7 +206,6 @@ export const orgUnitsQuery = {
     }
   }
 }
-
 
 /**
  * Query to get organization units by IDs
@@ -228,14 +227,13 @@ export const orgUnitsByIdsQuery = {
  * Used in Planner for Region 1 data
  */
 export const regionQuery = {
-  region1: {
-    resource: `organisationUnits/${REGION1_UID}`,
-    params: {
-      fields:
-        "id,name,children[id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]",
-      paging: false,
+    region1: {
+        resource: `organisationUnits/${REGION1_UID}`,
+        params: {
+            fields: 'id,name,children[id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]',
+            paging: false,
+        },
     },
-  },
 }
 
 // ========== EVENT/TRACKER QUERIES ==========
@@ -397,9 +395,9 @@ export const lastInspectionQuery = {
  * Mutation to create a new inspection event
  */
 export const createEventMutation = {
-  resource: 'tracker',
-  type: 'create',
-  data: ({ payload }) => payload,
+    resource: 'tracker',
+    type: 'create',
+    data: ({ payload }) => payload,
 }
 
 /**
@@ -407,9 +405,9 @@ export const createEventMutation = {
  * Uses importStrategy=UPDATE to modify existing events
  */
 export const updateEventMutation = {
-  resource: 'tracker?importStrategy=UPDATE&async=false',
-  type: 'create',  // POST with UPDATE strategy
-  data: ({ payload }) => payload,
+    resource: 'tracker?importStrategy=UPDATE&async=false',
+    type: 'create', // POST with UPDATE strategy
+    data: ({ payload }) => payload,
 }
 
 /**
@@ -419,32 +417,32 @@ export const updateEventMutation = {
  * Includes assignedUser to link inspector to the visit
  */
 export const scheduleVisitMutation = {
-  type: "create",
-  resource: "tracker?async=false",
-  data: ({ schoolId, date, assignedUserId }) => {
-    const today = new Date().toISOString()
+    type: 'create',
+    resource: 'tracker?async=false',
+    data: ({ schoolId, date, assignedUserId }) => {
+        const today = new Date().toISOString()
 
-    const event = {
-      program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_STAGE_UID,
-      orgUnit: schoolId,
-      status: "SCHEDULE",
-      occurredAt: today,
-      scheduledAt: `${date}T00:00:00.000`,
-      dataValues: [],
-    }
+        const event = {
+            program: INSPECTION_PROGRAM_UID,
+            programStage: INSPECTION_STAGE_UID,
+            orgUnit: schoolId,
+            status: 'SCHEDULE',
+            occurredAt: today,
+            scheduledAt: `${date}T00:00:00.000`,
+            dataValues: [],
+        }
 
-    // Only add assignedUser if userId is provided
-    if (assignedUserId) {
-      event.assignedUser = {
-        uid: assignedUserId
-      }
-    }
+        // Only add assignedUser if userId is provided
+        if (assignedUserId) {
+            event.assignedUser = {
+                uid: assignedUserId,
+            }
+        }
 
-    return {
-      events: [event],
-    }
-  },
+        return {
+            events: [event],
+        }
+    },
 }
 
 /**
@@ -452,12 +450,14 @@ export const scheduleVisitMutation = {
  * Uses importStrategy=DELETE to remove events
  */
 export const deleteEventMutation = {
-  resource: 'tracker?importStrategy=DELETE&async=false',
-  type: 'create',
-  data: ({ eventId }) => ({
-    events: [{
-      event: eventId
-    }]
-  }),
+    resource: 'tracker?importStrategy=DELETE&async=false',
+    type: 'create',
+    data: ({ eventId }) => ({
+        events: [
+            {
+                event: eventId,
+            },
+        ],
+    }),
 }
 

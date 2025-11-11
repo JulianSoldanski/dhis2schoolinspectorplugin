@@ -1,12 +1,11 @@
 /* Highlight selected row */
 .selected-row {
-  background-color: #e0f3ff !important; /* light blue */
-  font-weight: 600;
+    background-color: #e0f3ff !important; /* light blue */
+    font-weight: 600;
 }
- 
+
 /* Subtle hover effect on all rows */
 .dhis2-ui-table__body-row:hover {
-  background-color: #f4faff !important;
-  transition: background-color 0.2s ease-in-out;
+    background-color: #f4faff !important;
+    transition: background-color 0.2s ease-in-out;
 }
- 

@@ -1,0 +1,92 @@
+.executive-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem; /*  add space between sections */
+    padding: 1.5rem; /*  add margin inside the container */
+    background: #f9f9f9; /* optional: light background for contrast */
+    border-radius: 8px; /* optional: smooth outer edges */
+}
+
+.school-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Optional: add a bit more space between cards */
+.summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.2rem; /* more breathing room between cards */
+    margin-block-start: 0.5rem;
+}
+/* Add shadow + background to cards for better visual separation */
+.summary-card {
+    text-align: center;
+    padding: 1.2rem;
+    border-radius: 8px;
+    background: white;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* Give space between chart and findings */
+.chart-and-findings {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem; /*  more space between chart and findings */
+    margin-block-start: 1rem;
+}
+
+.chart-card {
+    flex: 1;
+    min-inline-size: 300px;
+}
+
+.findings-card {
+    flex: 1;
+    min-inline-size: 300px;
+}
+
+/* Add inner spacing to key cards and the chart/findings container */
+.school-header-card {
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.chart-card {
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.findings-card {
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.chart-and-findings {
+    padding: 8px; /* inner spacing so contents don't touch edges */
+    box-sizing: border-box;
+}
+
+.findings-list {
+    list-style: none;
+    padding: 0;
+}
+
+.findings-list li {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-block-end: 0.3rem;
+}
+
+.icon.success {
+    color: green;
+}
+
+.icon.warning {
+    color: orange;
+}
+.icon.danger {
+    color: red;
+}
