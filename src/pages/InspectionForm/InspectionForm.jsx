@@ -61,19 +61,11 @@ const ACTION_POINT_DATA_ELEMENT_CODES = {
   dueDate: 'tCiyc157hqE',
 }
 
-const ACTION_POINT_STATUS_OPTIONS = [
+const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'IN_PROGRESS', label: 'In progress' },
   { value: 'COMPLETED', label: 'Completed' },
 ]
-
-const ACTION_POINT_STATUS_LABELS = ACTION_POINT_STATUS_OPTIONS.reduce(
-  (acc, option) => {
-    acc[option.value] = option.label
-    return acc
-  },
-  {}
-)
 
 const normalizeDateValue = (value) => {
   if (!value) return ''
@@ -290,6 +282,37 @@ export function InspectionForm() {
     () => resolveProgramStageDataElement(programMetadata, 'textbooks', 'Courses'),
     [programMetadata]
   )
+  const actionPointStatusDataElement = useMemo(
+    () =>
+      resolveProgramStageDataElement(
+        programMetadata,
+        'actionPoints',
+        ACTION_POINT_DATA_ELEMENT_CODES.status
+      ),
+    [programMetadata]
+  )
+  const actionPointStatusOptions = useMemo(() => {
+    const options =
+      actionPointStatusDataElement?.optionSet?.options ||
+      actionPointStatusDataElement?.optionSetOptions ||
+      []
+    if (options.length > 0) {
+      return options.map((opt) => ({
+        value: opt.code || opt.id,
+        label: opt.displayName || opt.name || opt.code || opt.id,
+        id: opt.id,
+        code: opt.code,
+      }))
+    }
+    return FALLBACK_ACTION_POINT_STATUS_OPTIONS
+  }, [actionPointStatusDataElement])
+  const actionPointStatusLabels = useMemo(() => {
+    const map = {}
+    actionPointStatusOptions.forEach((opt) => {
+      map[opt.value] = opt.label
+    })
+    return map
+  }, [actionPointStatusOptions])
   const actionPointDescriptionElementId = useMemo(
     () =>
       resolveDataElementId(
@@ -1570,7 +1593,7 @@ export function InspectionForm() {
                             }
                             placeholder="Select status"
                           >
-                            {ACTION_POINT_STATUS_OPTIONS.map((option) => (
+                            {actionPointStatusOptions.map((option) => (
                               <SingleSelectOption
                                 key={option.value}
                                 value={option.value}
@@ -1713,7 +1736,7 @@ export function InspectionForm() {
                           • {ap.description ? ap.description : 'No description'}
                         </p>
                         <p style={{ margin: 0, color: '#444', fontSize: '0.9em' }}>
-                          Status: {ACTION_POINT_STATUS_LABELS[ap.status] || ap.status || '—'}
+                          Status: {actionPointStatusLabels[ap.status] || ap.status || '—'}
                         </p>
                         <p style={{ margin: 0, color: '#444', fontSize: '0.9em' }}>
                           Due Date: {normalizeDateValue(ap.dueDate) || '—'}
