@@ -1,31 +1,31 @@
 .details-panel h3 {
-  margin: 0;
-  padding-right: 28px;
+    margin: 0;
+    padding-inline-end: 28px;
 }
 
 .details-panel .data-element-label {
-  font-weight: 600;
+    font-weight: 600;
 }
 
 /* Box container styles */
 .box-padding-12 {
-  padding: 12px;
+    padding: 12px;
 }
 
 .box-position-relative-mb-8 {
-  position: relative;
-  margin-bottom: 8px;
+    position: relative;
+    margin-block-end: 8px;
 }
 
 .box-flex-column {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-block-end: 12px;
 }
 
 .box-flex-end {
-  margin-top: 16px;
-  display: flex;
-  justify-content: flex-end;
+    margin-block-start: 16px;
+    display: flex;
+    justify-content: flex-end;
 }

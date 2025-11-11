@@ -1,30 +1,38 @@
 export function validateTextInput(input) {
-  return typeof input === "string" && input.trim().length > 0;
+    return typeof input === 'string' && input.trim().length > 0
 }
- 
+
 export function validateNumberInput(input) {
-  if (input === "" || input === null || input === undefined) return false;
-  const num = Number(input);
-  return Number.isFinite(num) && num >= 0;
+    if (input === '' || input === null || input === undefined) {
+        return false
+    }
+    const num = Number(input)
+    return Number.isFinite(num) && num >= 0
 }
 
 export function validateDateInput(dateString) {
-  if (!dateString || typeof dateString !== "string") return false
- 
-  // ✅ match YYYY-MM-DD pattern
-  const regex = /^\d{4}-\d{2}-\d{2}$/
-  if (!regex.test(dateString)) return false
- 
-  // ✅ ensure valid date
-  const date = new Date(dateString)
-  if (isNaN(date.getTime())) return false
- 
-  // ✅ ensure not in the past
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const selected = new Date(dateString)
- 
-  return selected >= today
+    if (!dateString || typeof dateString !== 'string') {
+        return false
+    }
+
+    // ✅ match YYYY-MM-DD pattern
+    const regex = /^\d{4}-\d{2}-\d{2}$/
+    if (!regex.test(dateString)) {
+        return false
+    }
+
+    // ✅ ensure valid date
+    const date = new Date(dateString)
+    if (isNaN(date.getTime())) {
+        return false
+    }
+
+    // ✅ ensure not in the past
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const selected = new Date(dateString)
+
+    return selected >= today
 }
 
 /**
@@ -33,8 +41,8 @@ export function validateDateInput(dateString) {
  * @returns {boolean} - True if score is a valid number
  */
 export function validatePerformanceScore(score) {
-  const num = Number(score)
-  return !isNaN(num) && num > 0
+    const num = Number(score)
+    return !isNaN(num) && num > 0
 }
 
 /**
@@ -43,7 +51,7 @@ export function validatePerformanceScore(score) {
  * @returns {boolean} - True if valid organization unit
  */
 export function validateOrgUnit(orgUnit) {
-  return orgUnit && typeof orgUnit === 'object' && orgUnit.id && orgUnit.name
+    return orgUnit && typeof orgUnit === 'object' && orgUnit.id && orgUnit.name
 }
 
 /**
@@ -52,7 +60,7 @@ export function validateOrgUnit(orgUnit) {
  * @returns {boolean} - True if array exists and has elements
  */
 export function validateArrayNotEmpty(arr) {
-  return Array.isArray(arr) && arr.length > 0
+    return Array.isArray(arr) && arr.length > 0
 }
 
 /**
@@ -61,7 +69,7 @@ export function validateArrayNotEmpty(arr) {
  * @returns {boolean} - True if no errors
  */
 export function validateNoErrors(errors) {
-  return typeof errors === 'object' && Object.keys(errors).length === 0
+    return typeof errors === 'object' && Object.keys(errors).length === 0
 }
 
 /**
@@ -70,7 +78,9 @@ export function validateNoErrors(errors) {
  * @returns {boolean} - True if valid email format
  */
 export function validateEmail(email) {
-  if (!email || typeof email !== 'string') return false
-  const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-  return regex.test(email.trim())
+    if (!email || typeof email !== 'string') {
+        return false
+    }
+    const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    return regex.test(email.trim())
 }

@@ -1,5 +1,6 @@
-import React from 'react'
 import { Card, Button } from '@dhis2/ui'
+import PropTypes from 'prop-types'
+import React from 'react'
 import './DashboardCard.css'
 
 /**
@@ -37,4 +38,12 @@ export default function DashboardCard({
             </div>
         </Card>
     )
+}
+
+DashboardCard.propTypes = {
+    description: PropTypes.string.isRequired,
+    title: PropTypes.string.isRequired,
+    buttonLabel: PropTypes.string,
+    stats: PropTypes.string,
+    onButtonClick: PropTypes.func,
 }
