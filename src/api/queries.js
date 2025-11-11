@@ -244,14 +244,15 @@ export const regionQuery = {
  */
 export const scheduledEventsQuery = {
   events: {
-    resource: 'events',
+    resource: 'tracker/events',
     params: {
       program: INSPECTION_PROGRAM_UID,
       programStage: INSPECTION_FINDINGS_STAGE_UID,
       status: 'SCHEDULE',
       order: 'scheduledAt:asc',
-      fields: 'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status',
-      skipPaging: true,
+      fields:
+        'event,trackedEntityInstance,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
+      paging: false,
     },
   },
 }
@@ -267,7 +268,7 @@ export const scheduledEventsQuery = {
  */
 export const userScheduledVisitsQuery = {
   events: {
-    resource: 'events',
+    resource: 'tracker/events',
     params: ({ userId }) => ({
       program: INSPECTION_PROGRAM_UID,
       programStage: INSPECTION_FINDINGS_STAGE_UID,
@@ -275,8 +276,8 @@ export const userScheduledVisitsQuery = {
       assignedUser: userId,
       order: 'scheduledAt:asc',
       fields:
-        'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser',
-      skipPaging: true,
+        'event,trackedEntityInstance,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
+      paging: false,
     }),
   },
 }
@@ -287,20 +288,20 @@ export const userScheduledVisitsQuery = {
  */
 export const todayScheduledVisitsQuery = {
   events: {
-    resource: 'events',
+    resource: 'tracker/events',
     params: ({ userId }) => {
       const today = new Date()
-      const dateStr = today.toISOString().split('T')[0] // YYYY-MM-DD
-      
+      const dateStr = today.toISOString().split('T')[0]
+
       return {
         program: INSPECTION_PROGRAM_UID,
         programStage: INSPECTION_FINDINGS_STAGE_UID,
         status: 'SCHEDULE',
         assignedUser: userId,
-        scheduledAt: dateStr, // Filter by today's date
+        scheduledAt: dateStr,
         fields:
-          'event,trackedEntityInstance,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser',
-        skipPaging: true,
+          'event,trackedEntityInstance,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
+        paging: false,
       }
     },
   },
@@ -312,14 +313,13 @@ export const todayScheduledVisitsQuery = {
  */
 export const completedEventsQuery = {
   events: {
-    resource: "events",
+    resource: 'tracker/events',
     params: {
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_FINDINGS_STAGE_UID,
-      order: "occurredAt:desc",
-      status: "COMPLETED",
+      order: 'occurredAt:desc',
+      status: 'COMPLETED',
       fields:
-        "event,trackedEntityInstance,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]",
+        'event,trackedEntityInstance,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
       paging: false,
     },
   },
@@ -356,14 +356,13 @@ export const plannerQuery = {
     },
   },
   events: {
-    resource: "events",
+    resource: 'tracker/events',
     params: {
       program: INSPECTION_PROGRAM_UID,
-      programStage: INSPECTION_FINDINGS_STAGE_UID,
-      order: "occurredAt:desc",
-      status: "COMPLETED",
+      order: 'occurredAt:desc',
+      status: 'COMPLETED',
       fields:
-        "event,trackedEntityInstance,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]",
+        'event,trackedEntityInstance,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
       paging: false,
     },
   },

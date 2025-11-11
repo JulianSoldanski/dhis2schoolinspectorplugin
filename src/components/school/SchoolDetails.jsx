@@ -134,6 +134,9 @@ export function SchoolDetails({
         try {
             const result = await scheduleVisit({
                 schoolId: selectedSchool.id,
+                schoolName: selectedSchool.name,
+                districtName: selectedSchool.district,
+                schoolCode: selectedSchool.code,
                 date: scheduledDate,
                 assignedUserId: currentUserId, // Assign the current inspector to this visit
             })

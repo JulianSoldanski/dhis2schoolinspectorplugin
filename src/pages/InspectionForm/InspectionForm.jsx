@@ -11,6 +11,7 @@ import {
     Button,
     ButtonStrip,
     InputField,
+    Checkbox,
     SingleSelectField,
     SingleSelectOption,
     Card,
@@ -53,6 +54,81 @@ import {
   createEvent as createTrackerEvent,
   updateEvent as updateTrackerEvent,
 } from '../../api/tracker'
+
+const ACTION_POINT_DATA_ELEMENT_CODES = {
+  description: 'NOmjp5wWf38',
+  status: 'aQjcRk6rtKD',
+  dueDate: 'tCiyc157hqE',
+}
+
+const ACTION_POINT_STATUS_OPTIONS = [
+  { value: 'PENDING', label: 'Pending' },
+  { value: 'IN_PROGRESS', label: 'In progress' },
+  { value: 'COMPLETED', label: 'Completed' },
+]
+
+const ACTION_POINT_STATUS_LABELS = ACTION_POINT_STATUS_OPTIONS.reduce(
+  (acc, option) => {
+    acc[option.value] = option.label
+    return acc
+  },
+  {}
+)
+
+const normalizeDateValue = (value) => {
+  if (!value) return ''
+  if (value instanceof Date) {
+    return value.toISOString().split('T')[0]
+  }
+  if (typeof value === 'string') {
+    return value.includes('T') ? value.split('T')[0] : value
+  }
+  return String(value)
+}
+
+export const prepareConfirmedActionPoints = (
+  actionPoints = [],
+  {
+    descriptionDataElement = ACTION_POINT_DATA_ELEMENT_CODES.description,
+    statusDataElement = ACTION_POINT_DATA_ELEMENT_CODES.status,
+    dueDateDataElement = ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
+  } = {}
+) => {
+  if (!Array.isArray(actionPoints) || actionPoints.length === 0) {
+    return []
+  }
+
+  const pushIfPresent = (target, dataElement, rawValue, normalizer) => {
+    if (!dataElement) return
+    const value = typeof normalizer === 'function' ? normalizer(rawValue) : rawValue
+    if (value === undefined || value === null || value === '') {
+      return
+    }
+    target.push({
+      dataElement,
+      value,
+    })
+  }
+
+  return actionPoints
+    .filter((ap) => ap && ap.confirmed)
+    .map((ap) => {
+      const dataValues = []
+      const description =
+        typeof ap.description === 'string'
+          ? ap.description.trim()
+          : ap.description !== undefined && ap.description !== null
+          ? String(ap.description)
+          : ''
+      pushIfPresent(dataValues, descriptionDataElement, description)
+      pushIfPresent(dataValues, statusDataElement, ap.status)
+      pushIfPresent(dataValues, dueDateDataElement, ap.dueDate, normalizeDateValue)
+
+      return dataValues.length > 0 ? { dataValues } : null
+    })
+    .filter(Boolean)
+}
+
 export function InspectionForm() {
   // Setup alerts
   const successAlert = useAlert('Inspection submitted successfully!', { success: true })
@@ -202,12 +278,43 @@ export function InspectionForm() {
     () => resolveProgramStageId(programMetadata, 'textbooks'),
     [programMetadata]
   )
+  const actionPointsStageId = useMemo(
+    () => resolveProgramStageId(programMetadata, 'actionPoints'),
+    [programMetadata]
+  )
   const textbooksGradeDataElement = useMemo(
     () => resolveProgramStageDataElement(programMetadata, 'textbooks', 'Grade'),
     [programMetadata]
   )
   const textbooksCourseDataElement = useMemo(
     () => resolveProgramStageDataElement(programMetadata, 'textbooks', 'Courses'),
+    [programMetadata]
+  )
+  const actionPointDescriptionElementId = useMemo(
+    () =>
+      resolveDataElementId(
+        programMetadata,
+        'actionPoints',
+        ACTION_POINT_DATA_ELEMENT_CODES.description
+      ) || ACTION_POINT_DATA_ELEMENT_CODES.description,
+    [programMetadata]
+  )
+  const actionPointStatusElementId = useMemo(
+    () =>
+      resolveDataElementId(
+        programMetadata,
+        'actionPoints',
+        ACTION_POINT_DATA_ELEMENT_CODES.status
+      ) || ACTION_POINT_DATA_ELEMENT_CODES.status,
+    [programMetadata]
+  )
+  const actionPointDueDateElementId = useMemo(
+    () =>
+      resolveDataElementId(
+        programMetadata,
+        'actionPoints',
+        ACTION_POINT_DATA_ELEMENT_CODES.dueDate
+      ) || ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
     [programMetadata]
   )
   const textbooksGradeElementId = useMemo(
@@ -357,7 +464,6 @@ export function InspectionForm() {
             numberOfMaleStudents: getValue('cHMygNmoXlN'),
             numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
             numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
-            resourceCondition: getValue('uH2ofT86Sbd'),
             grades: parsedGrades,
         }
     }
@@ -506,7 +612,6 @@ export function InspectionForm() {
       { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
       { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
       { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
-      { dataElement: 'uH2ofT86Sbd', value: data.resourceCondition },
     ]
 
         // Add comments if present (TODO: User needs to provide comments data element UID)
@@ -625,6 +730,14 @@ export function InspectionForm() {
       const { totalSeatsDesks } = computeTotals(values)
       const { baseValues } = buildDataValues(values, totalSeatsDesks)
       const textbookEntries = buildTextbookEntries()
+      const confirmedActionPointEvents = prepareConfirmedActionPoints(
+        Array.isArray(values?.actionPoints) ? values.actionPoints : [],
+        {
+          descriptionDataElement: actionPointDescriptionElementId,
+          statusDataElement: actionPointStatusElementId,
+          dueDateDataElement: actionPointDueDateElementId,
+        }
+      )
       const occurredAt = new Date(values.visitDate).toISOString()
 
       if (!values.orgUnit) {
@@ -729,6 +842,21 @@ export function InspectionForm() {
         }
       }
 
+      if (confirmedActionPointEvents.length > 0 && actionPointsStageId) {
+        for (const actionEvent of confirmedActionPointEvents) {
+          await createTrackerEvent(dataEngine, {
+            enrollment: enrollmentId,
+            trackedEntityInstance: trackedEntityInstanceId,
+            trackedEntity: trackedEntityInstanceId,
+            orgUnit: values.orgUnit,
+            programStage: actionPointsStageId,
+            eventDate: occurredAt,
+            status: 'ACTIVE',
+            dataValues: actionEvent.dataValues,
+          })
+        }
+      }
+
       setSubmitted(true)
       setSelectedScheduledEvent(null)
     } catch (err) {
@@ -759,24 +887,27 @@ export function InspectionForm() {
         { label: 'Review & Submit', clickable: step >= 3 },
     ]
 
-    const initialValues = {
-        orgUnit: '',
-        schoolName: '',
-        inspectorName: userData?.me?.displayName || '',
-        visitDate: new Date().toISOString().split('T')[0],
-        numberOfChairs: '',
-        numberOfTables: '',
-        numberOfClassrooms: '',
-        toiletsMale: '',
-        toiletsFemale: '',
-        toiletsUnisex: '',
-        numberOfFemaleStudents: '',
-        numberOfMaleStudents: '',
-        numberOfFemaleTeachers: '',
-        numberOfMaleTeachers: '',
-        resourceCondition: '',
-        comments: '',
-    }
+    const initialValues = useMemo(
+        () => ({
+            orgUnit: '',
+            schoolName: '',
+            inspectorName: userData?.me?.displayName || '',
+            visitDate: new Date().toISOString().split('T')[0],
+            numberOfChairs: '',
+            numberOfTables: '',
+            numberOfClassrooms: '',
+            toiletsMale: '',
+            toiletsFemale: '',
+            toiletsUnisex: '',
+            numberOfFemaleStudents: '',
+            numberOfMaleStudents: '',
+            numberOfFemaleTeachers: '',
+            numberOfMaleTeachers: '',
+            comments: '',
+            actionPoints: [],
+        }),
+        [userData?.me?.displayName]
+    )
 
   return (
     <LoadingErrorWrapper 
@@ -788,6 +919,7 @@ export function InspectionForm() {
         onSubmit={handleFormSubmit}
         initialValues={initialValues}
         validate={validateWholeForm}
+        keepDirtyOnReinitialize
         subscription={{ submitting: true, values: true }}
       >
         {({ handleSubmit, form, values }) => {
@@ -799,6 +931,46 @@ export function InspectionForm() {
                     // Compute totals from current form values
                     const { totalLearners, totalTeachers, totalSeatsDesks } =
                         computeTotals(values)
+                    const actionPoints = Array.isArray(values.actionPoints)
+                        ? values.actionPoints
+                        : []
+
+                    const addActionPoint = () => {
+                        const newActionPoint = {
+                            id: Date.now() + Math.random(),
+                            description: '',
+                            status: '',
+                            dueDate: '',
+                            confirmed: false,
+                        }
+                        form.change('actionPoints', [
+                            ...actionPoints,
+                            newActionPoint,
+                        ])
+                    }
+
+                    const updateActionPointField = (
+                        index,
+                        field,
+                        newValue
+                    ) => {
+                        const updated = actionPoints.map((ap, i) =>
+                            i === index ? { ...ap, [field]: newValue } : ap
+                        )
+                        form.change('actionPoints', updated)
+                    }
+
+                    const removeActionPoint = (index) => {
+                        const updated = actionPoints.filter(
+                            (_, i) => i !== index
+                        )
+                        form.change('actionPoints', updated)
+                    }
+
+                    const toggleActionPointConfirmed = (index, checked) => {
+                        updateActionPointField(index, 'confirmed', checked)
+                    }
+
 
                     return (
                         <div className="form-container">
@@ -1319,15 +1491,134 @@ export function InspectionForm() {
             <span className="banner-count-right">{totalTextbooksAllGrades} textbooks</span>
           </div>
 
-          {/* Textbooks total derived automatically */}
- 
-          <ReactFinalForm.Field
-            name="resourceCondition"
-            label="Resource Condition"
-            component={InputFieldFF}
-            validate={hasValue}
-          />
- 
+          {/* Action Points */}
+          <h4 className="sub-header">Action Points</h4>
+          <p className="muted-help">
+            Capture follow-up actions agreed with the school. Only action points marked as confirmed will be submitted.
+          </p>
+          <ReactFinalForm.Field name="actionPoints">
+            {({ input: { value, onChange } }) => {
+              const currentActionPoints = Array.isArray(value) ? value : []
+
+              const handleAdd = () => {
+                const newActionPoint = {
+                  id: Date.now() + Math.random(),
+                  description: '',
+                  status: '',
+                  dueDate: '',
+                  confirmed: false,
+                }
+                onChange([...currentActionPoints, newActionPoint])
+              }
+
+              const handleUpdate = (index, field, newValue) => {
+                const updated = currentActionPoints.map((ap, i) =>
+                  i === index ? { ...ap, [field]: newValue } : ap
+                )
+                onChange(updated)
+              }
+
+              const handleRemove = (index) => {
+                const updated = currentActionPoints.filter((_, i) => i !== index)
+                onChange(updated)
+              }
+
+              return (
+                <div className="action-points-box">
+                  {currentActionPoints.length === 0 ? (
+                    <NoticeBox>
+                      No action points added yet. Use the button below to add one.
+                    </NoticeBox>
+                  ) : (
+                    currentActionPoints.map((ap, index) => {
+                      const inputDate = normalizeDateValue(ap.dueDate)
+                      const key = ap.id || `${index}-${ap.description || ''}`
+                      return (
+                        <div
+                          key={key}
+                          style={{
+                            border: '1px solid #e5e7eb',
+                            borderRadius: 8,
+                            padding: 16,
+                            marginBottom: 16,
+                            background: '#f9fafb',
+                          }}
+                        >
+                          <InputField
+                            label="Description"
+                            value={ap.description || ''}
+                            onChange={({ value: newValue }) =>
+                              handleUpdate(index, 'description', newValue)
+                            }
+                            placeholder="Describe the action to take"
+                          />
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: '1fr 200px',
+                              gap: 16,
+                              marginTop: 12,
+                              marginBottom: 12,
+                              alignItems: 'center',
+                            }}
+                          >
+                          <SingleSelectField
+                            label="Status"
+                            selected={ap.status || ''}
+                            onChange={({ selected }) =>
+                              handleUpdate(index, 'status', selected)
+                            }
+                            placeholder="Select status"
+                          >
+                            {ACTION_POINT_STATUS_OPTIONS.map((option) => (
+                              <SingleSelectOption
+                                key={option.value}
+                                value={option.value}
+                                label={option.label}
+                              />
+                            ))}
+                          </SingleSelectField>
+                            <InputField
+                              label="Due Date"
+                              type="date"
+                              value={inputDate}
+                              onChange={({ value: newValue }) =>
+                                handleUpdate(index, 'dueDate', newValue)
+                              }
+                            />
+                          </div>
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'flex-end',
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              gap: 12,
+                            }}
+                          >
+                            <Button
+                              small
+                              destructive
+                              icon={<IconDelete24 />}
+                              onClick={() => handleRemove(index)}
+                            >
+                              Remove
+                            </Button>
+                          </div>
+                        </div>
+                      )
+                    })
+                  )}
+                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <Button small icon={<IconAdd24 />} onClick={handleAdd}>
+                      Add Action Point
+                    </Button>
+                  </div>
+                </div>
+              )
+            }}
+          </ReactFinalForm.Field>
+
           <ReactFinalForm.Field
             name="comments"
             label="Comments"
@@ -1404,11 +1695,44 @@ export function InspectionForm() {
                     })}
                   </div>
                 )}
+
+                <hr />
+                <p><b>Action Points:</b></p>
+                {actionPoints.length === 0 ? (
+                  <p style={{ marginLeft: '1rem', color: '#666' }}>
+                    No action points recorded yet.
+                  </p>
+                ) : (
+                  <div style={{ marginLeft: '1rem', marginTop: '0.5rem' }}>
+                    {actionPoints.map((ap, index) => (
+                      <div
+                        key={ap.id || `${index}-${ap.description || ''}`}
+                        style={{ marginBottom: '0.75rem' }}
+                      >
+                        <p style={{ fontWeight: 600, marginBottom: '0.25rem' }}>
+                          • {ap.description ? ap.description : 'No description'}
+                        </p>
+                        <p style={{ margin: 0, color: '#444', fontSize: '0.9em' }}>
+                          Status: {ACTION_POINT_STATUS_LABELS[ap.status] || ap.status || '—'}
+                        </p>
+                        <p style={{ margin: 0, color: '#444', fontSize: '0.9em' }}>
+                          Due Date: {normalizeDateValue(ap.dueDate) || '—'}
+                        </p>
+                        <Checkbox
+                          label="Confirmed with school"
+                          checked={Boolean(ap.confirmed)}
+                          onChange={({ checked }) =>
+                            toggleActionPointConfirmed(index, checked)
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
                 
                 <p><b>Toilets (M/F/U):</b> {values.toiletsMale} / {values.toiletsFemale} / {values.toiletsUnisex}</p>
                 <p><b>Students (F/M):</b> {values.numberOfFemaleStudents} / {values.numberOfMaleStudents}</p>
                 <p><b>Teachers (F/M):</b> {values.numberOfFemaleTeachers} / {values.numberOfMaleTeachers}</p>
-                <p><b>Resource Condition:</b> {values.resourceCondition}</p>
                 <p><b>Comments:</b> {values.comments || 'None'}</p>
               </Box>
 
