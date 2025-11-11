@@ -29,6 +29,7 @@ import {
   orgUnitsByIdsQuery,
   userScheduledVisitsQuery,
   INSPECTION_PROGRAM_UID,
+  INSPECTION_STAGE_UID,
   inspectionProgramMetadataQuery,
   resolveProgramStageId,
   resolveDataElementId,
