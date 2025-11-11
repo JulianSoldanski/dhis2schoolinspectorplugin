@@ -1,0 +1,58 @@
+.historical-wrapper {
+    background-color: #f3f4f6;
+    padding: 1.25rem;
+    border-radius: 8px;
+}
+
+.historical-header h3 {
+    padding: 1rem;
+    background-color: #ffffff;
+    border-radius: 8px;
+}
+
+.growth-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    padding: 1rem;
+    background-color: #ffffff;
+    border-radius: 12px;
+}
+
+.growth-card {
+    padding: 1rem;
+    text-align: center;
+    background-color: #f3f4f6 !important;
+    border-radius: 15px;
+}
+
+.growth-card h2 {
+    font-size: 2rem;
+    margin: 0.5rem 0;
+}
+
+.growth-card p {
+    color: #555;
+}
+
+.arrow-up {
+    color: #22c55e;
+}
+
+.chart-card {
+    padding: 1.5rem;
+    margin: 1rem 0;
+    background-color: #ffffff !important;
+    border-radius: 12px;
+}
+
+.chart-card h4 {
+    margin-block-end: 0.25rem;
+    font-weight: 600;
+}
+
+.chart-card p {
+    margin-block-start: 0;
+    color: #6b7280;
+    font-size: 0.9rem;
+}

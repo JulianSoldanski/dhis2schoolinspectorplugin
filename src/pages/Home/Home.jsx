@@ -1,19 +1,22 @@
+import { Box, CenteredContent } from '@dhis2/ui'
 import React from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Box, CenteredContent } from '@dhis2/ui'
 import './Home.css'
 import DashboardCard from '../../components/layout/DashboardCard.jsx'
 
 export function Home() {
     const navigate = useNavigate()
-    
+
     return (
         <Box className="home-outer-box">
             <CenteredContent>
                 <Box className="home-inner-box">
                     <div className="home-header">
                         <h1>Welcome, Inspector</h1>
-                        <h2>Manage school inspections and improve education quality in Edutopia</h2>
+                        <h2>
+                            Manage school inspections and improve education
+                            quality in Edutopia
+                        </h2>
                     </div>
 
                     <div className="home-grid">
