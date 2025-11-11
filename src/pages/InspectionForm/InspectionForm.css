@@ -1,280 +1,494 @@
 /* === Base Form Container === */
 .form-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 800px;
-  margin: auto;
-  padding: 1rem 0;
-  background-color: #f9f9f9;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    max-inline-size: 1400px;
+    margin: auto;
+    padding: 1rem;
+    background-color: #f9f9f9;
 }
- 
+
 /* === Horizontal Step Progress Bar === */
 .steps {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.8rem;
-  position: relative;
-  width: 100%;
-  max-width: 700px;
-  margin-inline: auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-block-end: 1.8rem;
+    position: relative;
+    inline-size: 100%;
+    max-inline-size: 1200px;
+    margin-inline: auto;
 }
- 
+
 .step-wrapper {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
 }
- 
+
 /* Connector line (gray by default) */
 .step-wrapper:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  width: 100%;
-  height: 3px;
-  background-color: #d0d0d0;
-  z-index: 0;
-  transition: background-color 0.3s ease;
+    content: '';
+    position: absolute;
+    inset-block-start: 18px;
+    inset-inline-start: 50%;
+    inline-size: 100%;
+    block-size: 3px;
+    background-color: #d0d0d0;
+    z-index: 0;
+    transition: background-color 0.3s ease;
 }
- 
+
 /* Blue line fills only when a step is completed */
 .step-wrapper.completed:not(:last-child)::after {
-  background-color: #007bff;
+    background-color: #007bff;
 }
- 
+
 /* Step circle */
 .step-badge {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: #d0d0d0;
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  font-size: 1rem;
-  z-index: 2;
-  transition: background 0.3s ease, transform 0.2s ease;
+    inline-size: 36px;
+    block-size: 36px;
+    border-radius: 50%;
+    background: #d0d0d0;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1rem;
+    z-index: 2;
+    transition: background 0.3s ease, transform 0.2s ease;
 }
- 
+
 /* Active and completed colors */
 .step-wrapper.active .step-badge {
-  background: #007bff;
-  transform: scale(1.05);
+    background: #007bff;
+    transform: scale(1.05);
 }
- 
+
 .step-wrapper.completed .step-badge {
-  background: #28a745;
+    background: #28a745;
 }
- 
+
 /* Step title */
 .step-title {
-  margin-top: 0.4rem;
-  font-size: 0.9rem;
-  font-weight: 600;
-  color: #333;
+    margin-block-start: 0.4rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #333;
 }
- 
+
 /* Hover (clickable steps) */
 .step-wrapper.clickable .step-badge:hover {
-  transform: scale(1.1);
-  filter: brightness(1.1);
-  cursor: pointer;
+    transform: scale(1.1);
+    filter: brightness(1.1);
+    cursor: pointer;
 }
- 
+
 /* === Step Containers (only one visible) === */
 .step-container {
-  display: none;
-  animation: fadeIn 0.3s ease-in-out;
-  width: 100%;
-  justify-content: center;
+    display: none;
+    animation: fadeIn 0.3s ease-in-out;
+    inline-size: 100%;
+    justify-content: center;
 }
- 
+
 .step-container.active {
-  display: flex;
+    display: flex;
 }
- 
+
 /* === Card wrapper for each step’s content === */
 .section-card {
-  background: #fff;
-  border: 1px solid #e3e3e3;
-  border-radius: 8px;
-  padding: 1.25rem 1.5rem;
-  width: 100%;
-  max-width: 600px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+    background: #fff;
+    border: 1px solid #e3e3e3;
+    border-radius: 8px;
+    padding: 1.25rem 1.5rem;
+    inline-size: 100%;
+    max-inline-size: 1300px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
 }
- 
+
 /* Step headings inside card */
 .section-card h3 {
-  margin-bottom: 1rem;
-  font-size: 1.1rem;
-  color: #333;
+    margin-block-end: 1rem;
+    font-size: 1.1rem;
+    color: #333;
 }
- 
+
 /* === Input and Label Styles === */
 .form-group {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 1rem;
+    display: flex;
+    flex-direction: column;
+    margin-block-end: 1rem;
 }
- 
+
 .form-group label {
-  font-weight: bold;
-  margin-bottom: 0.5rem;
-  color: #333;
+    font-weight: bold;
+    margin-block-end: 0.5rem;
+    color: #333;
 }
- 
+
 .form-control {
-  padding: 0.5rem;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+    padding: 0.5rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
 }
- 
+
 textarea.form-control {
-  resize: vertical;
+    resize: vertical;
 }
- 
+
 /* === Buttons === */
 .btn {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: background 0.2s ease-in-out;
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-weight: 500;
+    transition: background 0.2s ease-in-out;
 }
- 
+
 .btn-primary {
-  background-color: #007bff;
-  color: white;
+    background-color: #007bff;
+    color: white;
 }
- 
+
 .btn-primary:hover {
-  background-color: #0056b3;
+    background-color: #0056b3;
 }
- 
+
 .btn-secondary {
-  background-color: #ccc;
-  color: black;
+    background-color: #ccc;
+    color: black;
 }
- 
+
 .btn-secondary:hover {
-  background-color: #aaa;
+    background-color: #aaa;
 }
- 
+
 /* === Error Message === */
 .error {
-  color: red;
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
+    color: red;
+    font-size: 0.875rem;
+    margin-block-start: 0.25rem;
 }
- 
+
 /* === Actions Row (for buttons) === */
 .actions-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.8rem;
-  margin-top: 1rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.8rem;
+    margin-block-start: 1rem;
 }
- 
+
 /* === Modal Styles === */
 .modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.6);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 999;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.6);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 999;
 }
- 
+
 .modal-content {
-  background: white;
-  padding: 1.5rem;
-  border-radius: 10px;
-  width: 90%;
-  max-width: 500px;
-  box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+    background: white;
+    padding: 1.5rem;
+    border-radius: 10px;
+    inline-size: 90%;
+    max-inline-size: 800px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
 }
- 
+
 .modal-summary p {
-  margin: 0.3rem 0;
+    margin: 0.3rem 0;
 }
- 
+
 .modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 1rem;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-block-start: 1rem;
 }
- 
+
 /* === Fade-in animation === */
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
- 
+
 .school-info-card {
-  margin-top: 1rem;
-  padding: 1rem 1.2rem;
-  background: #fdfdfd;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    margin-block-start: 1rem;
+    padding: 1rem 1.2rem;
+    background: #fdfdfd;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
- 
+
 .school-info-card h4 {
-  margin-bottom: 0.4rem;
-  color: #333;
+    margin-block-end: 0.4rem;
+    color: #333;
 }
- 
+
 .school-info-card p {
-  margin: 0.3rem 0;
-  color: #555;
-  font-size: 0.9rem;
+    margin: 0.3rem 0;
+    color: #555;
+    font-size: 0.9rem;
 }
- 
+
 .school-info-card .muted {
-  font-style: italic;
-  color: #777;
-  margin-top: 0.3rem;
+    font-style: italic;
+    color: #777;
+    margin-block-start: 0.3rem;
 }
 
 .popup-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.4);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
 }
- 
+
 .popup-card {
-  background: #fff;
-  padding: 20px 30px;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
-  max-width: 400px;
-  text-align: center;
+    background: #fff;
+    padding: 20px 30px;
+    border-radius: 10px;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    max-inline-size: 600px;
+    text-align: center;
 }
- 
+
 .popup-card p {
-  font-size: 1rem;
-  margin-bottom: 1rem;
+    font-size: 1rem;
+    margin-block-end: 1rem;
 }
- 
+
 .popup-card .btn {
-  margin-top: 5px;
+    margin-block-start: 5px;
+}
+
+/* === InspectionForm additions: textbooks breakdown & layout helpers === */
+.section-header {
+    margin: 8px 0 12px;
+    font-size: 1.1rem;
+    font-weight: 600;
+}
+.sub-header {
+    margin: 16px 0 8px;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.total-banner {
+    margin: 8px 0 16px;
+    padding: 8px 10px;
+    background: #e8f3ff;
+    border: 1px solid #cfe2ff;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.grade-card {
+    border: 1px solid #eee;
+    border-radius: 6px;
+    padding: 12px;
+    margin-block-end: 10px;
+    background: #fafafa;
+}
+
+.grade-total {
+    text-align: end;
+    font-weight: 600;
+    margin-block-start: 6px;
+}
+
+/* Subtle helper text */
+.muted-help {
+    color: #6b7280;
+    margin-block: -6px 8px;
+    font-size: 0.875rem;
+}
+
+/* Banner layout: label left, value right */
+.banner-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.banner-count-right {
+    font-weight: 700;
+}
+
+/* Header row for textbooks section: button at right */
+.textbooks-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-block-end: 8px;
+}
+
+/* Footer row for textbooks section: button aligned right at bottom */
+.textbooks-footer-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin: 8px 0;
+}
+
+/* Blue container for the entire textbooks section */
+.textbooks-box {
+    background: #e8f3ff;
+    border: 1px solid #cfe2ff;
+    border-radius: 6px;
+    padding: 12px;
+}
+
+/* Three-column grid for toilets */
+.grid-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+}
+
+/* Visual grouping for subjects within a grade */
+.subjects-box {
+    background: #f0f7ff; /* light blue to signal relation */
+    border: 1px solid #dbeafe;
+    border-radius: 6px;
+    padding: 10px;
+    margin-block-start: 8px;
+}
+/* Tab content spacing */
+.tab-content {
+    margin-block-start: 1rem;
+}
+
+/* Actions row spacing */
+.actions-row {
+    margin-block-start: 1rem;
+}
+
+/* Review and submitted headings */
+.review-heading,
+.submitted-heading {
+    margin-block-start: 0;
+}
+
+/* Selected school info box */
+.selected-school-info {
+    padding: 12px;
+    margin-block-end: 12px;
+    background-color: #f0f9ff;
+    border: 1px solid #0369a1;
+    border-radius: 4px;
+}
+
+.selected-school-info p {
+    margin: 0;
+    font-weight: 500;
+    color: #0c4a6e;
+}
+
+.selected-school-container {
+    margin-block-start: 1rem;
+}
+
+/* Box container styles */
+.box-padding-16 {
+    padding: 16px;
+}
+
+.box-margin-top-16 {
+    margin-block-start: 16px;
+}
+
+.box-flex-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-block-end: 16px;
+}
+
+.modal-summary {
+    padding: 16px;
+}
+
+.submitted-summary {
+    padding: 16px;
+}
+
+/* Scrollable content wrapper */
+.form-content-wrapper {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 1rem 2rem 1rem;
+    display: flex;
+    justify-content: center;
+}
+
+/* Adjust step container for scrolling */
+.step-container {
+    inline-size: 100%;
+    max-inline-size: 1300px;
+}
+
+/* === Scheduled Visits Styles === */
+.scheduled-visits-header {
+    color: #2c3e50;
+    font-size: 1.5rem;
+    font-weight: 600;
+    padding: 12px;
+    border-inline-start: 4px solid #1976d2;
+    background-color: #f5f9fc;
+    margin-block-end: 16px;
+}
+
+.scheduled-visits-header-name {
+    color: #1976d2;
+    font-weight: 700;
+}
+
+.scheduled-visit-notice {
+    margin-block-end: 8px;
+}
+
+.scheduled-visit-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.scheduled-visit-school-name {
+    flex: 1;
+}
+
+.scheduled-visits-note {
+    margin-block-start: 12px;
+    padding: 8px;
+    font-size: 0.9rem;
+    color: #666;
+    border-block-start: 1px solid #e0e0e0;
 }

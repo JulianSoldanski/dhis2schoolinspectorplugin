@@ -1,0 +1,56 @@
+.report-container {
+    padding: 1.5rem;
+    max-inline-size: 1100px;
+    margin: auto;
+}
+
+.selector-container {
+    margin-block-end: 1.5rem;
+    max-inline-size: 400px;
+}
+
+.tabs-container {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: #ffffff; /* white card-like bar */
+    padding: 8px 12px;
+    border-radius: 6px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    border: 1px solid #e6e9ef;
+    margin-block-end: 1rem;
+}
+
+.tab-btn {
+    background: transparent;
+    border: none;
+    padding: 10px 16px;
+    font-weight: 500;
+    cursor: pointer;
+    color: #374151;
+    position: relative;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.tab-btn:hover {
+    background: rgba(0, 0, 0, 0.03);
+}
+
+.tab-btn.active {
+    color: #2563eb;
+}
+
+/* blue underline for active tab (like the screenshot) */
+.tab-btn.active::after {
+    content: '';
+    position: absolute;
+    inset-inline: 8px;
+    inset-block-end: -6px;
+    block-size: 4px;
+    background: #2563eb;
+    border-radius: 2px;
+}
+
+.tab-content {
+    margin-block-start: 1rem;
+}

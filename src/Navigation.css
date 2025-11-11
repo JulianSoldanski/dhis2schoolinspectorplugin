@@ -1,0 +1,47 @@
+/* Mobile navigation styles */
+@media (max-width: 768px) {
+    .navigation-wrapper {
+        inline-size: 100%;
+    }
+
+    /* Make menu horizontal on mobile */
+    .navigation-wrapper > div,
+    .navigation-wrapper [role='menu'],
+    [data-test='dhis2-uicore-menu'] {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-around !important;
+        inline-size: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    /* Style menu items for horizontal layout */
+    .navigation-wrapper [role='menuitem'],
+    [data-test='dhis2-uicore-menuitem'] {
+        flex: 1 !important;
+        text-align: center !important;
+        min-inline-size: auto !important;
+        max-inline-size: none !important;
+        padding: 12px 4px !important;
+        font-size: 0.8rem !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-direction: column !important;
+    }
+
+    /* Hide text labels on mobile, show only icons */
+    .navigation-wrapper [role='menuitem'] label,
+    [data-test='dhis2-uicore-menuitem'] label,
+    .navigation-wrapper [role='menuitem'] span:not(:has(svg)),
+    [data-test='dhis2-uicore-menuitem'] span:not(:has(svg)) {
+        display: none !important;
+    }
+
+    /* Make sure icons are visible and centered */
+    .navigation-wrapper [role='menuitem'] svg,
+    [data-test='dhis2-uicore-menuitem'] svg {
+        margin: 0 !important;
+    }
+}

@@ -1,0 +1,67 @@
+.standards-compliance {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    background: #f9fafb; /* light gray */
+    padding: 1.5rem;
+    border-radius: 12px;
+}
+
+.chart-card {
+    padding: 1rem;
+}
+
+.ratio-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.ratio-card {
+    padding: 1rem;
+    text-align: center;
+}
+
+.ratio-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.progress-bar {
+    inline-size: 100%;
+    block-size: 8px;
+    background-color: #e5e7eb;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-block-start: 0.5rem;
+}
+
+.progress-fill {
+    block-size: 100%;
+    transition: width 0.4s ease;
+}
+
+.gender-card {
+    padding: 1rem;
+}
+
+.gender-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 1rem;
+    margin-block-start: 1rem;
+}
+
+.gpi-card {
+    text-align: center;
+    padding: 1rem;
+    background: #f9fafb !important; /* light gray */
+}
+
+.gender-counts {
+    display: flex;
+    justify-content: space-around;
+    margin-block-start: 0.5rem;
+    font-weight: 500;
+}
