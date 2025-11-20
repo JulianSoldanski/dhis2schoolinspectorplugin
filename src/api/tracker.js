@@ -322,8 +322,55 @@ export const createEvent = async (
         data: payload,
     })
 
+    console.log('Event creation response:', JSON.stringify(res, null, 2))
+
+    // Check for validation errors in the response - check multiple possible response structures
+    const responseStatus =
+        res?.response?.status || res?.status || res?.bundleReport?.status
+    const errorReports =
+        res?.response?.validationReport?.errorReports ||
+        res?.validationReport?.errorReports ||
+        res?.bundleReport?.typeReportMap?.EVENT?.objectReports?.[0]
+            ?.errorReports ||
+        []
+
+    if (responseStatus === 'ERROR' || errorReports.length > 0) {
+        const errorMessages = errorReports
+            .map((er) => er.message || er)
+            .join('; ')
+        console.error('Event creation failed with validation errors:', {
+            responseStatus,
+            errorReports,
+            fullResponse: res,
+        })
+        throw new Error(
+            `Failed to create event: ${errorMessages || 'Unknown error'}`
+        )
+    }
+
+    // Check if any events were ignored
+    const stats = res?.response?.stats || res?.stats || res?.bundleReport?.stats
+    if (stats?.ignored > 0) {
+        console.warn('Some events were ignored:', stats)
+    }
+
     const id = extractImportReference(res)
     if (!id) {
+        console.error(
+            'Event creation response (no ID found):',
+            JSON.stringify(res, null, 2)
+        )
+        // Don't throw here - maybe the event was created but we can't extract the ID
+        // Let's check if there are any object reports
+        const objectReports =
+            res?.bundleReport?.typeReportMap?.EVENT?.objectReports || []
+        if (objectReports.length > 0) {
+            const firstReport = objectReports[0]
+            console.log('Found object report:', firstReport)
+            return (
+                firstReport.uid || firstReport.object || firstReport.reference
+            )
+        }
         throw new Error('Could not determine event ID after creation')
     }
 
@@ -348,6 +395,10 @@ export const updateEvent = async (
         status = 'COMPLETED',
     }
 ) => {
+    if (!enrollment) {
+        throw new Error('Enrollment is required when updating an event')
+    }
+
     const payload = {
         events: [
             {
@@ -370,9 +421,60 @@ export const updateEvent = async (
         data: payload,
     })
 
+    console.log('Event update response:', JSON.stringify(res, null, 2))
+
+    // Check for validation errors in the response - check multiple possible response structures
+    const responseStatus =
+        res?.response?.status || res?.status || res?.bundleReport?.status
+    const errorReports =
+        res?.response?.validationReport?.errorReports ||
+        res?.validationReport?.errorReports ||
+        res?.bundleReport?.typeReportMap?.EVENT?.objectReports?.[0]
+            ?.errorReports ||
+        []
+
+    if (responseStatus === 'ERROR' || errorReports.length > 0) {
+        const errorMessages = errorReports
+            .map((er) => er.message || er)
+            .join('; ')
+        console.error('Event update failed with validation errors:', {
+            responseStatus,
+            errorReports,
+            fullResponse: res,
+        })
+        throw new Error(
+            `Failed to update event: ${errorMessages || 'Unknown error'}`
+        )
+    }
+
+    // Check if any events were ignored
+    const stats = res?.response?.stats || res?.stats || res?.bundleReport?.stats
+    if (stats?.ignored > 0) {
+        console.warn('Some events were ignored:', stats)
+    }
+
     const id = extractImportReference(res)
     if (!id) {
-        throw new Error('Could not determine updated event ID')
+        console.error(
+            'Event update response (no ID found):',
+            JSON.stringify(res, null, 2)
+        )
+        // Don't throw here - maybe the event was updated but we can't extract the ID
+        // Let's check if there are any object reports
+        const objectReports =
+            res?.bundleReport?.typeReportMap?.EVENT?.objectReports || []
+        if (objectReports.length > 0) {
+            const firstReport = objectReports[0]
+            console.log('Found object report:', firstReport)
+            return (
+                firstReport.uid ||
+                firstReport.object ||
+                firstReport.reference ||
+                event
+            )
+        }
+        // If updating, we can return the original event ID
+        return event
     }
 
     return id
