@@ -8,19 +8,60 @@ import {
     DataTableRow,
     DataTableCell,
     Button,
+    ButtonStrip,
     Divider,
     IconCross24,
     InputField,
     IconCalendar24,
+    Modal,
+    ModalActions,
+    ModalContent,
+    ModalTitle,
+    NoticeBox,
 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import {
     inspectionProgramMetadataQuery,
     resolveProgramStageDataElement,
 } from '../../api/queries.js'
 import { validateDateInput } from '../../utils/validation.js'
+import ClusterComparison from '../analytics/ClusterComparison.jsx'
+import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'
+import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
+import StandardsCompliance from '../analytics/StandardsCompliance.jsx'
 import './SchoolDetails.css'
+
+const PROGRAM_UID = 'UxK2o06ScIe'
+const DATA_ELEMENTS = [
+    'CwCO0onUS3i',
+    'USYxhF6H5FR',
+    'ya5SyA5hej4',
+    'I13NTyLrHBm',
+    'QXcKg7GSr4e',
+    'OGmIo4kFUYr',
+    'I6aqhOJ2rDV',
+    'cHMygNmoXlN',
+    'GeTJ7TuFmKX',
+    'L5oQRCt1xPF',
+]
+
+// === DHIS2 query for last completed event ===
+const analyticsQuery = {
+    latestInspection: {
+        resource: `analytics/events/query/${PROGRAM_UID}`,
+        params: ({ orgUnitId }) => ({
+            startDate: '2020-01-01',
+            endDate: '2025-12-31',
+            eventStatus: 'COMPLETED',
+            desc: 'eventdate',
+            pageSize: 1,
+            skipPaging: false,
+            skipMeta: true,
+            dimension: [`ou:${orgUnitId}`, ...DATA_ELEMENTS],
+        }),
+    },
+}
 
 // === Map of data element IDs to readable names ===
 const DATA_ELEMENT_NAMES = {
@@ -137,6 +178,47 @@ export function SchoolDetails({
 
     const [nextVisitDate, setNextVisitDate] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false)
+    const [activeTab, setActiveTab] = useState('summary')
+    const [parsedInspectionData, setParsedInspectionData] = useState(null)
+
+    // Fetch analytics data when modal opens
+    const {
+        data: inspectionData,
+        loading: inspectionLoading,
+        refetch: refetchAnalytics,
+    } = useDataQuery(analyticsQuery, {
+        lazy: true,
+    })
+
+    // Parse the API result when data is available
+    useEffect(() => {
+        if (!inspectionData?.latestInspection?.rows?.length) {
+            setParsedInspectionData(null)
+            return
+        }
+        const headers = inspectionData.latestInspection.headers.map(
+            (h) => h.name
+        )
+        const row = inspectionData.latestInspection.rows[0]
+        const parsed = {}
+        headers.forEach((key, i) => (parsed[key] = row[i]))
+        setParsedInspectionData({ headers, row, parsed })
+    }, [inspectionData])
+
+    // Fetch analytics data when modal opens
+    useEffect(() => {
+        if (analyticsModalOpen && selectedSchool?.id) {
+            refetchAnalytics({ orgUnitId: selectedSchool.id })
+        }
+    }, [analyticsModalOpen, selectedSchool, refetchAnalytics])
+
+    const tabs = [
+        { id: 'summary', label: 'Executive Summary' },
+        { id: 'standards', label: 'Standards Compliance' },
+        { id: 'trends', label: 'Historical Trends' },
+        { id: 'comparison', label: 'Cluster Comparison' },
+    ]
 
     if (!selectedSchool) {
         return null
@@ -251,16 +333,27 @@ export function SchoolDetails({
                 </Box>
 
                 <Box className="box-flex-end">
-                    <Button
-                        primary
-                        icon={<IconCalendar24 />}
-                        disabled={scheduling || isSubmitting}
-                        onClick={handleSchedule}
-                    >
-                        {isSubmitting || scheduling
-                            ? 'Scheduling…'
-                            : 'Schedule Visit'}
-                    </Button>
+                    <ButtonStrip>
+                        <Button
+                            secondary
+                            onClick={() => {
+                                setAnalyticsModalOpen(true)
+                                setActiveTab('summary')
+                            }}
+                        >
+                            View Analytics
+                        </Button>
+                        <Button
+                            primary
+                            icon={<IconCalendar24 />}
+                            disabled={scheduling || isSubmitting}
+                            onClick={handleSchedule}
+                        >
+                            {isSubmitting || scheduling
+                                ? 'Scheduling…'
+                                : 'Schedule Visit'}
+                        </Button>
+                    </ButtonStrip>
                 </Box>
 
                 {/* === Action Points === */}
@@ -355,6 +448,91 @@ export function SchoolDetails({
                     </DataTable>
                 )}
             </Box>
+
+            {/* === Analytics Modal === */}
+            {analyticsModalOpen && (
+                <Modal
+                    large
+                    onClose={() => {
+                        setAnalyticsModalOpen(false)
+                        setActiveTab('summary')
+                    }}
+                >
+                    <ModalTitle>Analytics: {selectedSchool.name}</ModalTitle>
+                    <ModalContent>
+                        {/* === Tabs === */}
+                        <Box
+                            className="tabs-container"
+                            display="flex"
+                            gap="0.5rem"
+                            marginBottom="1rem"
+                        >
+                            {tabs.map((tab) => (
+                                <button
+                                    key={tab.id}
+                                    className={`tab-btn ${
+                                        activeTab === tab.id ? 'active' : ''
+                                    }`}
+                                    onClick={() => setActiveTab(tab.id)}
+                                >
+                                    {tab.label}
+                                </button>
+                            ))}
+                        </Box>
+
+                        {/* === Tab Content === */}
+                        <Box className="tab-content">
+                            {inspectionLoading && (
+                                <NoticeBox>
+                                    Loading inspection data...
+                                </NoticeBox>
+                            )}
+                            {activeTab === 'summary' && (
+                                <ExecutiveSummary
+                                    school={selectedSchool}
+                                    inspectionData={parsedInspectionData}
+                                />
+                            )}
+                            {activeTab === 'standards' && (
+                                <Card style={{ padding: '1rem' }}>
+                                    <StandardsCompliance
+                                        school={selectedSchool}
+                                        inspectionData={parsedInspectionData}
+                                    />
+                                </Card>
+                            )}
+                            {activeTab === 'trends' && (
+                                <Card style={{ padding: '1rem' }}>
+                                    <HistoricalTrends
+                                        school={selectedSchool}
+                                        inspectionData={parsedInspectionData}
+                                    />
+                                </Card>
+                            )}
+                            {activeTab === 'comparison' && (
+                                <Card style={{ padding: '1rem' }}>
+                                    <ClusterComparison
+                                        school={selectedSchool}
+                                        inspectionData={parsedInspectionData}
+                                    />
+                                </Card>
+                            )}
+                        </Box>
+                    </ModalContent>
+                    <ModalActions>
+                        <ButtonStrip end>
+                            <Button
+                                onClick={() => {
+                                    setAnalyticsModalOpen(false)
+                                    setActiveTab('summary')
+                                }}
+                            >
+                                Close
+                            </Button>
+                        </ButtonStrip>
+                    </ModalActions>
+                </Modal>
+            )}
         </Card>
     )
 }

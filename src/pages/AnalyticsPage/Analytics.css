@@ -54,3 +54,41 @@
 .tab-content {
     margin-block-start: 1rem;
 }
+
+/* === Planner-style layout classes === */
+.planner-content {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem;
+}
+
+.planner-toolbar {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.planner-toolbar .search-field {
+    flex: 1;
+    min-inline-size: 200px;
+}
+
+.planner-toolbar .cluster-field {
+    min-inline-size: 250px;
+}
+
+.divider-margin {
+    margin: 1rem 0;
+}
+
+@media (max-width: 768px) {
+    .planner-toolbar {
+        flex-direction: column;
+    }
+
+    .planner-toolbar .search-field,
+    .planner-toolbar .cluster-field {
+        inline-size: 100%;
+    }
+}

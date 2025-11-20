@@ -4,7 +4,6 @@ import {
     IconHome24,
     IconEdit24,
     IconCalendar24,
-    IconVisualizationColumn24,
 } from '@dhis2/ui'
 import React from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
@@ -38,12 +37,6 @@ export function Navigation() {
                     icon={<IconCalendar24 />}
                     active={isActive('/planner')}
                     onClick={() => navigate('/planner')}
-                />
-                <MenuItem
-                    label="Analytics"
-                    icon={<IconVisualizationColumn24 />}
-                    active={isActive('/analytics')}
-                    onClick={() => navigate('/analytics')}
                 />
             </Menu>
         </div>

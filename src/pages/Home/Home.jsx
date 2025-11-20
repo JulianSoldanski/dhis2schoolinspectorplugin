@@ -35,9 +35,10 @@ export function Home() {
                         />
 
                         <DashboardCard
-                            title="Recent Inspections"
-                            description="View recently completed inspections"
-                            stats="6 inspections completed"
+                            title="Reviewing Analytics"
+                            description="View school analytics and performance metrics in the Visit Planner"
+                            buttonLabel="Open Planner"
+                            onButtonClick={() => navigate('/planner')}
                         />
 
                         <DashboardCard
