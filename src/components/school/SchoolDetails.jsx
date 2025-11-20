@@ -1,12 +1,12 @@
-import { useAlert } from '@dhis2/app-runtime'
+import { useAlert, useDataQuery } from '@dhis2/app-runtime'
 import {
     Card,
     Box,
     DataTable,
+    DataTableHead,
     DataTableBody,
     DataTableRow,
     DataTableCell,
-    Tag,
     Button,
     Divider,
     IconCross24,
@@ -14,11 +14,12 @@ import {
     IconCalendar24,
 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
-    validateDateInput,
-    validatePerformanceScore,
-} from '../../utils/validation.js'
+    inspectionProgramMetadataQuery,
+    resolveProgramStageDataElement,
+} from '../../api/queries.js'
+import { validateDateInput } from '../../utils/validation.js'
 import './SchoolDetails.css'
 
 // === Map of data element IDs to readable names ===
@@ -35,7 +36,30 @@ const DATA_ELEMENT_NAMES = {
     L5oQRCt1xPF: 'Male Teachers',
     uH2ofT86Sbd: 'Resource Condition',
     jp4yPOLBL9V: 'Comments',
+    kNNoif9gASf: 'Grade',
+    rv16UdYNIoi: 'Textbooks (Grade/Subject)',
 }
+
+// === Action Point Data Element Codes ===
+const ACTION_POINT_DATA_ELEMENT_CODES = {
+    description: 'NOmjp5wWf38',
+    status: 'aQjcRk6rtKD',
+    dueDate: 'tCiyc157hqE',
+}
+
+// === Action Point Data Element IDs ===
+const ACTION_POINT_DATA_ELEMENTS = {
+    description: ACTION_POINT_DATA_ELEMENT_CODES.description,
+    status: ACTION_POINT_DATA_ELEMENT_CODES.status,
+    dueDate: ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
+}
+
+// === Fallback Status Options ===
+const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
+    { value: 'PENDING', label: 'Pending' },
+    { value: 'IN_PROGRESS', label: 'In progress' },
+    { value: 'COMPLETED', label: 'Completed' },
+]
 
 export function SchoolDetails({
     selectedSchool,
@@ -46,6 +70,56 @@ export function SchoolDetails({
     scheduledEvents,
     currentUserId,
 }) {
+    // Fetch program metadata to get action point status options
+    const { data: programMetadataData } = useDataQuery(
+        inspectionProgramMetadataQuery
+    )
+    const programMetadata = programMetadataData?.program
+
+    // Get action point status data element and build status labels map
+    const actionPointStatusDataElement = useMemo(
+        () =>
+            resolveProgramStageDataElement(
+                programMetadata,
+                'actionPoints',
+                ACTION_POINT_DATA_ELEMENT_CODES.status
+            ),
+        [programMetadata]
+    )
+
+    const actionPointStatusOptions = useMemo(() => {
+        const options =
+            actionPointStatusDataElement?.optionSet?.options ||
+            actionPointStatusDataElement?.optionSetOptions ||
+            []
+        if (options.length > 0) {
+            return options.map((opt) => ({
+                value: opt.code || opt.id,
+                label: opt.displayName || opt.name || opt.code || opt.id,
+                id: opt.id,
+                code: opt.code,
+            }))
+        }
+        return FALLBACK_ACTION_POINT_STATUS_OPTIONS
+    }, [actionPointStatusDataElement])
+
+    const actionPointStatusLabels = useMemo(() => {
+        const map = {}
+        actionPointStatusOptions.forEach((opt) => {
+            // Map both code and id to label for flexibility
+            if (opt.code) {
+                map[opt.code] = opt.label
+            }
+            if (opt.id) {
+                map[opt.id] = opt.label
+            }
+            if (opt.value) {
+                map[opt.value] = opt.label
+            }
+        })
+        return map
+    }, [actionPointStatusOptions])
+
     // Setup alerts
     const successAlert = useAlert('Visit successfully scheduled!', {
         success: true,
@@ -66,21 +140,6 @@ export function SchoolDetails({
 
     if (!selectedSchool) {
         return null
-    }
-
-    // === Helper: interpret performance score ===
-    const renderPerformanceTag = (scoreValue) => {
-        if (!validatePerformanceScore(scoreValue)) {
-            return <span>—</span>
-        }
-        const score = Number(scoreValue)
-        if (score <= 3) {
-            return <Tag negative>Critical</Tag>
-        }
-        if (score <= 6) {
-            return <Tag warning>Needs Attention</Tag>
-        }
-        return <Tag positive>Good</Tag>
     }
 
     // === Handler for scheduling a visit ===
@@ -179,31 +238,98 @@ export function SchoolDetails({
 
                 <Divider margin="12px 0" />
 
-                {/* === Overview data table === */}
-                <DataTable>
-                    <DataTableBody>
-                        <DataTableRow>
-                            <DataTableCell>Last Visit</DataTableCell>
-                            <DataTableCell>
-                                {selectedSchool.lastVisit || 'Never'}
-                            </DataTableCell>
-                        </DataTableRow>
-                        <DataTableRow>
-                            <DataTableCell>Performance</DataTableCell>
-                            <DataTableCell>
-                                {renderPerformanceTag(
-                                    selectedSchool.performance
-                                )}
-                            </DataTableCell>
-                        </DataTableRow>
-                        <DataTableRow>
-                            <DataTableCell>School Created</DataTableCell>
-                            <DataTableCell>
-                                {selectedSchool.createdDate}
-                            </DataTableCell>
-                        </DataTableRow>
-                    </DataTableBody>
-                </DataTable>
+                {/* === Plan new visit === */}
+                <h4>Plan a Visit</h4>
+
+                <Box className="box-flex-column">
+                    <InputField
+                        label="Next Visit"
+                        type="date"
+                        value={nextVisitDate}
+                        onChange={({ value }) => setNextVisitDate(value)}
+                    />
+                </Box>
+
+                <Box className="box-flex-end">
+                    <Button
+                        primary
+                        icon={<IconCalendar24 />}
+                        disabled={scheduling || isSubmitting}
+                        onClick={handleSchedule}
+                    >
+                        {isSubmitting || scheduling
+                            ? 'Scheduling…'
+                            : 'Schedule Visit'}
+                    </Button>
+                </Box>
+
+                {/* === Action Points === */}
+                {selectedSchool.actionPoints &&
+                selectedSchool.actionPoints.length > 0 ? (
+                    <>
+                        <Divider margin="12px 0" />
+                        <h4>Action Points</h4>
+                        <DataTable>
+                            <DataTableHead>
+                                <DataTableRow>
+                                    <DataTableCell>Description</DataTableCell>
+                                    <DataTableCell>Status</DataTableCell>
+                                    <DataTableCell>Due Date</DataTableCell>
+                                </DataTableRow>
+                            </DataTableHead>
+                            <DataTableBody>
+                                {selectedSchool.actionPoints.map((event, i) => {
+                                    const description = event.dataValues?.find(
+                                        (dv) =>
+                                            dv.dataElement ===
+                                            ACTION_POINT_DATA_ELEMENTS.description
+                                    )?.value
+                                    const status = event.dataValues?.find(
+                                        (dv) =>
+                                            dv.dataElement ===
+                                            ACTION_POINT_DATA_ELEMENTS.status
+                                    )?.value
+                                    const dueDate = event.dataValues?.find(
+                                        (dv) =>
+                                            dv.dataElement ===
+                                            ACTION_POINT_DATA_ELEMENTS.dueDate
+                                    )?.value
+
+                                    if (!description) {
+                                        return null
+                                    }
+
+                                    const statusLabel =
+                                        actionPointStatusLabels[status] ||
+                                        actionPointStatusLabels[
+                                            String(status)
+                                        ] ||
+                                        status ||
+                                        '—'
+                                    const formattedDueDate = dueDate
+                                        ? dueDate.includes('T')
+                                            ? dueDate.split('T')[0]
+                                            : dueDate
+                                        : '—'
+
+                                    return (
+                                        <DataTableRow key={i}>
+                                            <DataTableCell>
+                                                {description}
+                                            </DataTableCell>
+                                            <DataTableCell>
+                                                {statusLabel}
+                                            </DataTableCell>
+                                            <DataTableCell>
+                                                {formattedDueDate}
+                                            </DataTableCell>
+                                        </DataTableRow>
+                                    )
+                                })}
+                            </DataTableBody>
+                        </DataTable>
+                    </>
+                ) : null}
 
                 {/* === Last inspection details === */}
                 <Divider margin="12px 0" />
@@ -228,32 +354,6 @@ export function SchoolDetails({
                         </DataTableBody>
                     </DataTable>
                 )}
-
-                {/* === Plan new visit === */}
-                <Divider margin="12px 0" />
-                <h4>Plan a Visit</h4>
-
-                <Box className="box-flex-column">
-                    <InputField
-                        label="Next Visit"
-                        type="date"
-                        value={nextVisitDate}
-                        onChange={({ value }) => setNextVisitDate(value)}
-                    />
-                </Box>
-
-                <Box className="box-flex-end">
-                    <Button
-                        primary
-                        icon={<IconCalendar24 />}
-                        disabled={scheduling || isSubmitting}
-                        onClick={handleSchedule}
-                    >
-                        {isSubmitting || scheduling
-                            ? 'Scheduling…'
-                            : 'Schedule Visit'}
-                    </Button>
-                </Box>
             </Box>
         </Card>
     )
@@ -277,6 +377,16 @@ SchoolDetails.propTypes = {
     ),
     scheduling: PropTypes.bool,
     selectedSchool: PropTypes.shape({
+        actionPoints: PropTypes.arrayOf(
+            PropTypes.shape({
+                dataValues: PropTypes.arrayOf(
+                    PropTypes.shape({
+                        dataElement: PropTypes.string,
+                        value: PropTypes.string,
+                    })
+                ),
+            })
+        ),
         cluster: PropTypes.string,
         code: PropTypes.string,
         createdDate: PropTypes.string,

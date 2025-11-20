@@ -29,6 +29,77 @@ const DATA_ELEMENTS = [
 // --- Utility to prevent divide-by-zero
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
 
+/**
+ * Calculate standards met from inspection data values
+ * Returns format "X/5" or "—" if no data
+ */
+export const calculateStandardsMet = (dataValues) => {
+    if (!dataValues || !Array.isArray(dataValues) || dataValues.length === 0) {
+        return '—'
+    }
+
+    // Map dataElement IDs to values
+    const values = {}
+    dataValues.forEach((dv) => {
+        if (dv?.dataElement && dv?.value !== undefined) {
+            values[dv.dataElement] = Number(dv.value) || 0
+        }
+    })
+
+    const femaleStudents = values['I6aqhOJ2rDV'] || 0
+    const maleStudents = values['cHMygNmoXlN'] || 0
+    const femaleTeachers = values['GeTJ7TuFmKX'] || 0
+    const maleTeachers = values['L5oQRCt1xPF'] || 0
+
+    const computed = {
+        learners: femaleStudents + maleStudents,
+        teachers: femaleTeachers + maleTeachers,
+        classrooms: values['ya5SyA5hej4'] || 0,
+        toilets:
+            (values['I13NTyLrHBm'] || 0) +
+            (values['QXcKg7GSr4e'] || 0) +
+            (values['OGmIo4kFUYr'] || 0),
+        seats: values['CwCO0onUS3i'] || 0,
+        textbooks: values['USYxhF6H5FR'] || 0,
+    }
+
+    const ratios = [
+        {
+            value: safeDivide(computed.seats, computed.learners),
+            standard: 1,
+            direction: '≥',
+        },
+        {
+            value: safeDivide(computed.textbooks, computed.learners),
+            standard: 1,
+            direction: '≥',
+        },
+        {
+            value: safeDivide(computed.learners, computed.classrooms),
+            standard: 53,
+            direction: '≤',
+        },
+        {
+            value: safeDivide(computed.learners, computed.teachers),
+            standard: 45,
+            direction: '≤',
+        },
+        {
+            value: safeDivide(computed.learners, computed.toilets),
+            standard: 25,
+            direction: '≤',
+        },
+    ]
+
+    const met = ratios.filter(
+        (r) =>
+            (r.direction === '≥' && r.value >= r.standard) ||
+            (r.direction === '≤' && r.value <= r.standard)
+    ).length
+
+    return `${met}/5`
+}
+
 export default function StandardsCompliance({ school, inspectionData }) {
     const [metrics, setMetrics] = useState(null)
     const [ratios, setRatios] = useState([])

@@ -35,9 +35,11 @@ import {
     rescheduleTrackerVisit,
     scheduleTrackerVisit,
 } from '../../api/tracker.js'
+import { calculateStandardsMet } from '../../components/analytics/StandardsCompliance.jsx'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper.jsx'
 import { ClusterTable } from '../../components/school/ClusterTable.jsx'
 import { SchoolDetails } from '../../components/school/SchoolDetails.jsx'
+import { calculatePerformanceScore } from '../../utils/performance.js'
 import './Planner.css'
 
 const TRACKER_SCHEDULED_EVENT_FIELDS =
@@ -129,6 +131,11 @@ export function Planner() {
 
     const textbooksStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'textbooks'),
+        [programMetadata]
+    )
+
+    const actionPointsStageId = useMemo(
+        () => resolveProgramStageId(programMetadata, 'actionPoints'),
         [programMetadata]
     )
 
@@ -476,6 +483,14 @@ export function Planner() {
                 cluster?.id
             )
 
+            // Get all action points events for this school
+            const actionPointsEvents = completedEvents.filter(
+                (event) =>
+                    event.programStage === actionPointsStageId &&
+                    (event.orgUnit === school.id ||
+                        (cluster?.id && event.orgUnit === cluster?.id))
+            )
+
             const mergedValues = []
             const seenDataElements = new Set()
             const appendValues = (values) => {
@@ -494,20 +509,35 @@ export function Planner() {
             appendValues(inspection?.dataValues)
             appendValues(textbooksEvent?.dataValues)
 
+            // Calculate standards met using the same function as StandardsCompliance
+            const standardsMet = calculateStandardsMet(mergedValues)
+
+            // Calculate last visit date
+            const lastVisitDate = inspection?.date
+                ? inspection.date.split('T')[0]
+                : 'Never'
+
+            // Calculate performance score based on last visit, standards met, and action points
+            const calculatedPerformance = calculatePerformanceScore({
+                lastVisit: lastVisitDate,
+                standardsMet,
+                actionPoints: actionPointsEvents,
+            })
+
             return {
                 id: school.id,
                 name: school.name,
                 district: cluster?.parentDistrict ?? '—',
                 region: cluster?.parentRegion ?? '—',
                 cluster: cluster?.name ?? '',
-                lastVisit: inspection?.date
-                    ? inspection.date.split('T')[0]
-                    : 'Never',
-                performance: inspection?.performance ?? 'N/A',
+                lastVisit: lastVisitDate,
+                performance: calculatedPerformance,
                 createdDate: school.openingDate
                     ? school.openingDate.split('T')[0]
                     : 'N/A',
                 lastEvent: mergedValues,
+                actionPoints: actionPointsEvents,
+                standardsMet,
             }
         })
     }, [
@@ -517,6 +547,8 @@ export function Planner() {
         getLastInspection,
         getLatestEventForStage,
         textbooksStageId,
+        actionPointsStageId,
+        completedEvents,
     ])
 
     const visitsByDate = useMemo(() => {

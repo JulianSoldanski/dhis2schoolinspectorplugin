@@ -9,6 +9,7 @@ import {
     Tag,
     IconArrowDown16,
     IconArrowUp16,
+    Tooltip,
 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
 import React, { useMemo, useState } from 'react'
@@ -83,6 +84,39 @@ export function ClusterTable({
                     const pb = Number(b.performance)
                     return (pa - pb) * mul
                 }
+                case 'standardsMet': {
+                    const aValue = a.standardsMet || '—'
+                    const bValue = b.standardsMet || '—'
+
+                    // Handle "—" (no data) - put at the end
+                    if (aValue === '—' && bValue === '—') {
+                        return 0
+                    }
+                    if (aValue === '—') {
+                        return 1
+                    }
+                    if (bValue === '—') {
+                        return -1
+                    }
+
+                    // Parse "X/5" format
+                    const aMatch = aValue.match(/^(\d+)\/5$/)
+                    const bMatch = bValue.match(/^(\d+)\/5$/)
+
+                    if (!aMatch && !bMatch) {
+                        return aValue.localeCompare(bValue) * mul
+                    }
+                    if (!aMatch) {
+                        return 1
+                    }
+                    if (!bMatch) {
+                        return -1
+                    }
+
+                    const aNum = Number(aMatch[1])
+                    const bNum = Number(bMatch[1])
+                    return (aNum - bNum) * mul
+                }
                 default: {
                     const sa = (a[key] ?? '').toString()
                     const sb = (b[key] ?? '').toString()
@@ -125,9 +159,29 @@ export function ClusterTable({
                                     ? sort.dir
                                     : 'default'
                             }
-                            sortIconTitle="Sort by performance"
+                            sortIconTitle="Sort by status"
                         >
-                            Performance <Arrow name="performance" />
+                            <Tooltip
+                                content="Status is calculated from: Last Visit (0-3 points), Standards Met (0-5 points), and Action Points Status (0-2 points). Total: 0-10 points (Critical ≤3, Needs Attention 4-6, Good 7-10)."
+                                placement="bottom"
+                            >
+                                Status <Arrow name="performance" />
+                            </Tooltip>
+                        </DataTableColumnHeader>
+
+                        <DataTableColumnHeader
+                            name="standardsMet"
+                            onSortIconClick={() =>
+                                toggleSort('standardsMet', 'desc')
+                            }
+                            sortDirection={
+                                sort.key === 'standardsMet'
+                                    ? sort.dir
+                                    : 'default'
+                            }
+                            sortIconTitle="Sort by standards met"
+                        >
+                            Standards Met <Arrow name="standardsMet" />
                         </DataTableColumnHeader>
                     </DataTableRow>
                 </DataTableHead>
@@ -155,16 +209,27 @@ export function ClusterTable({
                                         return <span>—</span>
                                     }
                                     const score = Number(s.performance)
+                                    let tag
                                     if (score <= 3) {
-                                        return <Tag negative>Critical</Tag>
+                                        tag = <Tag negative>Critical</Tag>
+                                    } else if (score <= 6) {
+                                        tag = <Tag warning>Needs Attention</Tag>
+                                    } else {
+                                        tag = <Tag positive>Good</Tag>
                                     }
-                                    if (score <= 6) {
-                                        return (
-                                            <Tag warning>Needs Attention</Tag>
-                                        )
-                                    }
-                                    return <Tag positive>Good</Tag>
+
+                                    return (
+                                        <Tooltip
+                                            content={`Performance score: ${score}/10. Calculated from: Last Visit (0-3 points), Standards Met (0-5 points), and Action Points Status (0-2 points).`}
+                                            placement="bottom"
+                                        >
+                                            {tag}
+                                        </Tooltip>
+                                    )
                                 })()}
+                            </DataTableCell>
+                            <DataTableCell>
+                                {s.standardsMet || '—'}
                             </DataTableCell>
                         </DataTableRow>
                     ))}
@@ -185,6 +250,7 @@ ClusterTable.propTypes = {
                 PropTypes.string,
                 PropTypes.number,
             ]),
+            standardsMet: PropTypes.string,
         })
     ),
     selectedSchool: PropTypes.object,
