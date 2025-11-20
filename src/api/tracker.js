@@ -1,85 +1,136 @@
-import { INSPECTION_PROGRAM_UID, TRACKED_ENTITY_TYPE_UID, TRACKER_ATTRIBUTE_IDS } from "./queries"
+import {
+    INSPECTION_PROGRAM_UID,
+    TRACKED_ENTITY_TYPE_UID,
+    TRACKER_ATTRIBUTE_IDS,
+} from './queries.js'
 
 /**
  * Extracts the reference (UID) from any Tracker v2 API response.
  */
 const extractImportReference = (response) => {
-  if (!response) return undefined
-
-  // New DHIS2 Tracker v2 structure
-  const bundleReport = response?.bundleReport || response?.response?.bundleReport
-  if (bundleReport?.typeReportMap) {
-    for (const typeReports of Object.values(bundleReport.typeReportMap)) {
-      if (typeReports?.objectReports && typeReports.objectReports.length > 0) {
-        const obj = typeReports.objectReports[0]
-        return obj?.uid || obj?.object || obj?.reference
-      }
+    if (!response) {
+        return undefined
     }
-  }
 
-  // Fallback for older importSummaries format
-  const importSummaries =
-    response?.response?.importSummaries ||
-    response?.importSummaries ||
-    response?.response?.response?.importSummaries
-  if (Array.isArray(importSummaries) && importSummaries.length > 0) {
-    return importSummaries[0]?.reference
-  }
+    // New DHIS2 Tracker v2 structure
+    const bundleReport =
+        response?.bundleReport || response?.response?.bundleReport
+    if (bundleReport?.typeReportMap) {
+        for (const typeReports of Object.values(bundleReport.typeReportMap)) {
+            if (
+                typeReports?.objectReports &&
+                typeReports.objectReports.length > 0
+            ) {
+                const obj = typeReports.objectReports[0]
+                return obj?.uid || obj?.object || obj?.reference
+            }
+        }
+    }
 
-  return (
-    response?.uid ||
-    response?.reference ||
-    response?.id
-  )
+    // Fallback for older importSummaries format
+    const importSummaries =
+        response?.response?.importSummaries ||
+        response?.importSummaries ||
+        response?.response?.response?.importSummaries
+    if (Array.isArray(importSummaries) && importSummaries.length > 0) {
+        return importSummaries[0]?.reference
+    }
+
+    return response?.uid || response?.reference || response?.id
+}
+
+/**
+ * Normalize a tracker date string (YYYY-MM-DD or ISO) so that it never points to the future.
+ */
+const clampToTodayIso = (dateString) => {
+    const now = new Date()
+    const fallback = now.toISOString()
+
+    if (!dateString) {
+        return fallback
+    }
+
+    const isoString = dateString.includes('T')
+        ? dateString
+        : `${dateString}T00:00:00.000Z`
+
+    const parsed = new Date(isoString)
+    if (Number.isNaN(parsed.getTime())) {
+        return fallback
+    }
+
+    if (parsed.getTime() > now.getTime()) {
+        return fallback
+    }
+
+    return isoString
 }
 
 /**
  * Build tracked entity attributes for the School TEI.
  */
-export const buildTrackedEntityAttributes = ({ schoolId, schoolName, district }) => {
-  const attributes = []
+export const buildTrackedEntityAttributes = ({
+    schoolId,
+    schoolName,
+    district,
+}) => {
+    const attributes = []
 
-  if (schoolId) {
-    attributes.push({ attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID, value: schoolId })
-  }
-  if (schoolName) {
-    attributes.push({ attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_NAME, value: schoolName })
-  }
-  if (district) {
-    attributes.push({ attribute: TRACKER_ATTRIBUTE_IDS.DISTRICT, value: district })
-  }
+    if (schoolId) {
+        attributes.push({
+            attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
+            value: schoolId,
+        })
+    }
+    if (schoolName) {
+        attributes.push({
+            attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_NAME,
+            value: schoolName,
+        })
+    }
+    if (district) {
+        attributes.push({
+            attribute: TRACKER_ATTRIBUTE_IDS.DISTRICT,
+            value: district,
+        })
+    }
 
-  return attributes
+    return attributes
 }
 
 /**
  * Find an existing Tracked Entity by attribute (e.g., School ID)
  */
-export const findTrackedEntityInstance = async (engine, { attributeId, value }) => {
-  if (!attributeId || !value) return null
+export const findTrackedEntityInstance = async (
+    engine,
+    { attributeId, value }
+) => {
+    if (!attributeId || !value) {
+        return null
+    }
 
-  const query = {
-    tracked: {
-      resource: "tracker/trackedEntities",
-      params: {
-        filter: `${attributeId}:eq:${value}`,
-        program: INSPECTION_PROGRAM_UID,
-        fields: "trackedEntity,orgUnit,enrollments[enrollment,program,status]",
-        pageSize: 1,
-        skipPaging: true,
-      },
-    },
-  }
+    const query = {
+        tracked: {
+            resource: 'tracker/trackedEntities',
+            params: {
+                filter: `${attributeId}:eq:${value}`,
+                program: INSPECTION_PROGRAM_UID,
+                fields: 'trackedEntity,orgUnit,enrollments[enrollment,program,status]',
+                pageSize: 1,
+                skipPaging: true,
+            },
+        },
+    }
 
-  const data = await engine.query(query)
-  const trackedEntities =
-    data?.tracked?.trackedEntities ||
-    data?.tracked?.instances ||
-    data?.tracked?.items
+    const data = await engine.query(query)
+    const trackedEntities =
+        data?.tracked?.trackedEntities ||
+        data?.tracked?.instances ||
+        data?.tracked?.items
 
-  return Array.isArray(trackedEntities) && trackedEntities.length > 0
-    ? trackedEntities[0]
-    : null
+    return Array.isArray(trackedEntities) && trackedEntities.length > 0
+        ? trackedEntities[0]
+        : null
 }
 
 /**
@@ -87,161 +138,188 @@ export const findTrackedEntityInstance = async (engine, { attributeId, value }) 
  * POST /api/tracker?async=false
  */
 export async function createTrackedEntityInstance(dataEngine, payload) {
-  if (!payload.orgUnit) throw new Error("Missing orgUnit in TEI payload")
+    if (!payload.orgUnit) {
+        throw new Error('Missing orgUnit in TEI payload')
+    }
 
-  const entity = {
-    trackedEntityType: TRACKED_ENTITY_TYPE_UID,
-    ...payload,
-  }
+    const entity = {
+        trackedEntityType: TRACKED_ENTITY_TYPE_UID,
+        ...payload,
+    }
 
-  const res = await dataEngine.mutate({
-    resource: "tracker?async=false",
-    type: "create",
-    data: { trackedEntities: [entity] },
-  })
+    const res = await dataEngine.mutate({
+        resource: 'tracker?async=false',
+        type: 'create',
+        data: { trackedEntities: [entity] },
+    })
 
-  const id =
-    res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]?.uid ||
-    res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]?.object ||
-    extractImportReference(res)
+    const id =
+        res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]
+            ?.uid ||
+        res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]
+            ?.object ||
+        extractImportReference(res)
 
-  if (!id) {
-    console.error("Full TEI creation response:", res)
-    throw new Error("Could not determine trackedEntityInstance ID after creation")
-  }
+    if (!id) {
+        console.error('Full TEI creation response:', res)
+        throw new Error(
+            'Could not determine trackedEntityInstance ID after creation'
+        )
+    }
 
-  return id
+    return id
 }
 
 /**
  * Create an enrollment for a TEI
  * POST /api/tracker?async=false
  */
-export const createEnrollment = async (engine, { trackedEntityInstance, orgUnit, enrollmentDate, incidentDate }) => {
-  if (!trackedEntityInstance) throw new Error("Missing trackedEntityInstance for enrollment creation")
+export const createEnrollment = async (
+    engine,
+    { trackedEntityInstance, orgUnit, enrollmentDate, incidentDate }
+) => {
+    if (!trackedEntityInstance) {
+        throw new Error('Missing trackedEntityInstance for enrollment creation')
+    }
 
-  const payload = {
-    enrollments: [
-      {
-        program: INSPECTION_PROGRAM_UID,
-        trackedEntity: trackedEntityInstance,
-        orgUnit,
-        enrolledAt: enrollmentDate || new Date().toISOString(),
-        occurredAt: incidentDate || enrollmentDate || new Date().toISOString(),
-        status: "ACTIVE",
-      },
-    ],
-  }
+    const enrolledAt = clampToTodayIso(enrollmentDate)
+    const occurredAt = clampToTodayIso(incidentDate || enrollmentDate)
 
-  const response = await engine.mutate({
-    type: "create",
-    resource: "tracker?async=false",
-    data: payload,
-  })
+    const payload = {
+        enrollments: [
+            {
+                program: INSPECTION_PROGRAM_UID,
+                trackedEntity: trackedEntityInstance,
+                orgUnit,
+                enrolledAt,
+                occurredAt,
+                status: 'ACTIVE',
+            },
+        ],
+    }
 
-  const id =
-    response?.bundleReport?.typeReportMap?.ENROLLMENT?.objectReports?.[0]?.uid ||
-    extractImportReference(response)
+    const response = await engine.mutate({
+        type: 'create',
+        resource: 'tracker?async=false',
+        data: payload,
+    })
 
-  if (!id) {
-    console.error("Full enrollment creation response:", response)
-    throw new Error("Could not determine enrollment ID after creation")
-  }
+    const id =
+        response?.bundleReport?.typeReportMap?.ENROLLMENT?.objectReports?.[0]
+            ?.uid || extractImportReference(response)
 
-  return id
+    if (!id) {
+        console.error('Full enrollment creation response:', response)
+        throw new Error('Could not determine enrollment ID after creation')
+    }
+
+    return id
 }
 
 /**
  * Check if an active enrollment already exists for this TEI and program.
  * Works with Tracker v2 API structure.
  */
-export const ensureActiveEnrollment = async (engine, { trackedEntityInstance }) => {
-  const query = {
-    enrollments: {
-      resource: "tracker/enrollments",
-      params: {
-        program: INSPECTION_PROGRAM_UID,
-        trackedEntity: trackedEntityInstance,
-        status: "ACTIVE",
-        fields: "enrollment,program,status,orgUnit,trackedEntity",
-        skipPaging: true,
-      },
-    },
-  }
+export const ensureActiveEnrollment = async (
+    engine,
+    { trackedEntityInstance }
+) => {
+    const query = {
+        enrollments: {
+            resource: 'tracker/enrollments',
+            params: {
+                program: INSPECTION_PROGRAM_UID,
+                trackedEntity: trackedEntityInstance,
+                status: 'ACTIVE',
+                fields: 'enrollment,program,status,orgUnit,trackedEntity',
+                skipPaging: true,
+            },
+        },
+    }
 
-  const data = await engine.query(query)
+    const data = await engine.query(query)
 
-  // Handle possible shapes of tracker/enrollments response
-  const enrollments =
-    data?.enrollments?.enrollments ||
-    data?.enrollments?.instances ||
-    data?.enrollments?.items ||
-    data?.enrollments
+    // Handle possible shapes of tracker/enrollments response
+    const enrollments =
+        data?.enrollments?.enrollments ||
+        data?.enrollments?.instances ||
+        data?.enrollments?.items ||
+        data?.enrollments
 
-  if (Array.isArray(enrollments) && enrollments.length > 0) {
-    // DHIS2 2.42+ usually returns directly: [{ enrollment, program, status }]
-    const first = enrollments[0]
-    return first?.enrollment || first?.id || first?.uid
-  }
+    if (Array.isArray(enrollments) && enrollments.length > 0) {
+        // DHIS2 2.42+ usually returns directly: [{ enrollment, program, status }]
+        const first = enrollments[0]
+        return first?.enrollment || first?.id || first?.uid
+    }
 
-  return null
+    return null
 }
 
 /**
  * Create a Tracker event (inspection, textbooks, or action points)
  */
-export const createEvent = async (engine, {
-  enrollment,
-  trackedEntityInstance,
-  orgUnit,
-  programStage,
-  eventDate,
-  status = "COMPLETED",
-  dataValues = [],
-}) => {
-  const payload = {
-    events: [
-      {
-        program: INSPECTION_PROGRAM_UID,
-        programStage,
+export const createEvent = async (
+    engine,
+    {
         enrollment,
-        trackedEntity: trackedEntityInstance,
+        trackedEntityInstance,
         orgUnit,
-        occurredAt: eventDate || new Date().toISOString(),
-        status,
-        dataValues,
-      },
-    ],
-  }
+        programStage,
+        eventDate,
+        status = 'COMPLETED',
+        dataValues = [],
+    }
+) => {
+    const payload = {
+        events: [
+            {
+                program: INSPECTION_PROGRAM_UID,
+                programStage,
+                enrollment,
+                trackedEntity: trackedEntityInstance,
+                orgUnit,
+                occurredAt: eventDate || new Date().toISOString(),
+                status,
+                dataValues,
+            },
+        ],
+    }
 
-  const res = await engine.mutate({
-    type: "create",
-    resource: "tracker?async=false",
-    data: payload,
-  })
+    const res = await engine.mutate({
+        type: 'create',
+        resource: 'tracker?async=false',
+        data: payload,
+    })
 
-  const id = extractImportReference(res)
-  if (!id) throw new Error("Could not determine event ID after creation")
+    const id = extractImportReference(res)
+    if (!id) {
+        throw new Error('Could not determine event ID after creation')
+    }
 
-  return id
+    return id
 }
 
 /**
  * Update an existing Tracker event
  */
-export const updateEvent = async (engine, { event, dataValues = [], status = "COMPLETED" }) => {
-  const payload = { events: [{ event, status, dataValues }] }
+export const updateEvent = async (
+    engine,
+    { event, dataValues = [], status = 'COMPLETED' }
+) => {
+    const payload = { events: [{ event, status, dataValues }] }
 
-  const res = await engine.mutate({
-    type: "update",
-    resource: "tracker?async=false",
-    data: payload,
-  })
+    const res = await engine.mutate({
+        type: 'create',
+        resource: 'tracker?async=false&importStrategy=UPDATE',
+        data: payload,
+    })
 
-  const id = extractImportReference(res)
-  if (!id) throw new Error("Could not determine updated event ID")
+    const id = extractImportReference(res)
+    if (!id) {
+        throw new Error('Could not determine updated event ID')
+    }
 
-  return id
+    return id
 }
 
 /**
@@ -249,213 +327,273 @@ export const updateEvent = async (engine, { event, dataValues = [], status = "CO
  * Completes any active enrollments before creating a new one.
  */
 export const ensureTrackerContext = async (
-  engine,
-  { orgUnit, schoolIdentifier, schoolName, districtName, visitDate, existingTrackedEntityInstance }
-) => {
-  if (!orgUnit) throw new Error("Organisation unit is required for tracker context")
-
-  let trackedEntityInstanceId = existingTrackedEntityInstance || null
-  let existingTei = null
-
-  // 1️⃣ Find existing TEI by school identifier
-  if (!trackedEntityInstanceId && schoolIdentifier) {
-    existingTei = await findTrackedEntityInstance(engine, {
-      attributeId: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
-      value: schoolIdentifier,
-    })
-    trackedEntityInstanceId = existingTei?.trackedEntity
-  }
-
-  // 2️⃣ Create TEI if not found
-  if (!trackedEntityInstanceId) {
-    const attributes = buildTrackedEntityAttributes({
-      schoolId: schoolIdentifier,
-      schoolName,
-      district: districtName,
-    })
-    trackedEntityInstanceId = await createTrackedEntityInstance(engine, {
-      orgUnit,
-      attributes,
-    })
-  }
-
-  // 3️⃣ Complete any active enrollments for this TEI in this program
-  if (trackedEntityInstanceId) {
-    console.log('trackedEntityInstanceId', trackedEntityInstanceId)
-    try {
-      const enrollmentsRes = await engine.query({
-        enrollments: {
-          resource: 'tracker/enrollments',
-          params: {
-            trackedEntity: trackedEntityInstanceId,
-            program: INSPECTION_PROGRAM_UID,
-            fields: 'enrollment,status,program,orgUnit,trackedEntity,enrolledAt,occurredAt',
-          },
-        },
-      })
-
-      const rawEnrollments = enrollmentsRes?.enrollments
-      const enrollmentCandidates = Array.isArray(rawEnrollments)
-        ? rawEnrollments
-        : Array.isArray(rawEnrollments?.enrollments)
-        ? rawEnrollments.enrollments
-        : Array.isArray(rawEnrollments?.instances)
-        ? rawEnrollments.instances
-        : Array.isArray(rawEnrollments?.items)
-        ? rawEnrollments.items
-        : []
-
-      const activeEnrollments = enrollmentCandidates.filter(
-        (enrollment) => (enrollment?.status || '').toUpperCase() === 'ACTIVE'
-      )
-
-      if (activeEnrollments.length > 0) {
-        const payload = {
-          enrollments: activeEnrollments
-            .map((enrollment) => {
-              const enrollmentId =
-                enrollment?.enrollment || enrollment?.id || enrollment?.uid
-
-              if (!enrollmentId) {
-                return null
-              }
-
-              return {
-                enrollment: enrollmentId,
-                program: INSPECTION_PROGRAM_UID,
-                trackedEntity: trackedEntityInstanceId,
-                orgUnit: enrollment?.orgUnit || orgUnit,
-                status: 'COMPLETED',
-                enrolledAt: enrollment?.enrolledAt || visitDate || new Date().toISOString(),
-                occurredAt: enrollment?.occurredAt || visitDate || new Date().toISOString(),
-              }
-            })
-            .filter(Boolean),
-        }
-
-        if (payload.enrollments.length > 0) {
-          await engine.mutate({
-            type: 'create',
-            resource: 'tracker?async=false&importStrategy=UPDATE',
-            data: payload,
-          })
-        }
-      }
-    } catch (err) {
-      console.warn('Could not complete active enrollments:', err)
-      // Continue anyway — the enrollment creation might still succeed
+    engine,
+    {
+        orgUnit,
+        schoolIdentifier,
+        schoolName,
+        districtName,
+        visitDate,
+        existingTrackedEntityInstance,
     }
-  }
+) => {
+    if (!orgUnit) {
+        throw new Error('Organisation unit is required for tracker context')
+    }
 
-  // 4️⃣ Always create a new enrollment
-  const enrollmentId = await createEnrollment(engine, {
-    trackedEntityInstance: trackedEntityInstanceId,
-    orgUnit,
-    enrollmentDate: visitDate,
-    incidentDate: visitDate,
-  })
+    let trackedEntityInstanceId = existingTrackedEntityInstance || null
+    let existingTei = null
 
-  return { trackedEntityInstanceId, enrollmentId }
+    // 1️⃣ Find existing TEI by school identifier
+    if (!trackedEntityInstanceId && schoolIdentifier) {
+        existingTei = await findTrackedEntityInstance(engine, {
+            attributeId: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
+            value: schoolIdentifier,
+        })
+        trackedEntityInstanceId = existingTei?.trackedEntity
+    }
+
+    // 2️⃣ Create TEI if not found
+    if (!trackedEntityInstanceId) {
+        const attributes = buildTrackedEntityAttributes({
+            schoolId: schoolIdentifier,
+            schoolName,
+            district: districtName,
+        })
+        trackedEntityInstanceId = await createTrackedEntityInstance(engine, {
+            orgUnit,
+            attributes,
+        })
+    }
+
+    // 3️⃣ Complete any active enrollments for this TEI in this program
+    if (trackedEntityInstanceId) {
+        console.log('trackedEntityInstanceId', trackedEntityInstanceId)
+        try {
+            const enrollmentsRes = await engine.query({
+                enrollments: {
+                    resource: 'tracker/enrollments',
+                    params: {
+                        trackedEntity: trackedEntityInstanceId,
+                        program: INSPECTION_PROGRAM_UID,
+                        fields: 'enrollment,status,program,orgUnit,trackedEntity,enrolledAt,occurredAt',
+                    },
+                },
+            })
+
+            const rawEnrollments = enrollmentsRes?.enrollments
+            const enrollmentCandidates = Array.isArray(rawEnrollments)
+                ? rawEnrollments
+                : Array.isArray(rawEnrollments?.enrollments)
+                ? rawEnrollments.enrollments
+                : Array.isArray(rawEnrollments?.instances)
+                ? rawEnrollments.instances
+                : Array.isArray(rawEnrollments?.items)
+                ? rawEnrollments.items
+                : []
+
+            const activeEnrollments = enrollmentCandidates.filter(
+                (enrollment) =>
+                    (enrollment?.status || '').toUpperCase() === 'ACTIVE'
+            )
+
+            if (activeEnrollments.length > 0) {
+                const payload = {
+                    enrollments: activeEnrollments
+                        .map((enrollment) => {
+                            const enrollmentId =
+                                enrollment?.enrollment ||
+                                enrollment?.id ||
+                                enrollment?.uid
+
+                            if (!enrollmentId) {
+                                return null
+                            }
+
+                            return {
+                                enrollment: enrollmentId,
+                                program: INSPECTION_PROGRAM_UID,
+                                trackedEntity: trackedEntityInstanceId,
+                                orgUnit: enrollment?.orgUnit || orgUnit,
+                                status: 'COMPLETED',
+                                enrolledAt:
+                                    enrollment?.enrolledAt ||
+                                    clampToTodayIso(visitDate),
+                                occurredAt:
+                                    enrollment?.occurredAt ||
+                                    clampToTodayIso(visitDate),
+                            }
+                        })
+                        .filter(Boolean),
+                }
+
+                if (payload.enrollments.length > 0) {
+                    await engine.mutate({
+                        type: 'create',
+                        resource: 'tracker?async=false&importStrategy=UPDATE',
+                        data: payload,
+                    })
+                }
+            }
+        } catch (err) {
+            console.warn('Could not complete active enrollments:', err)
+            // Continue anyway — the enrollment creation might still succeed
+        }
+    }
+
+    // 4️⃣ Always create a new enrollment
+    const enrollmentId = await createEnrollment(engine, {
+        trackedEntityInstance: trackedEntityInstanceId,
+        orgUnit,
+        enrollmentDate: visitDate,
+        incidentDate: visitDate,
+    })
+
+    return { trackedEntityInstanceId, enrollmentId }
 }
-
 
 /**
  * Delete a Tracker event (Tracker v2 compliant)
  */
 export const deleteTrackerEvent = async (engine, { eventId }) => {
-  if (!eventId) throw new Error("Event ID is required for deletion")
+    if (!eventId) {
+        throw new Error('Event ID is required for deletion')
+    }
 
-  await engine.mutate({
-    type: "delete",
-    resource: `tracker/events/${eventId}`,
-  })
+    const payload = {
+        events: [
+            {
+                event: eventId,
+                program: INSPECTION_PROGRAM_UID,
+            },
+        ],
+    }
 
-  return eventId
+    await engine.mutate({
+        type: 'create',
+        resource: 'tracker?async=false&importStrategy=DELETE',
+        data: payload,
+    })
+
+    return eventId
 }
 
 /**
  * Reschedule a Tracker event (Tracker v2 compliant)
  */
 export const rescheduleTrackerVisit = async (
-  engine,
-  { eventId, orgUnit, enrollment, trackedEntityInstance, scheduledDate, assignedUserId, programStageId }
-) => {
-  if (!eventId) throw new Error("Event ID is required to reschedule a visit")
-
-  const scheduledAt = `${scheduledDate}T00:00:00.000`
-
-  const payload = {
-    events: [
-      {
-        event: eventId,
-        program: INSPECTION_PROGRAM_UID,
-        programStage: programStageId,
-        enrollment,
-        trackedEntity: trackedEntityInstance,
+    engine,
+    {
+        eventId,
         orgUnit,
-        scheduledAt,
-        status: "SCHEDULE",
-        assignedUser: assignedUserId ? { uid: assignedUserId } : undefined,
-      },
-    ],
-  }
+        enrollment,
+        trackedEntityInstance,
+        scheduledDate,
+        assignedUserId,
+        programStageId,
+    }
+) => {
+    if (!eventId) {
+        throw new Error('Event ID is required to reschedule a visit')
+    }
 
-  const res = await engine.mutate({
-    type: "update",
-    resource: "tracker?async=false",
-    data: payload,
-  })
+    const scheduledAt = `${scheduledDate}T00:00:00.000`
 
-  const id = extractImportReference(res) || eventId
-  if (!id) throw new Error("Could not determine updated event ID after rescheduling")
+    const payload = {
+        events: [
+            {
+                event: eventId,
+                program: INSPECTION_PROGRAM_UID,
+                programStage: programStageId,
+                enrollment,
+                trackedEntity: trackedEntityInstance,
+                orgUnit,
+                scheduledAt,
+                status: 'SCHEDULE',
+                assignedUser: assignedUserId
+                    ? { uid: assignedUserId }
+                    : undefined,
+            },
+        ],
+    }
 
-  return id
+    const res = await engine.mutate({
+        type: 'update',
+        resource: 'tracker?async=false',
+        data: payload,
+    })
+
+    const id = extractImportReference(res) || eventId
+    if (!id) {
+        throw new Error(
+            'Could not determine updated event ID after rescheduling'
+        )
+    }
+
+    return id
 }
 
 /**
  * Schedule a new Tracker visit (Tracker v2 compliant)
  */
 export const scheduleTrackerVisit = async (
-  engine,
-  { orgUnit, schoolIdentifier, schoolName, districtName, scheduledDate, assignedUserId, programStageId }
-) => {
-  if (!orgUnit) throw new Error("Organisation unit is required to schedule a visit")
-  if (!scheduledDate) throw new Error("Scheduled date is required to schedule a visit")
-
-  const scheduledAt = `${scheduledDate}T00:00:00.000`
-
-  const { trackedEntityInstanceId, enrollmentId } = await ensureTrackerContext(engine, {
-    orgUnit,
-    schoolIdentifier,
-    schoolName,
-    districtName,
-    visitDate: scheduledDate,
-  })
-
-  const payload = {
-    events: [
-      {
-        program: INSPECTION_PROGRAM_UID,
-        programStage: programStageId,
+    engine,
+    {
         orgUnit,
-        enrollment: enrollmentId,
-        trackedEntity: trackedEntityInstanceId,
-        status: "SCHEDULE",
-        scheduledAt,
-        assignedUser: assignedUserId ? { uid: assignedUserId } : undefined,
-        dataValues: [],
-      },
-    ],
-  }
+        schoolIdentifier,
+        schoolName,
+        districtName,
+        scheduledDate,
+        assignedUserId,
+        programStageId,
+    }
+) => {
+    if (!orgUnit) {
+        throw new Error('Organisation unit is required to schedule a visit')
+    }
+    if (!scheduledDate) {
+        throw new Error('Scheduled date is required to schedule a visit')
+    }
 
-  const res = await engine.mutate({
-    type: "create",
-    resource: "tracker?async=false",
-    data: payload,
-  })
+    const scheduledAt = `${scheduledDate}T00:00:00.000`
 
-  const id = extractImportReference(res)
-  if (!id) throw new Error("Could not determine event ID after scheduling visit")
+    const { trackedEntityInstanceId, enrollmentId } =
+        await ensureTrackerContext(engine, {
+            orgUnit,
+            schoolIdentifier,
+            schoolName,
+            districtName,
+            visitDate: scheduledDate,
+        })
 
-  return id
+    const payload = {
+        events: [
+            {
+                program: INSPECTION_PROGRAM_UID,
+                programStage: programStageId,
+                orgUnit,
+                enrollment: enrollmentId,
+                trackedEntity: trackedEntityInstanceId,
+                status: 'SCHEDULE',
+                scheduledAt,
+                assignedUser: assignedUserId
+                    ? { uid: assignedUserId }
+                    : undefined,
+                dataValues: [],
+            },
+        ],
+    }
+
+    const res = await engine.mutate({
+        type: 'create',
+        resource: 'tracker?async=false',
+        data: payload,
+    })
+
+    const id = extractImportReference(res)
+    if (!id) {
+        throw new Error('Could not determine event ID after scheduling visit')
+    }
+
+    return id
 }

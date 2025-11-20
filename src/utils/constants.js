@@ -1,1 +1,0 @@
-//Ratio standards, default settings

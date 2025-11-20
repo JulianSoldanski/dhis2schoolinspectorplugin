@@ -62,7 +62,7 @@ export function SchoolDetails({
     )
 
     const [nextVisitDate, setNextVisitDate] = useState('')
-    const [isSubmitting, setIsSubmitting] = useState(false) // Prevent double submissions
+    const [isSubmitting, setIsSubmitting] = useState(false)
 
     if (!selectedSchool) {
         return null
@@ -86,7 +86,6 @@ export function SchoolDetails({
     // === Handler for scheduling a visit ===
     const handleSchedule = async () => {
         if (isSubmitting) {
-            console.log('Already submitting, ignoring click')
             return
         }
 
@@ -97,32 +96,16 @@ export function SchoolDetails({
 
         const scheduledDate = nextVisitDate
 
-        console.log('=== Duplicate Check Debug ===')
-        console.log('Selected school:', selectedSchool)
-        console.log('School ID:', selectedSchool.id)
-        console.log('Date to schedule:', scheduledDate)
-        console.log('All scheduled events:', scheduledEvents)
-
         // Check if there's already a scheduled visit for this school on this date
         const hasConflict = scheduledEvents.some((event) => {
-            console.log(
-                `Checking event ${event.event}: orgUnit=${event.orgUnit} vs school=${selectedSchool.id}`
-            )
             if (event.orgUnit !== selectedSchool.id) {
                 return false
             }
 
             // Extract date from scheduledAt (format: YYYY-MM-DDTHH:mm:ss)
             const eventDate = event.scheduledAt?.split('T')[0]
-            console.log(
-                `  -> OrgUnit matches! Event date: ${eventDate}, Scheduled date: ${scheduledDate}, Match: ${
-                    eventDate === scheduledDate
-                }`
-            )
             return eventDate === scheduledDate
         })
-
-        console.log('Has conflict:', hasConflict)
 
         if (hasConflict) {
             conflictAlert.show()
@@ -132,7 +115,7 @@ export function SchoolDetails({
         setIsSubmitting(true) // Disable button during submission
 
         try {
-            const result = await scheduleVisit({
+            await scheduleVisit({
                 schoolId: selectedSchool.id,
                 schoolName: selectedSchool.name,
                 districtName: selectedSchool.district,
@@ -141,16 +124,12 @@ export function SchoolDetails({
                 assignedUserId: currentUserId, // Assign the current inspector to this visit
             })
 
-            console.log('Schedule result:', result)
-
             // Small delay to ensure server has processed the event
             await new Promise((resolve) => setTimeout(resolve, 500))
 
             // Refresh data to show new visit and update scheduledEvents
             if (refetch) {
-                console.log('Calling refetch...')
                 await refetch()
-                console.log('Refetch completed')
             }
 
             // ✅ Show success alert after refetch completes
@@ -169,7 +148,6 @@ export function SchoolDetails({
                 e.message?.includes('409') ||
                 e.details?.httpStatusCode === 409
             ) {
-                console.log('Detected 409 conflict from server')
                 conflictAlert.show()
             } else {
                 errorAlert.show()
@@ -271,8 +249,9 @@ export function SchoolDetails({
                         disabled={scheduling || isSubmitting}
                         onClick={handleSchedule}
                     >
-                        {isSubmitting ? 'Scheduling...' : 'Schedule Visit'}
-                        {scheduling ? 'Scheduling…' : 'Plan New Visit'}
+                        {isSubmitting || scheduling
+                            ? 'Scheduling…'
+                            : 'Schedule Visit'}
                     </Button>
                 </Box>
             </Box>
@@ -299,6 +278,7 @@ SchoolDetails.propTypes = {
     scheduling: PropTypes.bool,
     selectedSchool: PropTypes.shape({
         cluster: PropTypes.string,
+        code: PropTypes.string,
         createdDate: PropTypes.string,
         displayName: PropTypes.string,
         district: PropTypes.string,
