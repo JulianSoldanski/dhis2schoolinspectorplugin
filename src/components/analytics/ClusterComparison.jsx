@@ -13,7 +13,7 @@ import {
     DataTableCell,
 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import {
     BarChart,
     Bar,
@@ -24,23 +24,12 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
+import {
+    INSPECTION_PROGRAM_UID,
+    inspectionProgramMetadataQuery,
+    resolveProgramStageId,
+} from '../../api/tracker.js'
 import './ClusterComparison.css'
-
-// --- DHIS2 config ---
-const PROGRAM_UID = 'UxK2o06ScIe'
-
-const DATA_ELEMENTS = [
-    'CwCO0onUS3i', // Seats
-    'USYxhF6H5FR', // Textbooks
-    'ya5SyA5hej4', // Classrooms
-    'I13NTyLrHBm', // Toilets (teachers)
-    'QXcKg7GSr4e', // Toilets (boys)
-    'OGmIo4kFUYr', // Toilets (girls)
-    'I6aqhOJ2rDV', // Female students
-    'cHMygNmoXlN', // Male students
-    'GeTJ7TuFmKX', // Female teachers
-    'L5oQRCt1xPF', // Male teachers
-]
 
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
 
@@ -55,17 +44,19 @@ const clusterMetaQuery = {
     },
 }
 
-// 2) Query to get aggregated event data for all schools in the cluster
+// 2) Query to get event data for all schools in the cluster using Tracker API
+// We query all events for the program/stage, then filter by cluster school IDs in processing
+// This is more reliable than querying by parent orgUnit, which may not include children
 const clusterAnalyticsQuery = {
     analytics: {
-        resource: `analytics/events/query/${PROGRAM_UID}`,
-        params: ({ ouDimension }) => ({
-            startDate: '2020-01-01',
-            endDate: '2025-12-31',
-            eventStatus: 'COMPLETED',
+        resource: 'tracker/events',
+        params: ({ inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
             skipPaging: true,
-            skipMeta: true,
-            dimension: [`ou:${ouDimension}`, ...DATA_ELEMENTS],
         }),
     },
 }
@@ -74,6 +65,15 @@ export default function ClusterComparison({ school }) {
     const [clusterSchools, setClusterSchools] = useState([]) // [{id,name}]
     const [rows, setRows] = useState([]) // processed metrics per school
     const [summary, setSummary] = useState(null) // rank & averages
+
+    // Get program metadata to resolve inspection stage ID
+    const { data: metadataData } = useDataQuery(inspectionProgramMetadataQuery)
+    const programMetadata = metadataData?.program
+
+    const inspectionStageId = useMemo(
+        () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
+        [programMetadata]
+    )
 
     const {
         data: metaData,
@@ -101,7 +101,7 @@ export default function ClusterComparison({ school }) {
 
     // --- When orgUnit meta is loaded, fetch analytics for all cluster schools ---
     useEffect(() => {
-        if (!metaData?.school?.parent?.children) {
+        if (!metaData?.school?.parent || !inspectionStageId) {
             return
         }
 
@@ -112,23 +112,48 @@ export default function ClusterComparison({ school }) {
 
         setClusterSchools(children)
 
-        const ouIds = children.map((c) => c.id).join(';')
-        refetchAnalytics({ ouDimension: ouIds })
-    }, [metaData, refetchAnalytics])
+        // Query all events for the program/stage, then filter by cluster school IDs
+        // The Tracker API doesn't reliably include children when querying by parent orgUnit
+        refetchAnalytics({ inspectionStageId })
+    }, [metaData, inspectionStageId, refetchAnalytics])
 
     // --- Process analytics into per-school metrics & ranking ---
     useEffect(() => {
-        if (!analyticsData?.analytics?.rows?.length || !clusterSchools.length) {
+        const events = analyticsData?.analytics?.events || []
+        if (!events.length || !clusterSchools.length) {
             return
         }
 
-        const headers = analyticsData.analytics.headers.map((h) => h.name)
-        const ouIdx = headers.indexOf('ou')
+        // Get list of school IDs in the cluster
+        const clusterSchoolIds = new Set(clusterSchools.map((s) => s.id))
+
+        // Filter events to only include those from schools in the cluster
+        const clusterEvents = events.filter((event) =>
+            clusterSchoolIds.has(event.orgUnit)
+        )
 
         const metricsByOu = {}
 
-        analyticsData.analytics.rows.forEach((row) => {
-            const ouId = row[ouIdx]
+        // Group events by orgUnit and get latest event for each school
+        const latestEventsByOu = {}
+        clusterEvents.forEach((event) => {
+            const ouId = event.orgUnit
+            if (!clusterSchoolIds.has(ouId)) {
+                return // Skip if not in cluster
+            }
+            if (!latestEventsByOu[ouId]) {
+                latestEventsByOu[ouId] = event
+            } else {
+                const existingDate = new Date(latestEventsByOu[ouId].occurredAt)
+                const currentDate = new Date(event.occurredAt)
+                if (currentDate > existingDate) {
+                    latestEventsByOu[ouId] = event
+                }
+            }
+        })
+
+        // Extract metrics from latest events
+        Object.entries(latestEventsByOu).forEach(([ouId, event]) => {
             if (!metricsByOu[ouId]) {
                 metricsByOu[ouId] = {
                     seats: 0,
@@ -141,36 +166,38 @@ export default function ClusterComparison({ school }) {
                     maleTeachers: 0,
                 }
             }
-            headers.forEach((h, idx) => {
-                const val = Number(row[idx]) || 0
-                if (!DATA_ELEMENTS.includes(h)) {
-                    return
-                }
-                if (h === 'CwCO0onUS3i') {
-                    metricsByOu[ouId].seats += val
-                }
-                if (h === 'USYxhF6H5FR') {
-                    metricsByOu[ouId].textbooks += val
-                }
-                if (h === 'ya5SyA5hej4') {
-                    metricsByOu[ouId].classrooms += val
-                }
-                if (['I13NTyLrHBm', 'QXcKg7GSr4e', 'OGmIo4kFUYr'].includes(h)) {
-                    metricsByOu[ouId].toilets += val
-                }
-                if (h === 'I6aqhOJ2rDV') {
-                    metricsByOu[ouId].femaleStudents += val
-                }
-                if (h === 'cHMygNmoXlN') {
-                    metricsByOu[ouId].maleStudents += val
-                }
-                if (h === 'GeTJ7TuFmKX') {
-                    metricsByOu[ouId].femaleTeachers += val
-                }
-                if (h === 'L5oQRCt1xPF') {
-                    metricsByOu[ouId].maleTeachers += val
-                }
-            })
+
+            if (event.dataValues) {
+                event.dataValues.forEach((dv) => {
+                    if (!dv.dataElement || dv.value === undefined) {
+                        return
+                    }
+                    const val = Number(dv.value) || 0
+                    const deId = dv.dataElement
+
+                    if (deId === 'CwCO0onUS3i') {
+                        metricsByOu[ouId].seats = val
+                    } else if (deId === 'USYxhF6H5FR') {
+                        metricsByOu[ouId].textbooks = val
+                    } else if (deId === 'ya5SyA5hej4') {
+                        metricsByOu[ouId].classrooms = val
+                    } else if (
+                        ['I13NTyLrHBm', 'QXcKg7GSr4e', 'OGmIo4kFUYr'].includes(
+                            deId
+                        )
+                    ) {
+                        metricsByOu[ouId].toilets += val
+                    } else if (deId === 'I6aqhOJ2rDV') {
+                        metricsByOu[ouId].femaleStudents = val
+                    } else if (deId === 'cHMygNmoXlN') {
+                        metricsByOu[ouId].maleStudents = val
+                    } else if (deId === 'GeTJ7TuFmKX') {
+                        metricsByOu[ouId].femaleTeachers = val
+                    } else if (deId === 'L5oQRCt1xPF') {
+                        metricsByOu[ouId].maleTeachers = val
+                    }
+                })
+            }
         })
 
         // Build per-school rows

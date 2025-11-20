@@ -1,7 +1,7 @@
 import { useDataQuery } from '@dhis2/app-runtime'
 import { Card, NoticeBox, CircularLoader, Tag, Box } from '@dhis2/ui'
 import PropTypes from 'prop-types'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import {
     LineChart,
     Line,
@@ -12,35 +12,26 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
+import {
+    INSPECTION_PROGRAM_UID,
+    inspectionProgramMetadataQuery,
+    resolveProgramStageId,
+} from '../../api/tracker.js'
 import './HistoricalTrends.css'
-
-const PROGRAM_UID = 'UxK2o06ScIe'
-const DATA_ELEMENTS = [
-    'CwCO0onUS3i', // Seats
-    'USYxhF6H5FR', // Textbooks
-    'ya5SyA5hej4', // Classrooms
-    'I13NTyLrHBm', // Toilets (teachers)
-    'QXcKg7GSr4e', // Toilets (boys)
-    'OGmIo4kFUYr', // Toilets (girls)
-    'I6aqhOJ2rDV', // Female students
-    'cHMygNmoXlN', // Male students
-    'GeTJ7TuFmKX', // Female teachers
-    'L5oQRCt1xPF', // Male teachers
-]
 
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
 
 const query = {
     history: {
-        resource: `analytics/events/query/${PROGRAM_UID}`,
-        params: ({ orgUnitId }) => ({
-            startDate: '2020-01-01',
-            endDate: '2025-12-31',
-            eventStatus: 'COMPLETED',
-            desc: 'eventdate',
+        resource: 'tracker/events',
+        params: ({ orgUnitId, inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
             skipPaging: true,
-            skipMeta: true,
-            dimension: [`ou:${orgUnitId}`, ...DATA_ELEMENTS],
         }),
     },
 }
@@ -48,55 +39,63 @@ const query = {
 export default function HistoricalTrends({ school }) {
     const [trendData, setTrendData] = useState([])
     const [growthStats, setGrowthStats] = useState(null)
+
+    // Get program metadata to resolve inspection stage ID
+    const { data: metadataData } = useDataQuery(inspectionProgramMetadataQuery)
+    const programMetadata = metadataData?.program
+
+    const inspectionStageId = useMemo(
+        () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
+        [programMetadata]
+    )
+
     const { data, loading, error, refetch } = useDataQuery(query, {
         lazy: true,
     })
 
     useEffect(() => {
-        if (school?.id) {
-            refetch({ orgUnitId: school.id })
+        if (school?.id && inspectionStageId) {
+            refetch({ orgUnitId: school.id, inspectionStageId })
         }
-    }, [school, refetch])
+    }, [school, inspectionStageId, refetch])
 
     useEffect(() => {
-        if (!data?.history?.rows?.length) {
+        const events = data?.history?.events || []
+        if (!events.length) {
             return
         }
-
-        const headers = data.history.headers.map((h) => h.name)
-        const dateIdx = headers.indexOf('eventdate')
-        const lastUpdatedIdx = headers.indexOf('lastupdated')
 
         // --- 1. Keep only the latest inspection for each date ---
         const dateMap = {}
 
-        for (const row of data.history.rows) {
-            const date = (row[dateIdx] || '').split(' ')[0]
-            // prefer lastupdated; if missing fall back to eventdatetime so we can pick the latest event on the same day
-            const lastUpdated = row[lastUpdatedIdx]
-                ? new Date(row[lastUpdatedIdx])
-                : row[dateIdx]
-                ? new Date(row[dateIdx])
+        for (const event of events) {
+            // Extract date from occurredAt
+            const occurredAt = event.occurredAt
+                ? new Date(event.occurredAt)
                 : new Date(0)
+            const date = occurredAt.toISOString().split('T')[0]
+
+            // Convert dataValues array to object
+            const v = {}
+            if (event.dataValues) {
+                event.dataValues.forEach((dv) => {
+                    if (dv.dataElement && dv.value !== undefined) {
+                        v[dv.dataElement] = Number(dv.value) || 0
+                    }
+                })
+            }
 
             // if not stored yet, or if this one is newer than existing one for same date
             if (
                 !dateMap[date] ||
-                lastUpdated > new Date(dateMap[date].lastUpdated)
+                occurredAt > new Date(dateMap[date].lastUpdated)
             ) {
-                const v = {}
-                headers.forEach((h, idx) => {
-                    if (DATA_ELEMENTS.includes(h)) {
-                        v[h] = Number(row[idx]) || 0
-                    }
-                })
-
                 dateMap[date] = {
                     learners: (v['I6aqhOJ2rDV'] || 0) + (v['cHMygNmoXlN'] || 0),
                     teachers: (v['GeTJ7TuFmKX'] || 0) + (v['L5oQRCt1xPF'] || 0),
                     classrooms: v['ya5SyA5hej4'] || 0,
                     seats: v['CwCO0onUS3i'] || 0,
-                    lastUpdated,
+                    lastUpdated: occurredAt,
                 }
             }
         }

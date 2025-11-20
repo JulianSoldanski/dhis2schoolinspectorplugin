@@ -41,8 +41,7 @@ import {
     resolveProgramStageDataElement,
     resolveDataElementId,
     TRACKER_ATTRIBUTE_IDS,
-} from '../../api/queries.js'
-import {
+    INSPECTION_PROGRAM_UID,
     findTrackedEntityInstance,
     ensureTrackerContext,
     createEvent as createTrackerEvent,
@@ -578,16 +577,17 @@ export function InspectionForm() {
                         }
                     )
                     trackedEntityInstanceId =
-                        existingTei?.trackedEntityInstance ||
                         existingTei?.trackedEntity ||
+                        existingTei?.trackedEntityInstance ||
                         null
                     if (trackedEntityInstanceId) {
                         setOrganisationUnit((prev) =>
                             prev && prev.id === school.id
                                 ? {
                                       ...prev,
+                                      trackedEntity: trackedEntityInstanceId,
                                       trackedEntityInstance:
-                                          trackedEntityInstanceId,
+                                          trackedEntityInstanceId, // Keep for backward compatibility
                                   }
                                 : prev
                         )
@@ -600,7 +600,7 @@ export function InspectionForm() {
                 }
 
                 const result = await fetchLastInspection({
-                    trackedEntityInstance: trackedEntityInstanceId,
+                    trackedEntity: trackedEntityInstanceId,
                 })
                 const events =
                     result?.events?.instances ||
@@ -967,7 +967,9 @@ export function InspectionForm() {
                     districtName,
                     visitDate: values.visitDate,
                     existingTrackedEntityInstance:
+                        selectedScheduledEvent?.trackedEntity ||
                         selectedScheduledEvent?.trackedEntityInstance ||
+                        organisationUnit?.trackedEntity ||
                         organisationUnit?.trackedEntityInstance,
                 })
 
@@ -975,7 +977,8 @@ export function InspectionForm() {
                 prev && prev.id === values.orgUnit
                     ? {
                           ...prev,
-                          trackedEntityInstance: trackedEntityInstanceId,
+                          trackedEntity: trackedEntityInstanceId,
+                          trackedEntityInstance: trackedEntityInstanceId, // Keep for backward compatibility
                       }
                     : prev
             )
@@ -983,8 +986,8 @@ export function InspectionForm() {
             if (selectedScheduledEvent?.event) {
                 await updateTrackerEvent(dataEngine, {
                     event: selectedScheduledEvent.event,
+                    program: INSPECTION_PROGRAM_UID,
                     enrollment: enrollmentId,
-                    trackedEntityInstance: trackedEntityInstanceId,
                     trackedEntity: trackedEntityInstanceId,
                     orgUnit: values.orgUnit,
                     programStage: inspectionStageId,
@@ -996,7 +999,6 @@ export function InspectionForm() {
             } else {
                 await createTrackerEvent(dataEngine, {
                     enrollment: enrollmentId,
-                    trackedEntityInstance: trackedEntityInstanceId,
                     trackedEntity: trackedEntityInstanceId,
                     orgUnit: values.orgUnit,
                     programStage: inspectionStageId,
@@ -1035,7 +1037,6 @@ export function InspectionForm() {
 
                     await createTrackerEvent(dataEngine, {
                         enrollment: enrollmentId,
-                        trackedEntityInstance: trackedEntityInstanceId,
                         trackedEntity: trackedEntityInstanceId,
                         orgUnit: values.orgUnit,
                         programStage: textbooksStageId,
@@ -1050,7 +1051,6 @@ export function InspectionForm() {
                 for (const actionEvent of confirmedActionPointEvents) {
                     await createTrackerEvent(dataEngine, {
                         enrollment: enrollmentId,
-                        trackedEntityInstance: trackedEntityInstanceId,
                         trackedEntity: trackedEntityInstanceId,
                         orgUnit: values.orgUnit,
                         programStage: actionPointsStageId,

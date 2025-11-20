@@ -10,7 +10,7 @@ import {
 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
 import React, { useEffect, useMemo, useState } from 'react'
-import { scheduledEventsQuery, orgUnitsByIdsQuery } from '../../api/queries.js'
+import { scheduledEventsQuery, orgUnitsByIdsQuery } from '../../api/tracker.js'
 import './ScheduledVisits.css'
 
 export default function ScheduledVisits({ onSelectScheduled }) {

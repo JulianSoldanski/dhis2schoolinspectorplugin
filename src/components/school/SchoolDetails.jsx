@@ -24,15 +24,15 @@ import React, { useState, useMemo, useEffect } from 'react'
 import {
     inspectionProgramMetadataQuery,
     resolveProgramStageDataElement,
-} from '../../api/queries.js'
+    resolveProgramStageId,
+    INSPECTION_PROGRAM_UID,
+} from '../../api/tracker.js'
 import { validateDateInput } from '../../utils/validation.js'
 import ClusterComparison from '../analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
 import StandardsCompliance from '../analytics/StandardsCompliance.jsx'
 import './SchoolDetails.css'
-
-const PROGRAM_UID = 'UxK2o06ScIe'
 const DATA_ELEMENTS = [
     'CwCO0onUS3i',
     'USYxhF6H5FR',
@@ -46,19 +46,40 @@ const DATA_ELEMENTS = [
     'L5oQRCt1xPF',
 ]
 
-// === DHIS2 query for last completed event ===
+// Helper to normalize events from Tracker API
+const normalizeEvents = (raw) => {
+    if (!raw) {
+        return []
+    }
+
+    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
+    if (Array.isArray(candidates)) {
+        return candidates
+    }
+    if (Array.isArray(candidates?.events)) {
+        return candidates.events
+    }
+    if (Array.isArray(candidates?.instances)) {
+        return candidates.instances
+    }
+    if (Array.isArray(candidates?.items)) {
+        return candidates.items
+    }
+    return []
+}
+
+// === DHIS2 query for last completed event using Tracker API ===
 const analyticsQuery = {
     latestInspection: {
-        resource: `analytics/events/query/${PROGRAM_UID}`,
-        params: ({ orgUnitId }) => ({
-            startDate: '2020-01-01',
-            endDate: '2025-12-31',
-            eventStatus: 'COMPLETED',
-            desc: 'eventdate',
+        resource: 'tracker/events',
+        params: ({ orgUnitId, inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
             pageSize: 1,
-            skipPaging: false,
-            skipMeta: true,
-            dimension: [`ou:${orgUnitId}`, ...DATA_ELEMENTS],
         }),
     },
 }
@@ -116,6 +137,12 @@ export function SchoolDetails({
         inspectionProgramMetadataQuery
     )
     const programMetadata = programMetadataData?.program
+
+    // Get inspection stage ID for analytics query
+    const inspectionStageId = useMemo(
+        () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
+        [programMetadata]
+    )
 
     // Get action point status data element and build status labels map
     const actionPointStatusDataElement = useMemo(
@@ -191,27 +218,49 @@ export function SchoolDetails({
         lazy: true,
     })
 
-    // Parse the API result when data is available
+    // Parse the Tracker API result - convert event dataValues to Analytics format
     useEffect(() => {
-        if (!inspectionData?.latestInspection?.rows?.length) {
+        const events = normalizeEvents(inspectionData?.latestInspection)
+        if (!events || events.length === 0) {
             setParsedInspectionData(null)
             return
         }
-        const headers = inspectionData.latestInspection.headers.map(
-            (h) => h.name
-        )
-        const row = inspectionData.latestInspection.rows[0]
-        const parsed = {}
-        headers.forEach((key, i) => (parsed[key] = row[i]))
-        setParsedInspectionData({ headers, row, parsed })
+
+        // Get the latest event
+        const latestEvent = events[0]
+
+        // Convert dataValues array to object
+        const dataValuesMap = {}
+        if (latestEvent.dataValues) {
+            latestEvent.dataValues.forEach((dv) => {
+                if (dv.dataElement && dv.value !== undefined) {
+                    dataValuesMap[dv.dataElement] = dv.value
+                }
+            })
+        }
+
+        // Create headers array from DATA_ELEMENTS (for compatibility with existing components)
+        const headers = DATA_ELEMENTS
+        const row = DATA_ELEMENTS.map((deId) => dataValuesMap[deId] || 0)
+        const parsed = { ...dataValuesMap, occurredAt: latestEvent.occurredAt }
+
+        setParsedInspectionData({ headers, row, parsed, event: latestEvent })
     }, [inspectionData])
 
     // Fetch analytics data when modal opens
     useEffect(() => {
-        if (analyticsModalOpen && selectedSchool?.id) {
-            refetchAnalytics({ orgUnitId: selectedSchool.id })
+        if (analyticsModalOpen && selectedSchool?.id && inspectionStageId) {
+            refetchAnalytics({
+                orgUnitId: selectedSchool.id,
+                inspectionStageId,
+            })
         }
-    }, [analyticsModalOpen, selectedSchool, refetchAnalytics])
+    }, [
+        analyticsModalOpen,
+        selectedSchool,
+        inspectionStageId,
+        refetchAnalytics,
+    ])
 
     const tabs = [
         { id: 'summary', label: 'Executive Summary' },

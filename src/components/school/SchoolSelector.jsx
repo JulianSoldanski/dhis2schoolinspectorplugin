@@ -2,7 +2,7 @@ import { useDataQuery } from '@dhis2/app-runtime'
 import { OrganisationUnitTree, NoticeBox, Label } from '@dhis2/ui'
 import PropTypes from 'prop-types'
 import React, { useState } from 'react'
-import { orgUnitsQuery, INSPECTION_PROGRAM_UID } from '../../api/queries.js'
+import { orgUnitsQuery, INSPECTION_PROGRAM_UID } from '../../api/tracker.js'
 import './SchoolSelector.css'
 
 // Query to get enrolled org units
