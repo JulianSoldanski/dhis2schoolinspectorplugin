@@ -114,6 +114,22 @@ export const prepareConfirmedActionPoints = (
         return []
     }
 
+    // Map status values to indices: 0 = Pending, 1 = In Progress, 2 = Completed
+    const statusToIndex = (status) => {
+        const statusUpper = String(status || '').toUpperCase()
+        if (statusUpper === 'PENDING' || statusUpper === '0') {
+            return '0'
+        }
+        if (statusUpper === 'IN_PROGRESS' || statusUpper === 'IN PROGRESS' || statusUpper === '1') {
+            return '1'
+        }
+        if (statusUpper === 'COMPLETED' || statusUpper === '2') {
+            return '2'
+        }
+        // Default to Pending (0) if status is not recognized
+        return '0'
+    }
+
     const pushIfPresent = ({ target, dataElement, rawValue, normalizer }) => {
         if (!dataElement) {
             return
@@ -147,7 +163,7 @@ export const prepareConfirmedActionPoints = (
             pushIfPresent({
                 target: dataValues,
                 dataElement: statusDataElement,
-                rawValue: ap.status || 'PENDING',
+                rawValue: statusToIndex(ap.status || 'PENDING'),
             })
             pushIfPresent({
                 target: dataValues,
@@ -918,17 +934,18 @@ export function InspectionForm() {
     // Build data values array with proper category disaggregation
     const buildDataValues = (data, totalSeatsDesks) => {
         // Base data values (non-disaggregated)
+        // Filter out undefined, null, or empty string values
         const baseValues = [
-            { dataElement: 'CwCO0onUS3i', value: String(totalSeatsDesks) },
-            { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms },
-            { dataElement: 'QXcKg7GSr4e', value: data.toiletsMale },
-            { dataElement: 'OGmIo4kFUYr', value: data.toiletsFemale },
-            { dataElement: 'I13NTyLrHBm', value: data.toiletsUnisex },
-            { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents },
-            { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents },
-            { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers },
-            { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers },
-        ]
+            { dataElement: 'CwCO0onUS3i', value: String(totalSeatsDesks || '0') },
+            { dataElement: 'ya5SyA5hej4', value: data.numberOfClassrooms || '0' },
+            { dataElement: 'QXcKg7GSr4e', value: data.toiletsMale || '0' },
+            { dataElement: 'OGmIo4kFUYr', value: data.toiletsFemale || '0' },
+            { dataElement: 'I13NTyLrHBm', value: data.toiletsUnisex || '0' },
+            { dataElement: 'I6aqhOJ2rDV', value: data.numberOfFemaleStudents || '0' },
+            { dataElement: 'cHMygNmoXlN', value: data.numberOfMaleStudents || '0' },
+            { dataElement: 'GeTJ7TuFmKX', value: data.numberOfFemaleTeachers || '0' },
+            { dataElement: 'L5oQRCt1xPF', value: data.numberOfMaleTeachers || '0' },
+        ].filter(dv => dv.value !== undefined && dv.value !== null && dv.value !== '')
 
         // Add comments if present (TODO: User needs to provide comments data element UID)
         /* if (data.comments && data.comments.trim()) {
@@ -1146,6 +1163,21 @@ export function InspectionForm() {
             )
             const occurredAt = new Date(values.visitDate).toISOString()
 
+            // Validate that we have data to save
+            console.log('Submission data:', {
+                baseValuesCount: baseValues.length,
+                baseValues: baseValues,
+                textbookEntriesCount: textbookEntries.length,
+                confirmedActionPointEventsCount: confirmedActionPointEvents.length,
+                inspectionStageId,
+                textbooksStageId,
+                actionPointsStageId,
+            })
+
+            if (baseValues.length === 0) {
+                throw new Error('No data values to save for inspection event')
+            }
+
             if (!values.orgUnit) {
                 throw new Error('Organisation unit is required for submission')
             }
@@ -1206,6 +1238,11 @@ export function InspectionForm() {
                     : prev
             )
 
+            // Determine which enrollment to use
+            // If updating a scheduled event, use its existing enrollment
+            // Otherwise, use the new enrollment created by ensureTrackerContext
+            const enrollmentToUse = selectedScheduledEvent?.enrollment || enrollmentId
+
             if (selectedScheduledEvent?.event) {
                 // When updating an existing event, use its existing enrollment
                 // The enrollment cannot be changed, so we must use the one from the scheduled event
@@ -1214,90 +1251,154 @@ export function InspectionForm() {
                     throw new Error('Cannot update event: enrollment is missing from scheduled event')
                 }
                 
-                await updateTrackerEvent(dataEngine, {
+                console.log('Updating inspection event:', {
                     event: selectedScheduledEvent.event,
                     enrollment: existingEnrollment,
-                    trackedEntityInstance: trackedEntityInstanceId,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
+                    dataValuesCount: baseValues.length,
+                    baseValues: baseValues.slice(0, 5), // Log first 5 for debugging
                     programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
+                    orgUnit: values.orgUnit,
                 })
-                updateAlert.show()
+                
+                try {
+                    const updateResult = await updateTrackerEvent(dataEngine, {
+                        event: selectedScheduledEvent.event,
+                        enrollment: existingEnrollment,
+                        trackedEntityInstance: trackedEntityInstanceId,
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: inspectionStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues: baseValues,
+                    })
+                    
+                    console.log('Inspection event update result:', updateResult)
+                    updateAlert.show()
+                } catch (err) {
+                    console.error('Error updating inspection event:', err)
+                    throw new Error(`Failed to update inspection event: ${err.message}`)
+                }
             } else {
-                await createTrackerEvent(dataEngine, {
+                console.log('Creating new inspection event:', {
                     enrollment: enrollmentId,
-                    trackedEntityInstance: trackedEntityInstanceId,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
+                    dataValuesCount: baseValues.length,
+                    baseValues: baseValues.slice(0, 5), // Log first 5 for debugging
                     programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
+                    orgUnit: values.orgUnit,
                 })
-                successAlert.show()
+                
+                try {
+                    const createResult = await createTrackerEvent(dataEngine, {
+                        enrollment: enrollmentId,
+                        trackedEntityInstance: trackedEntityInstanceId,
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: inspectionStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues: baseValues,
+                    })
+                    
+                    console.log('Inspection event create result:', createResult)
+                    successAlert.show()
+                } catch (err) {
+                    console.error('Error creating inspection event:', err)
+                    throw new Error(`Failed to create inspection event: ${err.message}`)
+                }
             }
 
             if (textbookEntries.length > 0 && textbooksStageId) {
+                console.log(`Creating ${textbookEntries.length} textbook events`)
                 for (const entry of textbookEntries) {
-                    const dataValues = []
-                    if (textbooksGradeElementId) {
-                        dataValues.push({
-                            dataElement: textbooksGradeElementId,
-                            value: entry.gradeCode,
-                        })
-                    }
-                    if (textbooksCourseElementId) {
-                        dataValues.push({
-                            dataElement: textbooksCourseElementId,
-                            value: entry.courseCode,
-                        })
-                    }
-                    if (textbooksCountElementId) {
-                        dataValues.push({
-                            dataElement: textbooksCountElementId,
-                            value: entry.textbooks,
-                        })
-                    }
+                    try {
+                        const dataValues = []
+                        if (textbooksGradeElementId) {
+                            dataValues.push({
+                                dataElement: textbooksGradeElementId,
+                                value: entry.gradeCode,
+                            })
+                        }
+                        if (textbooksCourseElementId) {
+                            dataValues.push({
+                                dataElement: textbooksCourseElementId,
+                                value: entry.courseCode,
+                            })
+                        }
+                        if (textbooksCountElementId) {
+                            dataValues.push({
+                                dataElement: textbooksCountElementId,
+                                value: entry.textbooks,
+                            })
+                        }
 
-                    if (dataValues.length === 0) {
-                        continue
-                    }
+                        if (dataValues.length === 0) {
+                            console.warn('Skipping textbook entry with no data values:', entry)
+                            continue
+                        }
 
-                    await createTrackerEvent(dataEngine, {
-                        enrollment: enrollmentId,
-                        trackedEntityInstance: trackedEntityInstanceId,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: textbooksStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues,
-                    })
+                        const result = await createTrackerEvent(dataEngine, {
+                            enrollment: enrollmentToUse,
+                            trackedEntityInstance: trackedEntityInstanceId,
+                            trackedEntity: trackedEntityInstanceId,
+                            orgUnit: values.orgUnit,
+                            programStage: textbooksStageId,
+                            eventDate: occurredAt,
+                            status: 'COMPLETED',
+                            dataValues,
+                        })
+                        console.log('Textbook event created:', result)
+                    } catch (err) {
+                        console.error('Error creating textbook event:', err, entry)
+                        throw err // Re-throw to stop submission
+                    }
                 }
+                console.log('Textbook events created successfully')
+            } else {
+                console.log('No textbook entries to create or textbooksStageId missing:', {
+                    textbookEntriesLength: textbookEntries.length,
+                    textbooksStageId,
+                })
             }
 
             if (confirmedActionPointEvents.length > 0 && actionPointsStageId) {
+                console.log(`Creating ${confirmedActionPointEvents.length} action point events`)
                 for (const actionEvent of confirmedActionPointEvents) {
-                    await createTrackerEvent(dataEngine, {
-                        enrollment: enrollmentId,
-                        trackedEntityInstance: trackedEntityInstanceId,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: actionPointsStageId,
-                        eventDate: occurredAt,
-                        status: 'ACTIVE',
-                        dataValues: actionEvent.dataValues,
-                    })
+                    try {
+                        const result = await createTrackerEvent(dataEngine, {
+                            enrollment: enrollmentToUse,
+                            trackedEntityInstance: trackedEntityInstanceId,
+                            trackedEntity: trackedEntityInstanceId,
+                            orgUnit: values.orgUnit,
+                            programStage: actionPointsStageId,
+                            eventDate: occurredAt,
+                            status: 'ACTIVE',
+                            dataValues: actionEvent.dataValues,
+                        })
+                        console.log('Action point event created:', result)
+                    } catch (err) {
+                        console.error('Error creating action point event:', err, actionEvent)
+                        throw err // Re-throw to stop submission
+                    }
                 }
+                console.log('Action point events created successfully')
+            } else {
+                console.log('No action points to create or actionPointsStageId missing:', {
+                    confirmedActionPointEventsLength: confirmedActionPointEvents.length,
+                    actionPointsStageId,
+                })
             }
 
             setSubmitted(true)
             setSelectedScheduledEvent(null)
         } catch (err) {
-            console.error(err)
+            console.error('Form submission error:', err)
+            console.error('Error details:', {
+                message: err.message,
+                stack: err.stack,
+                response: err.response,
+                body: err.body,
+            })
             submissionErrorAlert.show()
         } finally {
             setSubmitting(false)
