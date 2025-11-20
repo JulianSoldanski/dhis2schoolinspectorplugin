@@ -301,12 +301,40 @@ export const createEvent = async (
 
 /**
  * Update an existing Tracker event
+ * Note: enrollment must be provided and cannot be changed, so it must be the existing event's enrollment
  */
 export const updateEvent = async (
     engine,
-    { event, dataValues = [], status = 'COMPLETED' }
+    {
+        event,
+        enrollment,
+        trackedEntityInstance,
+        orgUnit,
+        programStage,
+        eventDate,
+        dataValues = [],
+        status = 'COMPLETED',
+    }
 ) => {
-    const payload = { events: [{ event, status, dataValues }] }
+    if (!enrollment) {
+        throw new Error('Enrollment is required when updating an event')
+    }
+
+    const payload = {
+        events: [
+            {
+                event,
+                program: INSPECTION_PROGRAM_UID,
+                programStage,
+                enrollment,
+                trackedEntity: trackedEntityInstance,
+                orgUnit,
+                occurredAt: eventDate || new Date().toISOString(),
+                status,
+                dataValues,
+            },
+        ],
+    }
 
     const res = await engine.mutate({
         type: 'create',

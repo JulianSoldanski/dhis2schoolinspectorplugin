@@ -18,9 +18,11 @@ import {
     Chip,
     Box,
     DataTable,
+    DataTableHead,
     DataTableBody,
     DataTableRow,
     DataTableCell,
+    DataTableColumnHeader,
     NoticeBox,
     IconAdd24,
     IconArrowRight24,
@@ -52,6 +54,10 @@ import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper
 import { Stepper } from '../../components/common/Stepper.jsx'
 import SchoolSelector from '../../components/school/SchoolSelector.jsx'
 import ScheduledVisits from '../../components/visits/ScheduledVisits.jsx'
+import ExecutiveSummary from '../../components/analytics/ExecutiveSummary.jsx'
+import StandardsCompliance from '../../components/analytics/StandardsCompliance.jsx'
+import HistoricalTrends from '../../components/analytics/HistoricalTrends.jsx'
+import ClusterComparison from '../../components/analytics/ClusterComparison.jsx'
 
 const ACTION_POINT_DATA_ELEMENT_CODES = {
     description: 'NOmjp5wWf38',
@@ -64,6 +70,24 @@ const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
     { value: 'IN_PROGRESS', label: 'In progress' },
     { value: 'COMPLETED', label: 'Completed' },
 ]
+
+const ACTION_POINT_PRIORITY_OPTIONS = [
+    { value: 'LOW', label: 'Low' },
+    { value: 'MEDIUM', label: 'Medium' },
+    { value: 'HIGH', label: 'High' },
+    { value: 'CRITICAL', label: 'Critical' },
+]
+
+// Query to fetch users for assigned person dropdown
+const usersQuery = {
+    users: {
+        resource: 'users',
+        params: {
+            fields: 'id,displayName,userCredentials[username]',
+            paging: false,
+        },
+    },
+}
 
 const normalizeDateValue = (value) => {
     if (!value) {
@@ -123,7 +147,7 @@ export const prepareConfirmedActionPoints = (
             pushIfPresent({
                 target: dataValues,
                 dataElement: statusDataElement,
-                rawValue: ap.status,
+                rawValue: ap.status || 'PENDING',
             })
             pushIfPresent({
                 target: dataValues,
@@ -168,6 +192,7 @@ export function InspectionForm() {
     const [organisationUnit, setOrganisationUnit] = useState(null)
     const [selectedScheduledEvent, setSelectedScheduledEvent] = useState(null)
     const [preFillStatus, setPreFillStatus] = useState(null) // 'found', 'not-found', or null
+    const [analyticsTab, setAnalyticsTab] = useState('summary')
     // === Step control ===
     // use `step` state (declared above) to control the wizard; remove redundant currentStep
 
@@ -176,6 +201,73 @@ export function InspectionForm() {
 
     // Helpers for textbooks breakdown
     const parseIntOrZero = (value) => Number.parseInt(value ?? '', 10) || 0
+    
+    // Custom number validator that handles empty strings and edge cases
+    const validateNumberField = (value) => {
+        if (value === '' || value === null || value === undefined) {
+            return 'This field is required'
+        }
+        const num = Number(value)
+        if (isNaN(num) || !isFinite(num)) {
+            return 'Please enter a valid number'
+        }
+        if (num < 0) {
+            return 'Please enter a number greater than or equal to 0'
+        }
+        return undefined
+    }
+    
+    // Convert form values to inspectionData format for analytics
+    const convertFormValuesToInspectionData = (formValues, totalTextbooks) => {
+        // Data element IDs in the order expected by ExecutiveSummary
+        const dataElementIds = [
+            'CwCO0onUS3i', // Seats (chairs + tables)
+            'USYxhF6H5FR', // Textbooks
+            'ya5SyA5hej4', // Classrooms
+            'I13NTyLrHBm', // Toilets (unisex)
+            'QXcKg7GSr4e', // Toilets (male)
+            'OGmIo4kFUYr', // Toilets (female)
+            'I6aqhOJ2rDV', // Female students
+            'cHMygNmoXlN', // Male students
+            'GeTJ7TuFmKX', // Female teachers
+            'L5oQRCt1xPF', // Male teachers
+        ]
+        
+        const totalSeats = parseIntOrZero(formValues.numberOfChairs) + parseIntOrZero(formValues.numberOfTables)
+        
+        // Format date as "YYYY-MM-DD HH:mm:ss" for compatibility with analytics
+        const visitDate = formValues.visitDate || new Date().toISOString().split('T')[0]
+        const formattedDate = `${visitDate} 00:00:00`
+        
+        // Create headers array - ExecutiveSummary looks for data element IDs in headers
+        // The structure should match what the analytics API returns
+        const headers = ['ou', 'eventdate', ...dataElementIds]
+        
+        // Create row array with values matching header order
+        // ExecutiveSummary expects row[2] to be the date (based on its code)
+        // But it also maps by header name, so we'll include both
+        const row = [
+            formValues.orgUnit || '', // ou (index 0)
+            '', // placeholder (index 1) - ExecutiveSummary uses row[2] for date
+            formattedDate, // eventdate (index 2) - this is what ExecutiveSummary reads
+            totalSeats, // CwCO0onUS3i (index 3)
+            totalTextbooks, // USYxhF6H5FR (index 4)
+            parseIntOrZero(formValues.numberOfClassrooms), // ya5SyA5hej4 (index 5)
+            parseIntOrZero(formValues.toiletsUnisex), // I13NTyLrHBm (index 6)
+            parseIntOrZero(formValues.toiletsMale), // QXcKg7GSr4e (index 7)
+            parseIntOrZero(formValues.toiletsFemale), // OGmIo4kFUYr (index 8)
+            parseIntOrZero(formValues.numberOfFemaleStudents), // I6aqhOJ2rDV (index 9)
+            parseIntOrZero(formValues.numberOfMaleStudents), // cHMygNmoXlN (index 10)
+            parseIntOrZero(formValues.numberOfFemaleTeachers), // GeTJ7TuFmKX (index 11)
+            parseIntOrZero(formValues.numberOfMaleTeachers), // L5oQRCt1xPF (index 12)
+        ]
+        
+        return {
+            headers,
+            row,
+            parsed: {}
+        }
+    }
     const gradeTotal = (grade) =>
         (grade?.subjects || []).reduce(
             (sum, subject) => sum + parseIntOrZero(subject.textbooks),
@@ -308,12 +400,24 @@ export function InspectionForm() {
         error: userError,
     } = useDataQuery(userQuery)
     const {
+        data: usersData,
+        loading: usersLoading,
+    } = useDataQuery(usersQuery)
+    const {
         data: programMetadataData,
         loading: programMetadataLoading,
         error: programMetadataError,
     } = useDataQuery(inspectionProgramMetadataQuery)
     const programMetadata = programMetadataData?.program
     const [submitting, setSubmitting] = useState(false)
+    const [showNewActionPointForm, setShowNewActionPointForm] = useState(false)
+    const [newActionPoint, setNewActionPoint] = useState({
+        title: '',
+        description: '',
+        dueDate: '',
+        priority: '',
+        assignedPerson: '',
+    })
     const inspectionStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
         [programMetadata]
@@ -358,13 +462,17 @@ export function InspectionForm() {
             actionPointStatusDataElement?.optionSet?.options ||
             actionPointStatusDataElement?.optionSetOptions ||
             []
+        
         if (options.length > 0) {
-            return options.map((opt) => ({
+            const mappedOptions = options.map((opt) => ({
                 value: opt.code || opt.id,
                 label: opt.displayName || opt.name || opt.code || opt.id,
                 id: opt.id,
                 code: opt.code,
             }))
+    
+            
+            return mappedOptions
         }
         return FALLBACK_ACTION_POINT_STATUS_OPTIONS
     }, [actionPointStatusDataElement])
@@ -613,9 +721,57 @@ export function InspectionForm() {
                     const parsedData = parseInspectionData(lastEvent)
 
                     if (parsedData && formApi) {
-                        // Pre-fill form fields
+                        // Immediately pre-fill the specified fields from last inspection
+                        // Student Enrollment
+                        if (parsedData.numberOfMaleStudents !== undefined) {
+                            formApi.change('numberOfMaleStudents', parsedData.numberOfMaleStudents || '')
+                        }
+                        if (parsedData.numberOfFemaleStudents !== undefined) {
+                            formApi.change('numberOfFemaleStudents', parsedData.numberOfFemaleStudents || '')
+                        }
+                        
+                        // Teaching Staff
+                        if (parsedData.numberOfMaleTeachers !== undefined) {
+                            formApi.change('numberOfMaleTeachers', parsedData.numberOfMaleTeachers || '')
+                        }
+                        if (parsedData.numberOfFemaleTeachers !== undefined) {
+                            formApi.change('numberOfFemaleTeachers', parsedData.numberOfFemaleTeachers || '')
+                        }
+                        
+                        // School Resources
+                        if (parsedData.numberOfClassrooms !== undefined) {
+                            formApi.change('numberOfClassrooms', parsedData.numberOfClassrooms || '')
+                        }
+                        if (parsedData.numberOfChairs !== undefined) {
+                            formApi.change('numberOfChairs', parsedData.numberOfChairs || '')
+                        }
+                        if (parsedData.numberOfTables !== undefined) {
+                            formApi.change('numberOfTables', parsedData.numberOfTables || '')
+                        }
+                        if (parsedData.toiletsMale !== undefined) {
+                            formApi.change('toiletsMale', parsedData.toiletsMale || '')
+                        }
+                        if (parsedData.toiletsFemale !== undefined) {
+                            formApi.change('toiletsFemale', parsedData.toiletsFemale || '')
+                        }
+                        if (parsedData.toiletsUnisex !== undefined) {
+                            formApi.change('toiletsUnisex', parsedData.toiletsUnisex || '')
+                        }
+                        
+                        // Pre-fill other fields (non-specified fields)
                         Object.keys(parsedData).forEach((key) => {
-                            if (key !== 'grades' && parsedData[key]) {
+                            if (key !== 'grades' && 
+                                key !== 'numberOfMaleStudents' &&
+                                key !== 'numberOfFemaleStudents' &&
+                                key !== 'numberOfMaleTeachers' &&
+                                key !== 'numberOfFemaleTeachers' &&
+                                key !== 'numberOfClassrooms' &&
+                                key !== 'numberOfChairs' &&
+                                key !== 'numberOfTables' &&
+                                key !== 'toiletsMale' &&
+                                key !== 'toiletsFemale' &&
+                                key !== 'toiletsUnisex' &&
+                                parsedData[key]) {
                                 formApi.change(key, parsedData[key])
                             }
                         })
@@ -870,10 +1026,10 @@ export function InspectionForm() {
         formApiRef.current.change('schoolName', school.name)
         // Remember the scheduled event for later update
         setSelectedScheduledEvent(visit)
-        // Pre-fill form from last inspection
-        await handleSchoolSelection(school, formApiRef.current)
-        // Go directly to step 2
+        // Go directly to step 2 immediately
         setStep(2)
+        // Pre-fill form from last inspection (runs in background)
+        handleSchoolSelection(school, formApiRef.current)
     }
     // Show previous visit alert when entering step 2
     useEffect(() => {
@@ -890,13 +1046,83 @@ export function InspectionForm() {
         // RFF validation will handle field validation
         // Check if form is valid before proceeding
         if (formApiRef.current) {
+      // Fields that should be validated on step 2
+      const step2Fields = [
+        'inspectorName',
+        'visitDate',
+        'numberOfMaleStudents',
+        'numberOfFemaleStudents',
+        'numberOfMaleTeachers',
+        'numberOfFemaleTeachers',
+        'numberOfClassrooms',
+        'numberOfChairs',
+        'numberOfTables',
+        'toiletsMale',
+        'toiletsFemale',
+        'toiletsUnisex',
+      ]
+      
+      // Trigger validation by blurring all step 2 fields
+      step2Fields.forEach(fieldName => {
+        formApiRef.current.blur(fieldName)
+      })
+      
+      // Get form state after triggering validation
             const state = formApiRef.current.getState()
-            if (state.hasValidationErrors || state.hasSubmitErrors) {
+      const errors = state.errors || {}
+      
+      // Only check errors for fields on step 2
+      const step2Errors = Object.keys(errors).filter(key => step2Fields.includes(key))
+      
+      if (step2Errors.length > 0) {
+        // Log which fields have errors for debugging
+        console.log('Validation errors on step 2:', step2Errors.map(key => ({ field: key, error: errors[key] })))
                 warningAlert.show()
                 return
             }
         }
         setStep(3)
+    }
+
+    const handleContinueToActionPoints = async () => {
+        // Validate before proceeding to action points step
+        if (formApiRef.current) {
+            // Fields that should be validated before step 4
+            const step3Fields = [
+                'inspectorName',
+                'visitDate',
+                'numberOfMaleStudents',
+                'numberOfFemaleStudents',
+                'numberOfMaleTeachers',
+                'numberOfFemaleTeachers',
+                'numberOfClassrooms',
+                'numberOfChairs',
+                'numberOfTables',
+                'toiletsMale',
+                'toiletsFemale',
+                'toiletsUnisex',
+            ]
+            
+            // Trigger validation by blurring all step 3 fields
+            step3Fields.forEach(fieldName => {
+                formApiRef.current.blur(fieldName)
+            })
+            
+            // Get form state after triggering validation
+            const state = formApiRef.current.getState()
+            const errors = state.errors || {}
+            
+            // Only check errors for fields on step 3
+            const step3Errors = Object.keys(errors).filter(key => step3Fields.includes(key))
+            
+            if (step3Errors.length > 0) {
+                // Log which fields have errors for debugging
+                console.log('Validation errors on step 3:', step3Errors.map(key => ({ field: key, error: errors[key] })))
+                warningAlert.show()
+                return
+            }
+        }
+        setStep(4)
     }
 
     const handleFormSubmit = async (values) => {
@@ -981,9 +1207,16 @@ export function InspectionForm() {
             )
 
             if (selectedScheduledEvent?.event) {
+                // When updating an existing event, use its existing enrollment
+                // The enrollment cannot be changed, so we must use the one from the scheduled event
+                const existingEnrollment = selectedScheduledEvent.enrollment
+                if (!existingEnrollment) {
+                    throw new Error('Cannot update event: enrollment is missing from scheduled event')
+                }
+                
                 await updateTrackerEvent(dataEngine, {
                     event: selectedScheduledEvent.event,
-                    enrollment: enrollmentId,
+                    enrollment: existingEnrollment,
                     trackedEntityInstance: trackedEntityInstanceId,
                     trackedEntity: trackedEntityInstanceId,
                     orgUnit: values.orgUnit,
@@ -1086,7 +1319,8 @@ export function InspectionForm() {
     const stepperSteps = [
         { label: 'Select School', clickable: true },
         { label: 'Inspection Details', clickable: !!organisationUnit },
-        { label: 'Review & Submit', clickable: step >= 3 },
+        { label: 'Review & Action Points', clickable: step >= 3 },
+        { label: 'Signatures', clickable: step >= 4 },
     ]
 
     const initialValues = useMemo(
@@ -1107,6 +1341,8 @@ export function InspectionForm() {
             numberOfMaleTeachers: '',
             comments: '',
             actionPoints: [],
+            inspectorSignature: '',
+            facilityRepresentativeSignature: '',
         }),
         [userData?.me?.displayName]
     )
@@ -1146,6 +1382,10 @@ export function InspectionForm() {
 
                     const toggleActionPointConfirmed = (index, checked) => {
                         updateActionPointField(index, 'confirmed', checked)
+                    }
+
+                    const toggleActionPointAccepted = (index, checked) => {
+                        updateActionPointField(index, 'accepted', checked)
                     }
 
                     return (
@@ -1804,10 +2044,7 @@ export function InspectionForm() {
                                             Action Points
                                         </h4>
                                         <p className="muted-help">
-                                            Capture follow-up actions agreed
-                                            with the school. Only action points
-                                            marked as confirmed will be
-                                            submitted.
+                                            Capture follow-up actions agreed with the school. Only action points marked as confirmed will be submitted.
                                         </p>
                                         <ReactFinalForm.Field name="actionPoints">
                                             {({
@@ -1824,7 +2061,6 @@ export function InspectionForm() {
                                                             Date.now() +
                                                             Math.random(),
                                                         description: '',
-                                                        status: '',
                                                         dueDate: '',
                                                         confirmed: false,
                                                     }
@@ -1920,67 +2156,38 @@ export function InspectionForm() {
                                                                             />
                                                                             <div
                                                                                 style={{
-                                                                                    display:
-                                                                                        'grid',
-                                                                                    gridTemplateColumns:
-                                                                                        '1fr 200px',
-                                                                                    gap: 16,
                                                                                     marginTop: 12,
                                                                                     marginBottom: 12,
-                                                                                    alignItems:
-                                                                                        'center',
                                                                                 }}
                                                                             >
-                                                                                <SingleSelectField
-                                                                                    label="Status"
-                                                                                    selected={
-                                                                                        ap.status ||
-                                                                                        ''
-                                                                                    }
-                                                                                    onChange={({
-                                                                                        selected,
-                                                                                    }) =>
-                                                                                        handleUpdate(
-                                                                                            index,
-                                                                                            'status',
-                                                                                            selected
-                                                                                        )
-                                                                                    }
-                                                                                    placeholder="Select status"
+                                                                                <label
+                                                                                    style={{
+                                                                                        display: 'block',
+                                                                                        marginBottom: '4px',
+                                                                                        fontSize: '14px',
+                                                                                        fontWeight: 500,
+                                                                                    }}
                                                                                 >
-                                                                                    {actionPointStatusOptions.map(
-                                                                                        (
-                                                                                            option
-                                                                                        ) => (
-                                                                                            <SingleSelectOption
-                                                                                                key={
-                                                                                                    option.value
-                                                                                                }
-                                                                                                value={
-                                                                                                    option.value
-                                                                                                }
-                                                                                                label={
-                                                                                                    option.label
-                                                                                                }
-                                                                                            />
-                                                                                        )
-                                                                                    )}
-                                                                                </SingleSelectField>
-                                                                                <InputField
-                                                                                    label="Due Date"
+                                                                                    Due Date
+                                                                                </label>
+                                                                                <input
                                                                                     type="date"
-                                                                                    value={
-                                                                                        inputDate
-                                                                                    }
-                                                                                    onChange={({
-                                                                                        value: newValue,
-                                                                                    }) =>
+                                                                                    value={inputDate || ''}
+                                                                                    onChange={(e) =>
                                                                                         handleUpdate(
                                                                                             index,
                                                                                             'dueDate',
-                                                                                            newValue
+                                                                                            e.target.value
                                                                                         )
                                                                                     }
+                                                                                    style={{
+                                                                                        width: '100%',
+                                                                                        maxWidth: '300px',
+                                                                                        padding: '8px',
+                                                                                        fontSize: '14px',
+                                                                                        border: '1px solid #ccc',
+                                                                                        borderRadius: '4px',
+                                                                                    }}
                                                                                 />
                                                                             </div>
                                                                             <div
@@ -1996,6 +2203,21 @@ export function InspectionForm() {
                                                                                     gap: 12,
                                                                                 }}
                                                                             >
+                                                                                <Checkbox
+                                                                                    label="Confirmed with school"
+                                                                                    checked={Boolean(
+                                                                                        ap.confirmed
+                                                                                    )}
+                                                                                    onChange={({
+                                                                                        checked,
+                                                                                    }) =>
+                                                                                        handleUpdate(
+                                                                                            index,
+                                                                                            'confirmed',
+                                                                                            checked
+                                                                                        )
+                                                                                    }
+                                                                                />
                                                                                 <Button
                                                                                     small
                                                                                     destructive
@@ -2069,44 +2291,108 @@ export function InspectionForm() {
                                 </Card>
                             </div>
 
-                            {/* ========== STEP 3: Review & Submit / Success ========== */}
+                            {/* ========== STEP 3: Review ========== */}
                             <div
                                 className={`step-container ${
                                     step === 3 ? 'active' : ''
                                 }`}
                             >
-                                {!submitted ? (
-                                    // Review and Submit view
-                                    <Card className="section-card review-card">
+                                <Card className="section-card review-card">
                                         <Box className="box-padding-16">
                                             <h3 className="review-heading">
                                                 Review inspection
                                             </h3>
-                                            <Box className="modal-summary">
-                                                <p>
-                                                    <b>School:</b>{' '}
-                                                    {values.schoolName}
-                                                </p>
-                                                <p>
-                                                    <b>Inspector:</b>{' '}
-                                                    {values.inspectorName}
-                                                </p>
-                                                <p>
-                                                    <b>Date:</b>{' '}
-                                                    {values.visitDate}
-                                                </p>
-                                                <hr />
-                                                <p>
-                                                    <b>Classrooms:</b>{' '}
-                                                    {values.numberOfClassrooms}
-                                                </p>
-                                                <p>
-                                                    <b>Chairs/Tables:</b>{' '}
-                                                    {values.numberOfChairs} /{' '}
-                                                    {values.numberOfTables}{' '}
-                                                    (Total {totalSeatsDesks})
-                                                </p>
+                                            
+                                            {/* Analytics Section */}
+                                            {organisationUnit && (
+                                                <Box style={{ marginTop: '32px' }}>
+                                                    <hr style={{ marginBottom: '24px' }} />
+                                                    <h4 className="sub-header" style={{ marginBottom: '16px' }}>
+                                                        Analytics
+                                                    </h4>
+                                                    
+                                                    {/* Tabs */}
+                                                    <Box
+                                                        className="tabs-container"
+                                                        display="flex"
+                                                        gap="0.5rem"
+                                                        marginBottom="1rem"
+                                                    >
+                                                        {[
+                                                            { id: 'summary', label: 'Executive Summary' },
+                                                            { id: 'standards', label: 'Standards Compliance' },
+                                                            { id: 'trends', label: 'Historical Trends' },
+                                                            { id: 'comparison', label: 'Cluster Comparison' },
+                                                        ].map((tab) => (
+                                                            <button
+                                                                key={tab.id}
+                                                                className={`tab-btn ${
+                                                                    analyticsTab === tab.id ? 'active' : ''
+                                                                }`}
+                                                                onClick={() => setAnalyticsTab(tab.id)}
+                                                                style={{
+                                                                    padding: '8px 16px',
+                                                                    border: 'none',
+                                                                    background: analyticsTab === tab.id ? '#2563eb' : '#f3f4f6',
+                                                                    color: analyticsTab === tab.id ? 'white' : '#374151',
+                                                                    borderRadius: '4px',
+                                                                    cursor: 'pointer',
+                                                                    fontSize: '14px',
+                                                                }}
+                                                            >
+                                                                {tab.label}
+                                                            </button>
+                                                        ))}
+                                                    </Box>
 
+                                                    {/* Tab Content */}
+                                                    <Box className="tab-content">
+                                                        {analyticsTab === 'summary' && (
+                                                            <ExecutiveSummary
+                                                                school={organisationUnit}
+                                                                inspectionData={convertFormValuesToInspectionData(
+                                                                    values,
+                                                                    totalTextbooksAllGrades
+                                                                )}
+                                                            />
+                                                        )}
+                                                        {analyticsTab === 'standards' && (
+                                                            <Card style={{ padding: '1rem' }}>
+                                                                <StandardsCompliance
+                                                                    school={organisationUnit}
+                                                                    inspectionData={convertFormValuesToInspectionData(
+                                                                        values,
+                                                                        totalTextbooksAllGrades
+                                                                    )}
+                                                                />
+                                                            </Card>
+                                                        )}
+                                                        {analyticsTab === 'trends' && (
+                                                            <Card style={{ padding: '1rem' }}>
+                                                                <HistoricalTrends
+                                                                    school={organisationUnit}
+                                                                    inspectionData={convertFormValuesToInspectionData(
+                                                                        values,
+                                                                        totalTextbooksAllGrades
+                                                                    )}
+                                                                />
+                                                            </Card>
+                                                        )}
+                                                        {analyticsTab === 'comparison' && (
+                                                            <Card style={{ padding: '1rem' }}>
+                                                                <ClusterComparison
+                                                                    school={organisationUnit}
+                                                                    inspectionData={convertFormValuesToInspectionData(
+                                                                        values,
+                                                                        totalTextbooksAllGrades
+                                                                    )}
+                                                                />
+                                                            </Card>
+                                                        )}
+                                                    </Box>
+                                                </Box>
+                                            )}
+                                            <Box className="modal-summary">
                                                 {/* Textbooks breakdown by School Level and Course */}
                                                 <p>
                                                     <b>Textbooks Total:</b>{' '}
@@ -2219,84 +2505,171 @@ export function InspectionForm() {
                                                 )}
 
                                                 <hr />
-                                                <p>
-                                                    <b>Action Points:</b>
+                                                
+                                                {/* Action Points Section */}
+                                                <h4 className="sub-header" style={{ marginTop: '24px', marginBottom: '8px' }}>
+                                                    Action Points
+                                                </h4>
+                                                <p className="muted-help" style={{ marginBottom: '16px' }}>
+                                                    Capture follow-up actions agreed with the school. Only action points marked as confirmed will be submitted.
                                                 </p>
-                                                {actionPoints.length === 0 ? (
-                                                    <p
-                                                        style={{
-                                                            marginLeft: '1rem',
-                                                            color: '#666',
-                                                        }}
-                                                    >
+                                                <ReactFinalForm.Field name="actionPoints">
+                                                    {({
+                                                        input: { value, onChange },
+                                                    }) => {
+                                                        const currentActionPoints =
+                                                            Array.isArray(value)
+                                                                ? value
+                                                                : []
+
+                                                        const handleAdd = () => {
+                                                            const newActionPoint = {
+                                                                id:
+                                                                    Date.now() +
+                                                                    Math.random(),
+                                                                description: '',
+                                                                dueDate: '',
+                                                                confirmed: false,
+                                                            }
+                                                            onChange([
+                                                                ...currentActionPoints,
+                                                                newActionPoint,
+                                                            ])
+                                                        }
+
+                                                        const handleUpdate = (
+                                                            index,
+                                                            field,
+                                                            newValue
+                                                        ) => {
+                                                            const updated =
+                                                                currentActionPoints.map(
+                                                                    (ap, i) =>
+                                                                        i === index
+                                                                            ? {
+                                                                                  ...ap,
+                                                                                  [field]:
+                                                                                      newValue,
+                                                                              }
+                                                                            : ap
+                                                            )
+                                                            onChange(updated)
+                                                        }
+
+                                                        const handleRemove = (
+                                                            index
+                                                        ) => {
+                                                            const updated =
+                                                                currentActionPoints.filter(
+                                                                    (_, i) =>
+                                                                        i !== index
+                                                            )
+                                                            onChange(updated)
+                                                        }
+
+                                                        return (
+                                                            <div className="action-points-box">
+                                                                {currentActionPoints.length ===
+                                                                0 ? (
+                                                                    <NoticeBox>
                                                         No action points
-                                                        recorded yet.
-                                                    </p>
-                                                ) : (
-                                                    <div
-                                                        style={{
-                                                            marginLeft: '1rem',
-                                                            marginTop: '0.5rem',
-                                                        }}
-                                                    >
-                                                        {actionPoints.map(
-                                                            (ap, index) => (
-                                                                <div
-                                                                    key={
+                                                                        added yet. Use
+                                                                        the button below
+                                                                        to add one.
+                                                                    </NoticeBox>
+                                                                ) : (
+                                                                    currentActionPoints.map(
+                                                                        (ap, index) => {
+                                                                            const inputDate =
+                                                                                normalizeDateValue(
+                                                                                    ap.dueDate
+                                                                                )
+                                                                            const key =
                                                                         ap.id ||
                                                                         `${index}-${
                                                                             ap.description ||
                                                                             ''
                                                                         }`
+                                                                            return (
+                                                                                <div
+                                                                                    key={
+                                                                                        key
                                                                     }
                                                                     style={{
-                                                                        marginBottom:
-                                                                            '0.75rem',
-                                                                    }}
-                                                                >
-                                                                    <p
+                                                                                        border: '1px solid #e5e7eb',
+                                                                                        borderRadius: 8,
+                                                                                        padding: 16,
+                                                                                        marginBottom: 16,
+                                                                                        background:
+                                                                                            '#f9fafb',
+                                                                                    }}
+                                                                                >
+                                                                                    <InputField
+                                                                                        label="Description"
+                                                                                        value={
+                                                                                            ap.description ||
+                                                                                            ''
+                                                                                        }
+                                                                                        onChange={({
+                                                                                            value: newValue,
+                                                                                        }) =>
+                                                                                            handleUpdate(
+                                                                                                index,
+                                                                                                'description',
+                                                                                                newValue
+                                                                                            )
+                                                                                        }
+                                                                                        placeholder="Describe the action to take"
+                                                                                    />
+                                                                                    <div
                                                                         style={{
-                                                                            fontWeight: 600,
-                                                                            marginBottom:
-                                                                                '0.25rem',
-                                                                        }}
-                                                                    >
-                                                                        •{' '}
-                                                                        {ap.description
-                                                                            ? ap.description
-                                                                            : 'No description'}
-                                                                    </p>
-                                                                    <p
+                                                                                            marginTop: 12,
+                                                                                            marginBottom: 12,
+                                                                                        }}
+                                                                                    >
+                                                                                        <label
                                                                         style={{
-                                                                            margin: 0,
-                                                                            color: '#444',
-                                                                            fontSize:
-                                                                                '0.9em',
-                                                                        }}
-                                                                    >
-                                                                        Status:{' '}
-                                                                        {actionPointStatusLabels[
-                                                                            ap
-                                                                                .status
-                                                                        ] ||
-                                                                            ap.status ||
-                                                                            '—'}
-                                                                    </p>
-                                                                    <p
+                                                                                                display: 'block',
+                                                                                                marginBottom: '4px',
+                                                                                                fontSize: '14px',
+                                                                                                fontWeight: 500,
+                                                                                            }}
+                                                                                        >
+                                                                                            Due Date
+                                                                                        </label>
+                                                                                        <input
+                                                                                            type="date"
+                                                                                            value={inputDate || ''}
+                                                                                            onChange={(e) =>
+                                                                                                handleUpdate(
+                                                                                                    index,
+                                                                                                    'dueDate',
+                                                                                                    e.target.value
+                                                                                                )
+                                                                                            }
                                                                         style={{
-                                                                            margin: 0,
-                                                                            color: '#444',
-                                                                            fontSize:
-                                                                                '0.9em',
-                                                                        }}
-                                                                    >
-                                                                        Due
-                                                                        Date:{' '}
-                                                                        {normalizeDateValue(
-                                                                            ap.dueDate
-                                                                        ) ||
-                                                                            '—'}
-                                                                    </p>
+                                                                                                width: '100%',
+                                                                                                maxWidth: '300px',
+                                                                                                padding: '8px',
+                                                                                                fontSize: '14px',
+                                                                                                border: '1px solid #ccc',
+                                                                                                borderRadius: '4px',
+                                                                                            }}
+                                                                                        />
+                                                                                    </div>
+                                                                                    <div
+                                                                                        style={{
+                                                                                            display:
+                                                                                                'flex',
+                                                                                            justifyContent:
+                                                                                                'flex-end',
+                                                                                            alignItems:
+                                                                                                'center',
+                                                                                            flexWrap:
+                                                                                                'wrap',
+                                                                                            gap: 12,
+                                                                                        }}
+                                                                                    >
                                                                     <Checkbox
                                                                         label="Confirmed with school"
                                                                         checked={Boolean(
@@ -2305,49 +2678,60 @@ export function InspectionForm() {
                                                                         onChange={({
                                                                             checked,
                                                                         }) =>
-                                                                            toggleActionPointConfirmed(
+                                                                                                handleUpdate(
                                                                                 index,
+                                                                                                    'confirmed',
                                                                                 checked
                                                                             )
                                                                         }
                                                                     />
+                                                                                        <Button
+                                                                                            small
+                                                                                            destructive
+                                                                                            icon={
+                                                                                                <IconDelete24 />
+                                                                                            }
+                                                                                            onClick={() =>
+                                                                                                handleRemove(
+                                                                                                    index
+                                                                                                )
+                                                                                            }
+                                                                                        >
+                                                                                            Remove
+                                                                                        </Button>
+                                                                                    </div>
                                                                 </div>
-                                                            )
-                                                        )}
+                                                                            )
+                                                                        }
+                                                                    )
+                                                                )}
+                                                                <div
+                                                                    style={{
+                                                                        display: 'flex',
+                                                                        justifyContent:
+                                                                            'flex-start',
+                                                                    }}
+                                                                >
+                                                                    <Button
+                                                                        small
+                                                                        icon={
+                                                                            <IconAdd24 />
+                                                                        }
+                                                                        onClick={
+                                                                            handleAdd
+                                                                        }
+                                                                    >
+                                                                        Add Action Point
+                                                                    </Button>
                                                     </div>
-                                                )}
+                                                            </div>
+                                                        )
+                                                    }}
+                                                </ReactFinalForm.Field>
 
-                                                <p>
-                                                    <b>Toilets (M/F/U):</b>{' '}
-                                                    {values.toiletsMale} /{' '}
-                                                    {values.toiletsFemale} /{' '}
-                                                    {values.toiletsUnisex}
-                                                </p>
-                                                <p>
-                                                    <b>Students (F/M):</b>{' '}
-                                                    {
-                                                        values.numberOfFemaleStudents
-                                                    }{' '}
-                                                    /{' '}
-                                                    {
-                                                        values.numberOfMaleStudents
-                                                    }
-                                                </p>
-                                                <p>
-                                                    <b>Teachers (F/M):</b>{' '}
-                                                    {
-                                                        values.numberOfFemaleTeachers
-                                                    }{' '}
-                                                    /{' '}
-                                                    {
-                                                        values.numberOfMaleTeachers
-                                                    }
-                                                </p>
-                                                <p>
-                                                    <b>Comments:</b>{' '}
-                                                    {values.comments || 'None'}
-                                                </p>
+                                          
                                             </Box>
+
 
                                             <Box className="box-margin-top-16">
                                                 <ButtonStrip>
@@ -2364,6 +2748,291 @@ export function InspectionForm() {
                                                     <Button
                                                         primary
                                                         icon={
+                                                            <IconArrowRight24 />
+                                                        }
+                                                        onClick={
+                                                            handleContinueToActionPoints
+                                                        }
+                                                    >
+                                                        Continue to Signatures
+                                                    </Button>
+                                                </ButtonStrip>
+                                            </Box>
+                                        </Box>
+                                    </Card>
+                            </div>
+
+                            {/* ========== STEP 4: Action Points & Signatures ========== */}
+                            <div
+                                className={`step-container ${
+                                    step === 4 ? 'active' : ''
+                                }`}
+                            >
+                                {!submitted ? (
+                                    <Card className="section-card">
+                                        <Box className="box-padding-16">
+                                            <h3 className="review-heading">
+                                                Final Confirmation
+                                            </h3>
+
+                                            {/* Full Summary Section */}
+                                            <Box
+                                                style={{
+                                                    marginBottom: '24px',
+                                                    padding: '16px',
+                                                    backgroundColor: '#f9fafb',
+                                                    borderRadius: '8px',
+                                                }}
+                                            >
+                                                <h4
+                                                    style={{
+                                                        marginTop: 0,
+                                                        marginBottom: '16px',
+                                                    }}
+                                                >
+                                                    Inspection Summary
+                                                </h4>
+                                                <DataTable>
+                                                    <DataTableHead>
+                                                        <DataTableRow>
+                                                            <DataTableColumnHeader>
+                                                                Field
+                                                            </DataTableColumnHeader>
+                                                            <DataTableColumnHeader>
+                                                                Value
+                                                            </DataTableColumnHeader>
+                                                        </DataTableRow>
+                                                    </DataTableHead>
+                                                    <DataTableBody>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    School
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                {
+                                                                    values.schoolName
+                                                                }
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Inspector
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                {
+                                                                    values.inspectorName
+                                                                }
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Visit Date
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                {
+                                                                    values.visitDate
+                                                                }
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Classrooms
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                {
+                                                                    values.numberOfClassrooms
+                                                                }
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Students
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                Total:{' '}
+                                                                {totalLearners}{' '}
+                                                                (F:{' '}
+                                                    {
+                                                        values.numberOfFemaleStudents
+                                                    }{' '}
+                                                                / M:{' '}
+                                                    {
+                                                        values.numberOfMaleStudents
+                                                                })
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Teachers
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                Total:{' '}
+                                                                {totalTeachers}{' '}
+                                                                (F:{' '}
+                                                    {
+                                                        values.numberOfFemaleTeachers
+                                                    }{' '}
+                                                                / M:{' '}
+                                                    {
+                                                        values.numberOfMaleTeachers
+                                                                })
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                        <DataTableRow>
+                                                            <DataTableCell>
+                                                                <strong>
+                                                                    Textbooks
+                                                                </strong>
+                                                            </DataTableCell>
+                                                            <DataTableCell>
+                                                                {
+                                                                    totalTextbooksAllGrades
+                                                                }{' '}
+                                                                total
+                                                            </DataTableCell>
+                                                        </DataTableRow>
+                                                    </DataTableBody>
+                                                </DataTable>
+                                            </Box>
+
+                                            {/* Action Points Summary (Read-only) */}
+                                            <Box
+                                                style={{
+                                                    marginBottom: '24px',
+                                                    padding: '16px',
+                                                    backgroundColor: '#f9fafb',
+                                                    borderRadius: '8px',
+                                                }}
+                                            >
+                                                <h4
+                                                    style={{
+                                                        marginTop: 0,
+                                                        marginBottom: '16px',
+                                                    }}
+                                                >
+                                                    Action Points Summary
+                                                </h4>
+                                                {actionPoints.length === 0 ? (
+                                                    <p style={{ color: '#666', margin: 0 }}>
+                                                        No action points added.
+                                                    </p>
+                                                ) : (
+                                                    <>
+                                                        <p style={{ marginBottom: '12px', marginTop: 0 }}>
+                                                            <strong>Total Action Points:</strong> {actionPoints.length}
+                                                        </p>
+                                                        <p style={{ marginBottom: '12px', marginTop: 0 }}>
+                                                            <strong>Confirmed (will be submitted):</strong>{' '}
+                                                            {actionPoints.filter((ap) => ap && ap.confirmed).length}
+                                                        </p>
+                                                        {actionPoints.filter((ap) => ap && ap.confirmed).length > 0 && (
+                                                            <div style={{ marginTop: '16px' }}>
+                                                                <strong>Confirmed Action Points:</strong>
+                                                                <ul style={{ marginTop: '8px', paddingLeft: '20px' }}>
+                                                                    {actionPoints
+                                                                        .filter((ap) => ap && ap.confirmed)
+                                                                        .map((ap, index) => (
+                                                                            <li key={ap.id || index} style={{ marginBottom: '8px' }}>
+                                                                                <strong>{ap.description || 'No description'}</strong>
+                                                                                {ap.dueDate && (
+                                                                                    <span style={{ color: '#666', marginLeft: '8px' }}>
+                                                                                        (Due: {normalizeDateValue(ap.dueDate)})
+                                                                                    </span>
+                                                                                )}
+                                                                            </li>
+                                                                        ))}
+                                                                </ul>
+                                                            </div>
+                                                        )}
+                                                    </>
+                                                )}
+                                            </Box>
+
+
+                                            {/* Signature Fields */}
+                                            <Box
+                                                style={{
+                                                    marginBottom: '24px',
+                                                    padding: '16px',
+                                                    border: '1px solid #e5e7eb',
+                                                    borderRadius: '8px',
+                                                }}
+                                            >
+                                                <h4
+                                                    style={{
+                                                        marginTop: 0,
+                                                        marginBottom: '16px',
+                                                    }}
+                                                >
+                                                    Signatures
+                                                </h4>
+                                                <Box
+                                                    style={{
+                                                        display: 'grid',
+                                                        gridTemplateColumns:
+                                                            '1fr 1fr',
+                                                        gap: '16px',
+                                                    }}
+                                                >
+                                                    <ReactFinalForm.Field
+                                                        name="inspectorSignature"
+                                                        label="Inspector Signature"
+                                                        component={
+                                                            InputFieldFF
+                                                        }
+                                                        placeholder="Enter inspector name"
+                                                        validate={hasValue}
+                                                    />
+                                                    <ReactFinalForm.Field
+                                                        name="facilityRepresentativeSignature"
+                                                        label="Facility Representative Signature"
+                                                        component={
+                                                            InputFieldFF
+                                                        }
+                                                        placeholder="Enter facility representative name"
+                                                        validate={hasValue}
+                                                    />
+                                                </Box>
+                                                <NoticeBox
+                                                    info
+                                                    style={{
+                                                        marginTop: '12px',
+                                                    }}
+                                                >
+                                                    Both signatures are
+                                                    required for final
+                                                    submission.
+                                                </NoticeBox>
+                                            </Box>
+
+                                            {/* Submit Button */}
+                                            <Box className="box-margin-top-16">
+                                                <ButtonStrip>
+                                                    <Button
+                                                        icon={
+                                                            <IconArrowLeft24 />
+                                                        }
+                                                        onClick={() =>
+                                                            setStep(3)
+                                                        }
+                                                    >
+                                                        Back
+                                                    </Button>
+                                                    <Button
+                                                        primary
+                                                        icon={
                                                             <IconCheckmark24 />
                                                         }
                                                         onClick={() =>
@@ -2371,11 +3040,11 @@ export function InspectionForm() {
                                                                 values
                                                             )
                                                         }
-                                                        disabled={submitting}
-                                                    >
+                    disabled={submitting}
+                  >
                                                         {submitting
                                                             ? 'Submitting…'
-                                                            : 'Confirm & Submit'}
+                                                            : 'Final Submit'}
                                                     </Button>
                                                 </ButtonStrip>
                                             </Box>
@@ -2420,6 +3089,7 @@ export function InspectionForm() {
                     )
                 }}
             </ReactFinalForm.Form>
+
         </LoadingErrorWrapper>
     )
 }
