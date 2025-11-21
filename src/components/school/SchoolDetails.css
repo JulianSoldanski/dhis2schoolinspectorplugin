@@ -44,7 +44,7 @@
 }
 
 .tab-btn {
-    background: transparent;
+    background: transparent !important;
     border: none;
     padding: 10px 16px;
     font-weight: 500;
@@ -55,11 +55,12 @@
 }
 
 .tab-btn:hover {
-    background: rgba(0, 0, 0, 0.03);
+    background: rgba(0, 0, 0, 0.03) !important;
 }
 
 .tab-btn.active {
-    color: #2563eb;
+    color: #2563eb !important;
+    background: transparent !important;
 }
 
 .tab-btn.active::after {
@@ -74,4 +75,117 @@
 
 .tab-content {
     margin-block-start: 1rem;
+}
+
+/* === Action Points Table Styles === */
+.action-points-section {
+    margin-block-start: 16px;
+}
+
+.action-points-section h4 {
+    margin-block-end: 16px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #212934;
+}
+
+.action-points-table {
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e0e0e0;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+    background: #ffffff;
+    margin-block-start: 8px;
+}
+
+.action-points-table thead {
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+}
+
+.action-points-header-cell {
+    font-weight: 600 !important;
+    font-size: 0.8125rem !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.5px !important;
+    color: #495057 !important;
+    padding: 14px 20px !important;
+    border-block-end: 2px solid #dee2e6 !important;
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%) !important;
+}
+
+.action-point-row {
+    transition: background-color 0.2s ease, box-shadow 0.2s ease !important;
+    border-block-end: 1px solid #f0f0f0 !important;
+}
+
+.action-point-row:hover {
+    background-color: #f8f9fa !important;
+    box-shadow: inset 4px 0 0 #1976d2 !important;
+}
+
+.action-point-row:last-child {
+    border-block-end: none !important;
+}
+
+.action-point-description {
+    padding: 16px 20px !important;
+    font-size: 0.9375rem !important;
+    color: #212934 !important;
+    vertical-align: middle !important;
+    font-weight: 500 !important;
+    max-inline-size: 450px !important;
+    word-wrap: break-word !important;
+    line-height: 1.5 !important;
+}
+
+.action-point-row td:nth-child(2) {
+    padding: 16px 20px !important;
+    inline-size: 160px !important;
+    vertical-align: middle !important;
+}
+
+.action-point-due-date {
+    padding: 16px 20px !important;
+    inline-size: 140px !important;
+    color: #6c757d !important;
+    font-size: 0.875rem !important;
+    vertical-align: middle !important;
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace !important;
+}
+
+/* Status badge styling */
+.status-badge {
+    display: inline-block;
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+.status-pending {
+    background-color: #fff3cd !important;
+    color: #856404 !important;
+    border: 1px solid #ffc107 !important;
+}
+
+.status-in-progress {
+    background-color: #cfe2ff !important;
+    color: #084298 !important;
+    border: 1px solid #0d6efd !important;
+}
+
+.status-completed {
+    background-color: #d1e7dd !important;
+    color: #0f5132 !important;
+    border: 1px solid #198754 !important;
+}
+
+.status-default {
+    background-color: #e9ecef !important;
+    color: #495057 !important;
+    border: 1px solid #adb5bd !important;
 }

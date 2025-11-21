@@ -33,7 +33,7 @@ export function Navigation() {
                     onClick={() => navigate('/inspection')}
                 />
                 <MenuItem
-                    label="Visit Planner"
+                    label="School Dashboard"
                     icon={<IconCalendar24 />}
                     active={isActive('/planner')}
                     onClick={() => navigate('/planner')}

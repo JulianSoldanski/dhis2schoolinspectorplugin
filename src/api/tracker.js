@@ -322,8 +322,6 @@ export const createEvent = async (
         data: payload,
     })
 
-    console.log('Event creation response:', JSON.stringify(res, null, 2))
-
     // Check for validation errors in the response - check multiple possible response structures
     const responseStatus =
         res?.response?.status || res?.status || res?.bundleReport?.status
@@ -366,7 +364,6 @@ export const createEvent = async (
             res?.bundleReport?.typeReportMap?.EVENT?.objectReports || []
         if (objectReports.length > 0) {
             const firstReport = objectReports[0]
-            console.log('Found object report:', firstReport)
             return (
                 firstReport.uid || firstReport.object || firstReport.reference
             )
@@ -420,8 +417,6 @@ export const updateEvent = async (
         resource: 'tracker?async=false&importStrategy=UPDATE',
         data: payload,
     })
-
-    console.log('Event update response:', JSON.stringify(res, null, 2))
 
     // Check for validation errors in the response - check multiple possible response structures
     const responseStatus =
@@ -526,7 +521,6 @@ export const ensureTrackerContext = async (
 
     // 3️⃣ Complete any active enrollments for this TEI in this program
     if (trackedEntityInstanceId) {
-        console.log('trackedEntityInstanceId', trackedEntityInstanceId)
         try {
             const enrollmentsRes = await engine.query({
                 enrollments: {
@@ -723,6 +717,75 @@ export const scheduleTrackerVisit = async (
             districtName,
             visitDate: scheduledDate,
         })
+
+    // Pre-check for existing events on this date for THIS SPECIFIC SCHOOL before attempting to schedule
+    // This helps provide a more informative error message
+    try {
+        const existingEventsQuery = {
+            events: {
+                resource: 'tracker/events',
+                params: {
+                    program: INSPECTION_PROGRAM_UID,
+                    programStage: programStageId,
+                    orgUnit: orgUnit, // Filter by the specific school
+                    enrollment: enrollmentId,
+                    fields: 'event,status,occurredAt,scheduledAt,orgUnit',
+                    skipPaging: true,
+                },
+            },
+        }
+        const existingEventsData = await engine.query(existingEventsQuery)
+        const rawEvents =
+            existingEventsData?.events?.events ||
+            existingEventsData?.events ||
+            []
+
+        // Filter events by date AND ensure they're for the same school
+        const targetDate = scheduledDate.split('T')[0] // Get just the date part
+        const existingEvents = rawEvents.filter((event) => {
+            // Ensure it's for the same school
+            if (event.orgUnit !== orgUnit) {
+                return false
+            }
+            // Check if the date matches
+            const eventDate =
+                event.occurredAt?.split('T')[0] ||
+                event.scheduledAt?.split('T')[0]
+            return eventDate === targetDate
+        })
+
+        if (existingEvents && existingEvents.length > 0) {
+            const existingEvent = existingEvents[0]
+            const eventStatus = existingEvent.status || 'UNKNOWN'
+            const isCompleted = eventStatus === 'COMPLETED'
+            const isScheduled = eventStatus === 'SCHEDULE'
+
+            if (isCompleted) {
+                throw new Error(
+                    `An inspection has already been completed for this school on ${scheduledDate}. The program stage is not repeatable, so you cannot schedule another visit on this date.`
+                )
+            } else if (isScheduled) {
+                throw new Error(
+                    `A visit is already scheduled for this school on this date.`
+                )
+            } else {
+                throw new Error(
+                    `An event already exists for this school on ${scheduledDate} (status: ${eventStatus}). The program stage is not repeatable, so you cannot schedule another visit on this date.`
+                )
+            }
+        }
+    } catch (preCheckErr) {
+        // If it's our custom error message, re-throw it
+        if (
+            preCheckErr.message?.includes('already') ||
+            preCheckErr.message?.includes('completed') ||
+            preCheckErr.message?.includes('scheduled')
+        ) {
+            throw preCheckErr
+        }
+        // Otherwise, log and continue - the actual API call will catch the conflict
+        console.warn('Could not pre-check for existing events:', preCheckErr)
+    }
 
     const payload = {
         events: [
@@ -972,7 +1035,7 @@ export const orgUnitsByIdsQuery = {
 
 /**
  * Query to get a specific region with nested organization units
- * Used in Planner for Region 1 data
+ * Used in School Dashboard for Region 1 data
  */
 export const regionQuery = {
     region1: {
@@ -1065,7 +1128,7 @@ export const completedEventsQuery = {
 }
 
 /**
- * Query to get planner data: org units, program enrollment, and completed events
+ * Query to get dashboard data: org units, program enrollment, and completed events
  * Note: scheduledEvents are fetched separately using userScheduledVisitsQuery
  */
 export const plannerQuery = {

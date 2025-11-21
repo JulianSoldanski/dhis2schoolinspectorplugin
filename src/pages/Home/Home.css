@@ -5,13 +5,14 @@
 }
 
 .home-outer-box {
-    padding: clamp(12px, 2vw, 24px);
     inline-size: 100%;
     box-sizing: border-box;
 }
 
 .home-inner-box {
-    max-inline-size: 1200px;
+    max-inline-size: 1400px;
+    margin: 0 auto;
+    padding: 0 1rem;
     inline-size: 100%;
     box-sizing: border-box;
 }
@@ -81,4 +82,44 @@
     .home-header {
         margin-block-end: 8px;
     }
+}
+
+/* === Scheduled Visits Styles === */
+.scheduled-visits-header {
+    color: #2c3e50;
+    font-size: 1.5rem;
+    font-weight: 600;
+    padding: 12px;
+    border-inline-start: 4px solid #1976d2;
+    background-color: #f5f9fc;
+    margin-block-end: 16px;
+}
+
+.scheduled-visits-header-name {
+    color: #1976d2;
+    font-weight: 700;
+}
+
+.scheduled-visit-notice {
+    margin-block-end: 8px;
+}
+
+.scheduled-visit-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.scheduled-visit-school-name {
+    flex: 1;
+}
+
+/* Calendar container on Home page */
+.home-calendar-container {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    box-sizing: border-box;
+    overflow-x: hidden;
+    overflow-y: visible;
 }

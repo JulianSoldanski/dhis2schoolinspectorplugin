@@ -1,4 +1,4 @@
-import { useDataEngine, useDataQuery } from '@dhis2/app-runtime'
+import { useDataEngine, useDataQuery, useAlert } from '@dhis2/app-runtime'
 import {
     Box,
     Button,
@@ -23,7 +23,10 @@ import {
     resolveProgramStageId,
     deleteTrackerEvent,
     rescheduleTrackerVisit,
+    scheduleTrackerVisit,
+    userQuery,
 } from '../../api/tracker.js'
+import SchoolSelector from '../school/SchoolSelector.jsx'
 import './VisitCalendar.css'
 
 const TRACKER_SCHEDULED_EVENT_FIELDS =
@@ -67,6 +70,32 @@ const allScheduledVisitsQuery = {
 export function VisitCalendar() {
     const dataEngine = useDataEngine()
 
+    // Setup alerts (all auto-dismiss after 5 seconds)
+    const deleteErrorAlert = useAlert(
+        'Failed to delete visit. Please try again.',
+        { critical: true, duration: 5000 }
+    )
+    const metadataWarningAlert = useAlert(
+        'Program stage metadata is not available yet.',
+        { warning: true, duration: 5000 }
+    )
+    const rescheduleErrorAlert = useAlert(
+        'Failed to reschedule visit. Please try again.',
+        { critical: true, duration: 5000 }
+    )
+    const scheduleSuccessAlert = useAlert('Visit scheduled successfully!', {
+        success: true,
+        duration: 5000,
+    })
+    const scheduleErrorAlert = useAlert(
+        'Failed to schedule visit. Please try again.',
+        { critical: true, duration: 5000 }
+    )
+    const scheduleConflictAlert = useAlert(
+        'A visit is already scheduled for this school on this date.',
+        { warning: true, duration: 5000 }
+    )
+
     const {
         data: metadataData,
         loading: metadataLoading,
@@ -75,6 +104,9 @@ export function VisitCalendar() {
     const programMetadata = metadataData?.program
 
     const { data: plannerData } = useDataQuery(plannerQuery)
+
+    const { data: userData } = useDataQuery(userQuery)
+    const currentUserId = userData?.me?.id ?? null
 
     const { data: allVisitsData, refetch: refetchAllVisits } = useDataQuery(
         allScheduledVisitsQuery
@@ -85,11 +117,15 @@ export function VisitCalendar() {
     const [dayVisitsModalOpen, setDayVisitsModalOpen] = useState(false)
     const [deleteModalOpen, setDeleteModalOpen] = useState(false)
     const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false)
+    const [scheduleModalOpen, setScheduleModalOpen] = useState(false)
     const [selectedVisitForAction, setSelectedVisitForAction] = useState(null)
     const [newScheduledDate, setNewScheduledDate] = useState(null)
+    const [selectedSchoolForSchedule, setSelectedSchoolForSchedule] =
+        useState(null)
     const [orgUnitNames, setOrgUnitNames] = useState({})
     const lastFetchedOrgIdsRef = useRef('')
     const [rescheduling, setRescheduling] = useState(false)
+    const [scheduling, setScheduling] = useState(false)
 
     const inspectionStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
@@ -296,9 +332,14 @@ export function VisitCalendar() {
             setDayVisitsModalOpen(true)
         } catch (err) {
             console.error('Error deleting visit:', err)
-            alert('Failed to delete visit. Please try again.')
+            deleteErrorAlert.show()
         }
-    }, [dataEngine, refreshScheduledData, selectedVisitForAction])
+    }, [
+        dataEngine,
+        refreshScheduledData,
+        selectedVisitForAction,
+        deleteErrorAlert,
+    ])
 
     const handleRescheduleVisit = useCallback(async () => {
         if (!selectedVisitForAction || !newScheduledDate) {
@@ -306,7 +347,7 @@ export function VisitCalendar() {
         }
 
         if (!inspectionStageId) {
-            alert('Program stage metadata is not available yet.')
+            metadataWarningAlert.show()
             return
         }
 
@@ -332,7 +373,7 @@ export function VisitCalendar() {
             setDayVisitsModalOpen(true)
         } catch (err) {
             console.error('Error rescheduling visit:', err)
-            alert('Failed to reschedule visit. Please try again.')
+            rescheduleErrorAlert.show()
         } finally {
             setRescheduling(false)
         }
@@ -342,6 +383,101 @@ export function VisitCalendar() {
         newScheduledDate,
         refreshScheduledData,
         selectedVisitForAction,
+        rescheduleErrorAlert,
+        metadataWarningAlert,
+    ])
+
+    const handleScheduleVisit = useCallback(async () => {
+        if (!selectedSchoolForSchedule || !selectedDate) {
+            return
+        }
+
+        if (!inspectionStageId) {
+            metadataWarningAlert.show()
+            return
+        }
+
+        try {
+            setScheduling(true)
+            await scheduleTrackerVisit(dataEngine, {
+                orgUnit: selectedSchoolForSchedule.id,
+                schoolIdentifier: selectedSchoolForSchedule.id,
+                schoolName: selectedSchoolForSchedule.name,
+                districtName: '', // Could extract from path if needed
+                scheduledDate: selectedDate,
+                assignedUserId: currentUserId,
+                programStageId: inspectionStageId,
+            })
+            await refreshScheduledData()
+            setScheduleModalOpen(false)
+            setSelectedSchoolForSchedule(null)
+            setDayVisitsModalOpen(true)
+            scheduleSuccessAlert.show()
+        } catch (err) {
+            console.error('Error scheduling visit:', err)
+
+            // Check if it's a 409 Conflict (duplicate) - check multiple indicators
+            const errorMessage = String(err?.message || '')
+            const statusCode =
+                err?.httpStatusCode ||
+                err?.status ||
+                err?.response?.status ||
+                err?.response?.statusCode ||
+                err?.statusCode ||
+                err?.details?.response?.status ||
+                err?.details?.httpStatusCode ||
+                null
+
+            // Check error details for validation errors (DHIS2 returns errors in details.validationReport)
+            const errorReports =
+                err?.details?.validationReport?.errorReports ||
+                err?.details?.errorReports ||
+                []
+            const hasConflictError = errorReports.some(
+                (er) =>
+                    er?.errorCode === 'E1039' || // ProgramStage is not repeatable and an Event already exists
+                    er?.message?.includes('not repeatable') ||
+                    er?.message?.includes('already exists') ||
+                    er?.message?.includes('Event already exists') ||
+                    er?.message?.includes('already scheduled')
+            )
+
+            // 409 Conflict takes priority - check this first
+            // Also check for the specific pre-check error message
+            const isConflict =
+                statusCode === 409 ||
+                statusCode === '409' ||
+                hasConflictError ||
+                errorMessage.includes('Conflict') ||
+                errorMessage.includes('409') ||
+                errorMessage.toLowerCase().includes('already exists') ||
+                errorMessage.toLowerCase().includes('already scheduled') ||
+                errorMessage.toLowerCase().includes('duplicate') ||
+                errorMessage.toLowerCase().includes('not repeatable') ||
+                errorMessage.includes(
+                    'A visit is already scheduled for this school on this date'
+                )
+
+            if (isConflict) {
+                // Show specific conflict alert
+                scheduleConflictAlert.show()
+            } else {
+                scheduleErrorAlert.show()
+            }
+        } finally {
+            setScheduling(false)
+        }
+    }, [
+        dataEngine,
+        inspectionStageId,
+        selectedDate,
+        selectedSchoolForSchedule,
+        currentUserId,
+        refreshScheduledData,
+        scheduleSuccessAlert,
+        scheduleErrorAlert,
+        scheduleConflictAlert,
+        metadataWarningAlert,
     ])
 
     if (metadataLoading) {
@@ -505,9 +641,7 @@ export function VisitCalendar() {
                                         }`}
                                         onClick={() => {
                                             setSelectedDate(dateStr)
-                                            if (count > 0) {
-                                                setDayVisitsModalOpen(true)
-                                            }
+                                            setDayVisitsModalOpen(true)
                                         }}
                                     >
                                         <span className="pc-day-number">
@@ -562,6 +696,17 @@ export function VisitCalendar() {
                 <Modal large onClose={() => setDayVisitsModalOpen(false)}>
                     <ModalTitle>Scheduled Visits for {selectedDate}</ModalTitle>
                     <ModalContent>
+                        <Box marginBottom="16px">
+                            <Button
+                                primary
+                                onClick={() => {
+                                    setDayVisitsModalOpen(false)
+                                    setScheduleModalOpen(true)
+                                }}
+                            >
+                                Add Visit
+                            </Button>
+                        </Box>
                         {selectedDateVisits.length === 0 && (
                             <NoticeBox>
                                 No scheduled visits for this date.
@@ -692,6 +837,48 @@ export function VisitCalendar() {
                                 onClick={handleRescheduleVisit}
                             >
                                 {rescheduling ? 'Saving…' : 'Save'}
+                            </Button>
+                        </ButtonStrip>
+                    </ModalActions>
+                </Modal>
+            )}
+
+            {scheduleModalOpen && (
+                <Modal
+                    onClose={() => {
+                        setScheduleModalOpen(false)
+                        setDayVisitsModalOpen(true)
+                    }}
+                >
+                    <ModalTitle>Schedule Visit for {selectedDate}</ModalTitle>
+                    <ModalContent>
+                        <Box marginBottom="16px">
+                            <SchoolSelector
+                                selectedSchool={selectedSchoolForSchedule}
+                                onSelectSchool={(school) => {
+                                    setSelectedSchoolForSchedule(school)
+                                }}
+                            />
+                        </Box>
+                    </ModalContent>
+                    <ModalActions>
+                        <ButtonStrip end>
+                            <Button
+                                onClick={() => {
+                                    setScheduleModalOpen(false)
+                                    setDayVisitsModalOpen(true)
+                                }}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                primary
+                                disabled={
+                                    !selectedSchoolForSchedule || scheduling
+                                }
+                                onClick={handleScheduleVisit}
+                            >
+                                {scheduling ? 'Saving…' : 'Schedule'}
                             </Button>
                         </ButtonStrip>
                     </ModalActions>

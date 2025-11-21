@@ -7,8 +7,6 @@ import {
     NoticeBox,
     SingleSelectField,
     SingleSelectOption,
-    Tab,
-    TabBar,
 } from '@dhis2/ui'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -25,7 +23,7 @@ import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper
 import { ClusterTable } from '../../components/school/ClusterTable.jsx'
 import { SchoolDetails } from '../../components/school/SchoolDetails.jsx'
 import { calculatePerformanceScore } from '../../utils/performance.js'
-import './Planner.css'
+import './SchoolDashboard.css'
 
 const normalizeEvents = (raw) => {
     if (!raw) {
@@ -48,7 +46,7 @@ const normalizeEvents = (raw) => {
     return []
 }
 
-export function Planner() {
+export function SchoolDashboard() {
     const dataEngine = useDataEngine()
 
     const {
@@ -69,8 +67,6 @@ export function Planner() {
     const [selectedCluster, setSelectedCluster] = useState('')
     const [selectedSchool, setSelectedSchool] = useState(null)
     const [searchQuery, setSearchQuery] = useState('')
-
-    const [activeTab, setActiveTab] = useState('table')
 
     const [scheduling, setScheduling] = useState(false)
     const [scheduleError, setScheduleError] = useState(null)
@@ -176,7 +172,7 @@ export function Planner() {
         try {
             await Promise.all(promises)
         } catch (err) {
-            console.error('Error refreshing planner data:', err)
+            console.error('Error refreshing dashboard data:', err)
         }
     }, [currentUserId, refetch, refetchUserVisits])
 
@@ -401,96 +397,82 @@ export function Planner() {
             loading={combinedLoading}
             error={combinedError}
             loadingMessage={combinedLoadingMessage}
-            errorTitle="Error loading planner data"
+            errorTitle="Error loading dashboard data"
         >
             <Box className="content-panel">
                 <Card>
                     <Box className="box-padding-16">
-                        <h2 className="planner-page-title">
-                            School Visit Planner
+                        <h2 className="dashboard-page-title">
+                            School Dashboard
                         </h2>
-                        <TabBar>
-                            <Tab
-                                selected={activeTab === 'table'}
-                                onClick={() => setActiveTab('table')}
-                            >
-                                Schools
-                            </Tab>
-                        </TabBar>
-
-                        {activeTab === 'table' && (
-                            <div className="planner-toolbar">
-                                <div className="search-field">
-                                    <InputField
-                                        label="Search Schools"
-                                        placeholder="Type school name to search..."
-                                        dense
-                                        value={searchQuery}
-                                        onChange={({ value }) =>
-                                            setSearchQuery(value)
-                                        }
-                                        clearable
-                                    />
-                                </div>
-                                <div className="cluster-field">
-                                    <SingleSelectField
-                                        label="Select Cluster from Region 1"
-                                        dense
-                                        selected={selectedCluster}
-                                        onChange={({ selected }) => {
-                                            setSelectedCluster(selected)
-                                            setSelectedSchool(null)
-                                        }}
-                                    >
-                                        <SingleSelectOption
-                                            key="all"
-                                            value="all"
-                                            label="All Clusters"
-                                        />
-                                        {clusters.map((cluster) => (
-                                            <SingleSelectOption
-                                                key={cluster.id}
-                                                value={cluster.id}
-                                                label={cluster.name}
-                                            />
-                                        ))}
-                                    </SingleSelectField>
-                                </div>
+                        <div className="dashboard-toolbar">
+                            <div className="search-field">
+                                <InputField
+                                    label="Search Schools"
+                                    placeholder="Type school name to search..."
+                                    dense
+                                    value={searchQuery}
+                                    onChange={({ value }) =>
+                                        setSearchQuery(value)
+                                    }
+                                    clearable
+                                />
                             </div>
-                        )}
+                            <div className="cluster-field">
+                                <SingleSelectField
+                                    label="Select Cluster from Region 1"
+                                    dense
+                                    selected={selectedCluster}
+                                    onChange={({ selected }) => {
+                                        setSelectedCluster(selected)
+                                        setSelectedSchool(null)
+                                    }}
+                                >
+                                    <SingleSelectOption
+                                        key="all"
+                                        value="all"
+                                        label="All Clusters"
+                                    />
+                                    {clusters.map((cluster) => (
+                                        <SingleSelectOption
+                                            key={cluster.id}
+                                            value={cluster.id}
+                                            label={cluster.name}
+                                        />
+                                    ))}
+                                </SingleSelectField>
+                            </div>
+                        </div>
 
                         <Divider className="divider-margin" />
 
-                        {activeTab === 'table' &&
-                            (!selectedCluster ? (
-                                <NoticeBox>
-                                    Please select a cluster to view schools.
-                                </NoticeBox>
-                            ) : (
-                                <Box className="planner-content">
-                                    <ClusterTable
-                                        filteredSchools={schoolsWithVisits}
+                        {!selectedCluster ? (
+                            <NoticeBox>
+                                Please select a cluster to view schools.
+                            </NoticeBox>
+                        ) : (
+                            <Box className="dashboard-content">
+                                <ClusterTable
+                                    filteredSchools={schoolsWithVisits}
+                                    selectedSchool={selectedSchool}
+                                    setSelectedSchool={setSelectedSchool}
+                                />
+
+                                {selectedSchool && (
+                                    <SchoolDetails
+                                        key={`${selectedSchool.id}-${scheduledEvents.length}`}
                                         selectedSchool={selectedSchool}
                                         setSelectedSchool={setSelectedSchool}
+                                        scheduleVisit={scheduleVisit}
+                                        scheduling={scheduling}
+                                        scheduleError={scheduleError}
+                                        refetch={refreshScheduledData}
+                                        scheduledEvents={scheduledEvents}
+                                        currentUserId={currentUserId}
                                     />
-
-                                    {selectedSchool && (
-                                        <SchoolDetails
-                                            key={`${selectedSchool.id}-${scheduledEvents.length}`}
-                                            selectedSchool={selectedSchool}
-                                            setSelectedSchool={
-                                                setSelectedSchool
-                                            }
-                                            scheduleVisit={scheduleVisit}
-                                            scheduling={scheduling}
-                                            scheduleError={scheduleError}
-                                            refetch={refreshScheduledData}
-                                            scheduledEvents={scheduledEvents}
-                                            currentUserId={currentUserId}
-                                        />
-                                    )}
-                                </Box>
-                            ))}
+                                )}
+                            </Box>
+                        )}
                     </Box>
                 </Card>
             </Box>

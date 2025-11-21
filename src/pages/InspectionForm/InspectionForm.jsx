@@ -32,6 +32,7 @@ import {
     IconDelete24,
 } from '@dhis2/ui'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
+import { useLocation } from 'react-router-dom'
 import './InspectionForm.css'
 import {
     userQuery,
@@ -44,10 +45,12 @@ import {
     resolveDataElementId,
     TRACKER_ATTRIBUTE_IDS,
     INSPECTION_PROGRAM_UID,
+    TEXTBOOKS_STAGE_UID,
     findTrackedEntityInstance,
     ensureTrackerContext,
     createEvent as createTrackerEvent,
     updateEvent as updateTrackerEvent,
+    deleteTrackerEvent,
 } from '../../api/tracker.js'
 import ClusterComparison from '../../components/analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../../components/analytics/ExecutiveSummary.jsx'
@@ -204,7 +207,9 @@ export function InspectionForm() {
     const preFillAlert = useAlert('Form pre-filled with last inspection data')
     const noDataAlert = useAlert('No previous inspection data found')
 
+    const location = useLocation()
     const formApiRef = useRef(null)
+    const preFillAlertShownRef = useRef(false)
     const [step, setStep] = useState(1)
     const [activeTab, setActiveTab] = useState('school')
     const [submitted, setSubmitted] = useState(false)
@@ -400,6 +405,23 @@ export function InspectionForm() {
             )
         )
 
+    const removeSubject = (gradeIndex, subjectIndex) =>
+        setGrades((prev) =>
+            prev.map((g, i) =>
+                i === gradeIndex
+                    ? {
+                          ...g,
+                          subjects: g.subjects.filter(
+                              (_, j) => j !== subjectIndex
+                          ),
+                      }
+                    : g
+            )
+        )
+
+    const removeGrade = (gradeIndex) =>
+        setGrades((prev) => prev.filter((_, i) => i !== gradeIndex))
+
     // Totals for learners/teachers/toilets - computed from form values
     const computeTotals = (values) => ({
         totalLearners:
@@ -565,6 +587,28 @@ export function InspectionForm() {
         lazy: true,
     })
 
+    // Lazy query to fetch textbook events for pre-filling
+    const textbooksEventsQuery = {
+        events: {
+            resource: 'tracker/events',
+            params: ({ enrollment, occurredAt }) => ({
+                program: INSPECTION_PROGRAM_UID,
+                programStage: TEXTBOOKS_STAGE_UID,
+                enrollment,
+                occurredAt,
+                status: 'COMPLETED',
+                fields: 'event,enrollment,occurredAt,dataValues[dataElement,value]',
+                skipPaging: true,
+            }),
+        },
+    }
+    const { refetch: fetchTextbooksEvents } = useDataQuery(
+        textbooksEventsQuery,
+        {
+            lazy: true,
+        }
+    )
+
     // Lazy query to fetch today's scheduled visits for current user
     const { refetch: fetchTodayVisits } = useDataQuery(
         todayScheduledVisitsQuery,
@@ -695,6 +739,7 @@ export function InspectionForm() {
         setOrganisationUnit(school)
         setPreFillStatus(null) // Reset status
         setGrades([])
+        preFillAlertShownRef.current = false // Reset alert flag when new school is selected
 
         if (school?.id) {
             try {
@@ -833,8 +878,330 @@ export function InspectionForm() {
                             }
                         })
 
-                        // Pre-fill grades/subjects/textbooks
-                        if (parsedData.grades?.length > 0) {
+                        // Fetch and pre-fill textbooks from separate textbook events
+                        // Get enrollment and date from last inspection event
+                        const enrollmentId = lastEvent.enrollment
+                        const lastInspectionDate =
+                            lastEvent.occurredAt?.split('T')[0]
+
+                        if (
+                            enrollmentId &&
+                            lastInspectionDate &&
+                            textbooksGradeElementId &&
+                            textbooksCourseElementId &&
+                            textbooksCountElementId
+                        ) {
+                            try {
+                                const textbooksResult =
+                                    await fetchTextbooksEvents({
+                                        enrollment: enrollmentId,
+                                        occurredAt: lastInspectionDate,
+                                    })
+                                const textbooksEvents =
+                                    textbooksResult?.events?.events ||
+                                    textbooksResult?.events?.instances ||
+                                    textbooksResult?.events ||
+                                    []
+
+                                // Filter events to only include those from the last inspection date
+                                const filteredTextbooksEvents =
+                                    textbooksEvents.filter((event) => {
+                                        const eventDate =
+                                            event.occurredAt?.split('T')[0]
+                                        return eventDate === lastInspectionDate
+                                    })
+
+                                if (filteredTextbooksEvents.length > 0) {
+                                    // Group events by grade and course
+                                    const gradeMap = new Map()
+
+                                    filteredTextbooksEvents.forEach((event) => {
+                                        const dataValues =
+                                            event.dataValues || []
+                                        const getValue = (dataElementId) => {
+                                            const dv = dataValues.find(
+                                                (d) =>
+                                                    d.dataElement ===
+                                                    dataElementId
+                                            )
+                                            return dv?.value || ''
+                                        }
+
+                                        const gradeValue = getValue(
+                                            textbooksGradeElementId
+                                        )
+                                        const courseValue = getValue(
+                                            textbooksCourseElementId
+                                        )
+                                        const countValue = getValue(
+                                            textbooksCountElementId
+                                        )
+
+                                        if (gradeValue && courseValue) {
+                                            const gradeKey = gradeValue
+                                            if (!gradeMap.has(gradeKey)) {
+                                                gradeMap.set(gradeKey, {
+                                                    grade: gradeValue,
+                                                    subjects: new Map(),
+                                                })
+                                            }
+
+                                            const gradeData =
+                                                gradeMap.get(gradeKey)
+                                            const courseKey = courseValue
+                                            if (
+                                                !gradeData.subjects.has(
+                                                    courseKey
+                                                )
+                                            ) {
+                                                gradeData.subjects.set(
+                                                    courseKey,
+                                                    {
+                                                        course: courseValue,
+                                                        count: 0,
+                                                    }
+                                                )
+                                            }
+
+                                            const subjectData =
+                                                gradeData.subjects.get(
+                                                    courseKey
+                                                )
+                                            subjectData.count +=
+                                                parseIntOrZero(countValue)
+                                        }
+                                    })
+
+                                    // Convert Map structure to grades array format
+                                    const parsedGrades = Array.from(
+                                        gradeMap.values()
+                                    ).map((gradeData) => {
+                                        // Find grade option
+                                        const gradeOption = gradeOptions.find(
+                                            (opt) => {
+                                                const normalized = (val) =>
+                                                    (val || '')
+                                                        .toString()
+                                                        .toLowerCase()
+                                                const candidate = normalized(
+                                                    gradeData.grade
+                                                )
+                                                return (
+                                                    normalized(opt.id) ===
+                                                        candidate ||
+                                                    normalized(opt.code) ===
+                                                        candidate ||
+                                                    normalized(
+                                                        opt.displayName
+                                                    ) === candidate ||
+                                                    normalized(opt.name) ===
+                                                        candidate
+                                                )
+                                            }
+                                        )
+
+                                        // Convert subjects Map to array
+                                        const subjects = Array.from(
+                                            gradeData.subjects.values()
+                                        ).map((subjectData) => {
+                                            // Find course option
+                                            const courseOption =
+                                                courseOptions.find((opt) => {
+                                                    const normalized = (val) =>
+                                                        (val || '')
+                                                            .toString()
+                                                            .toLowerCase()
+                                                    const candidate =
+                                                        normalized(
+                                                            subjectData.course
+                                                        )
+                                                    return (
+                                                        normalized(opt.id) ===
+                                                            candidate ||
+                                                        normalized(opt.code) ===
+                                                            candidate ||
+                                                        normalized(
+                                                            opt.displayName
+                                                        ) === candidate ||
+                                                        normalized(opt.name) ===
+                                                            candidate
+                                                    )
+                                                })
+
+                                            return {
+                                                id: Date.now() + Math.random(),
+                                                courseOptionId:
+                                                    courseOption?.id ||
+                                                    subjectData.course ||
+                                                    '',
+                                                courseOptionCode:
+                                                    courseOption?.code ||
+                                                    courseOption?.id ||
+                                                    subjectData.course ||
+                                                    '',
+                                                courseLabel:
+                                                    courseOption?.displayName ||
+                                                    subjectData.course ||
+                                                    '',
+                                                textbooks: String(
+                                                    subjectData.count || ''
+                                                ),
+                                            }
+                                        })
+
+                                        return {
+                                            id: Date.now() + Math.random(),
+                                            levelOptionId:
+                                                gradeOption?.id ||
+                                                gradeData.grade ||
+                                                '',
+                                            levelOptionCode:
+                                                gradeOption?.code ||
+                                                gradeOption?.id ||
+                                                gradeData.grade ||
+                                                '',
+                                            levelLabel:
+                                                gradeOption?.displayName ||
+                                                gradeData.grade ||
+                                                '',
+                                            subjects,
+                                        }
+                                    })
+
+                                    if (parsedGrades.length > 0) {
+                                        setGrades(parsedGrades)
+                                    }
+                                }
+                            } catch (textbooksErr) {
+                                console.warn(
+                                    'Could not fetch textbook events for pre-filling:',
+                                    textbooksErr
+                                )
+                                // Fall back to parsing from comments if textbook events fetch fails
+                                if (parsedData.grades?.length > 0) {
+                                    setGrades(
+                                        parsedData.grades.map((g) => {
+                                            const gradeValue =
+                                                g.levelOptionCode ||
+                                                g.levelOptionId ||
+                                                g.levelLabel ||
+                                                g.grade ||
+                                                g.name ||
+                                                ''
+                                            const gradeOption =
+                                                gradeOptions.find((opt) => {
+                                                    const normalized = (val) =>
+                                                        (val || '')
+                                                            .toString()
+                                                            .toLowerCase()
+                                                    const candidate =
+                                                        normalized(gradeValue)
+                                                    return (
+                                                        normalized(opt.id) ===
+                                                            candidate ||
+                                                        normalized(opt.code) ===
+                                                            candidate ||
+                                                        normalized(
+                                                            opt.displayName
+                                                        ) === candidate ||
+                                                        normalized(opt.name) ===
+                                                            candidate
+                                                    )
+                                                })
+
+                                            return {
+                                                id: Date.now() + Math.random(),
+                                                levelOptionId:
+                                                    gradeOption?.id ||
+                                                    g.levelOptionId ||
+                                                    '',
+                                                levelOptionCode:
+                                                    gradeOption?.code ||
+                                                    g.levelOptionCode ||
+                                                    gradeOption?.id ||
+                                                    '',
+                                                levelLabel:
+                                                    gradeOption?.displayName ||
+                                                    g.levelLabel ||
+                                                    g.levelName ||
+                                                    g.grade ||
+                                                    g.name ||
+                                                    '',
+                                                subjects: (
+                                                    g.subjects || []
+                                                ).map((s) => {
+                                                    const courseValue =
+                                                        s.courseOptionCode ||
+                                                        s.courseOptionId ||
+                                                        s.courseLabel ||
+                                                        s.name ||
+                                                        ''
+                                                    const courseOption =
+                                                        courseOptions.find(
+                                                            (opt) => {
+                                                                const normalized =
+                                                                    (val) =>
+                                                                        (
+                                                                            val ||
+                                                                            ''
+                                                                        )
+                                                                            .toString()
+                                                                            .toLowerCase()
+                                                                const candidate =
+                                                                    normalized(
+                                                                        courseValue
+                                                                    )
+                                                                return (
+                                                                    normalized(
+                                                                        opt.id
+                                                                    ) ===
+                                                                        candidate ||
+                                                                    normalized(
+                                                                        opt.code
+                                                                    ) ===
+                                                                        candidate ||
+                                                                    normalized(
+                                                                        opt.displayName
+                                                                    ) ===
+                                                                        candidate ||
+                                                                    normalized(
+                                                                        opt.name
+                                                                    ) ===
+                                                                        candidate
+                                                                )
+                                                            }
+                                                        )
+                                                    return {
+                                                        id:
+                                                            Date.now() +
+                                                            Math.random(),
+                                                        courseOptionId:
+                                                            courseOption?.id ||
+                                                            s.courseOptionId ||
+                                                            '',
+                                                        courseOptionCode:
+                                                            courseOption?.code ||
+                                                            s.courseOptionCode ||
+                                                            courseOption?.id ||
+                                                            '',
+                                                        courseLabel:
+                                                            courseOption?.displayName ||
+                                                            s.courseLabel ||
+                                                            s.name ||
+                                                            courseOption?.code ||
+                                                            '',
+                                                        textbooks: String(
+                                                            s.textbooks || ''
+                                                        ),
+                                                    }
+                                                }),
+                                            }
+                                        })
+                                    )
+                                }
+                            }
+                        } else if (parsedData.grades?.length > 0) {
+                            // Fallback: use grades from comments if textbook events not available
                             setGrades(
                                 parsedData.grades.map((g) => {
                                     const gradeValue =
@@ -1110,13 +1477,45 @@ export function InspectionForm() {
         // Pre-fill form from last inspection (runs in background)
         handleSchoolSelection(school, formApiRef.current)
     }
-    // Show previous visit alert when entering step 2
+
+    // Handle navigation state from Home page (jump to step 2 with pre-selected school)
     useEffect(() => {
-        if (step === 2) {
+        if (location.state?.selectedSchool && formApiRef.current) {
+            const { selectedSchool, scheduledEvent } = location.state
+
+            // Set the organization unit
+            setOrganisationUnit(selectedSchool)
+
+            // Set form values
+            formApiRef.current.change('orgUnit', selectedSchool.id)
+            formApiRef.current.change('schoolName', selectedSchool.name)
+
+            // Remember the scheduled event for later update
+            if (scheduledEvent) {
+                setSelectedScheduledEvent(scheduledEvent)
+            }
+
+            // Go directly to step 2
+            setStep(2)
+
+            // Pre-fill form from last inspection (runs in background)
+            handleSchoolSelection(selectedSchool, formApiRef.current)
+
+            // Clear the navigation state to prevent re-triggering
+            window.history.replaceState({}, document.title)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.state])
+
+    // Show previous visit alert when entering step 2 (only once)
+    useEffect(() => {
+        if (step === 2 && !preFillAlertShownRef.current) {
             if (preFillStatus === 'found') {
                 preFillAlert.show()
+                preFillAlertShownRef.current = true
             } else if (preFillStatus === 'not-found') {
                 noDataAlert.show()
+                preFillAlertShownRef.current = true
             }
         }
     }, [step, preFillStatus, preFillAlert, noDataAlert])
@@ -1156,14 +1555,6 @@ export function InspectionForm() {
             )
 
             if (step2Errors.length > 0) {
-                // Log which fields have errors for debugging
-                console.log(
-                    'Validation errors on step 2:',
-                    step2Errors.map((key) => ({
-                        field: key,
-                        error: errors[key],
-                    }))
-                )
                 warningAlert.show()
                 return
             }
@@ -1205,14 +1596,6 @@ export function InspectionForm() {
             )
 
             if (step3Errors.length > 0) {
-                // Log which fields have errors for debugging
-                console.log(
-                    'Validation errors on step 3:',
-                    step3Errors.map((key) => ({
-                        field: key,
-                        error: errors[key],
-                    }))
-                )
                 warningAlert.show()
                 return
             }
@@ -1242,17 +1625,6 @@ export function InspectionForm() {
             const occurredAt = new Date(values.visitDate).toISOString()
 
             // Validate that we have data to save
-            console.log('Submission data:', {
-                baseValuesCount: baseValues.length,
-                baseValues: baseValues,
-                textbookEntriesCount: textbookEntries.length,
-                confirmedActionPointEventsCount:
-                    confirmedActionPointEvents.length,
-                inspectionStageId,
-                textbooksStageId,
-                actionPointsStageId,
-            })
-
             if (baseValues.length === 0) {
                 throw new Error('No data values to save for inspection event')
             }
@@ -1336,19 +1708,8 @@ export function InspectionForm() {
                     )
                 }
 
-                console.log('Updating inspection event:', {
-                    event: selectedScheduledEvent.event,
-                    program: INSPECTION_PROGRAM_UID,
-                    enrollment: existingEnrollment,
-                    trackedEntity: trackedEntityInstanceId,
-                    dataValuesCount: baseValues.length,
-                    baseValues: baseValues.slice(0, 5), // Log first 5 for debugging
-                    programStage: inspectionStageId,
-                    orgUnit: values.orgUnit,
-                })
-
                 try {
-                    const updateResult = await updateTrackerEvent(dataEngine, {
+                    await updateTrackerEvent(dataEngine, {
                         event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
@@ -1360,7 +1721,6 @@ export function InspectionForm() {
                         dataValues: baseValues,
                     })
 
-                    console.log('Inspection event update result:', updateResult)
                     updateAlert.show()
                 } catch (err) {
                     console.error('Error updating inspection event:', err)
@@ -1369,15 +1729,6 @@ export function InspectionForm() {
                     )
                 }
             } else {
-                console.log('Creating new inspection event:', {
-                    enrollment: enrollmentId,
-                    trackedEntity: trackedEntityInstanceId,
-                    dataValuesCount: baseValues.length,
-                    baseValues: baseValues.slice(0, 5), // Log first 5 for debugging
-                    programStage: inspectionStageId,
-                    orgUnit: values.orgUnit,
-                })
-
                 try {
                     const createResult = await createTrackerEvent(dataEngine, {
                         enrollment: enrollmentId,
@@ -1399,10 +1750,69 @@ export function InspectionForm() {
                 }
             }
 
+            // Delete old textbook events for this enrollment and inspection date before creating new ones
+            // This ensures that if grades/subjects are removed, they are also removed from DHIS2
+            if (enrollmentToUse && textbooksStageId) {
+                try {
+                    const oldTextbooksQuery = {
+                        events: {
+                            resource: 'tracker/events',
+                            params: {
+                                program: INSPECTION_PROGRAM_UID,
+                                programStage: textbooksStageId,
+                                enrollment: enrollmentToUse,
+                                occurredAt: occurredAt.split('T')[0],
+                                status: 'COMPLETED',
+                                fields: 'event,occurredAt',
+                                skipPaging: true,
+                            },
+                        },
+                    }
+                    const oldTextbooksData = await dataEngine.query(
+                        oldTextbooksQuery
+                    )
+                    const oldTextbooksEvents =
+                        oldTextbooksData?.events?.events ||
+                        oldTextbooksData?.events?.instances ||
+                        oldTextbooksData?.events ||
+                        []
+
+                    // Filter events to only include those from the inspection date
+                    const inspectionDate = occurredAt.split('T')[0]
+                    const eventsToDelete = oldTextbooksEvents.filter(
+                        (event) => {
+                            const eventDate = event.occurredAt?.split('T')[0]
+                            return eventDate === inspectionDate
+                        }
+                    )
+
+                    // Delete old textbook events
+                    if (eventsToDelete.length > 0) {
+                        for (const oldEvent of eventsToDelete) {
+                            try {
+                                await deleteTrackerEvent(dataEngine, {
+                                    eventId: oldEvent.event,
+                                })
+                            } catch (deleteErr) {
+                                console.warn(
+                                    'Error deleting old textbook event:',
+                                    deleteErr,
+                                    oldEvent
+                                )
+                                // Continue with deletion of other events even if one fails
+                            }
+                        }
+                    }
+                } catch (deleteQueryErr) {
+                    console.warn(
+                        'Could not query old textbook events for deletion:',
+                        deleteQueryErr
+                    )
+                    // Continue with creating new events even if deletion query fails
+                }
+            }
+
             if (textbookEntries.length > 0 && textbooksStageId) {
-                console.log(
-                    `Creating ${textbookEntries.length} textbook events`
-                )
                 for (const entry of textbookEntries) {
                     const dataValues = []
                     if (textbooksGradeElementId) {
@@ -1433,7 +1843,7 @@ export function InspectionForm() {
                     }
 
                     try {
-                        const result = await createTrackerEvent(dataEngine, {
+                        await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
                             trackedEntity: trackedEntityInstanceId,
                             orgUnit: values.orgUnit,
@@ -1442,7 +1852,6 @@ export function InspectionForm() {
                             status: 'COMPLETED',
                             dataValues,
                         })
-                        console.log('Textbook event created:', result)
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -1452,24 +1861,12 @@ export function InspectionForm() {
                         throw err // Re-throw to stop submission
                     }
                 }
-                console.log('Textbook events created successfully')
-            } else {
-                console.log(
-                    'No textbook entries to create or textbooksStageId missing:',
-                    {
-                        textbookEntriesLength: textbookEntries.length,
-                        textbooksStageId,
-                    }
-                )
             }
 
             if (confirmedActionPointEvents.length > 0 && actionPointsStageId) {
-                console.log(
-                    `Creating ${confirmedActionPointEvents.length} action point events`
-                )
                 for (const actionEvent of confirmedActionPointEvents) {
                     try {
-                        const result = await createTrackerEvent(dataEngine, {
+                        await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
                             trackedEntity: trackedEntityInstanceId,
                             orgUnit: values.orgUnit,
@@ -1478,7 +1875,6 @@ export function InspectionForm() {
                             status: 'ACTIVE',
                             dataValues: actionEvent.dataValues,
                         })
-                        console.log('Action point event created:', result)
                     } catch (err) {
                         console.error(
                             'Error creating action point event:',
@@ -1488,16 +1884,6 @@ export function InspectionForm() {
                         throw err // Re-throw to stop submission
                     }
                 }
-                console.log('Action point events created successfully')
-            } else {
-                console.log(
-                    'No action points to create or actionPointsStageId missing:',
-                    {
-                        confirmedActionPointEventsLength:
-                            confirmedActionPointEvents.length,
-                        actionPointsStageId,
-                    }
-                )
             }
 
             setSubmitted(true)
@@ -2091,6 +2477,19 @@ export function InspectionForm() {
                                                         {/* Courses Table */}
                                                         <div className="subjects-box">
                                                             <DataTable>
+                                                                <DataTableHead>
+                                                                    <DataTableRow>
+                                                                        <DataTableCell>
+                                                                            Course
+                                                                        </DataTableCell>
+                                                                        <DataTableCell>
+                                                                            Textbooks
+                                                                        </DataTableCell>
+                                                                        <DataTableCell>
+                                                                            Actions
+                                                                        </DataTableCell>
+                                                                    </DataTableRow>
+                                                                </DataTableHead>
                                                                 <DataTableBody>
                                                                     {(
                                                                         g.subjects ||
@@ -2194,6 +2593,23 @@ export function InspectionForm() {
                                                                                         }
                                                                                     />
                                                                                 </DataTableCell>
+                                                                                <DataTableCell>
+                                                                                    <Button
+                                                                                        small
+                                                                                        destructive
+                                                                                        icon={
+                                                                                            <IconDelete24 />
+                                                                                        }
+                                                                                        onClick={() =>
+                                                                                            removeSubject(
+                                                                                                gi,
+                                                                                                si
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        Delete
+                                                                                    </Button>
+                                                                                </DataTableCell>
                                                                             </DataTableRow>
                                                                         )
                                                                     )}
@@ -2229,6 +2645,23 @@ export function InspectionForm() {
                                                             Total:{' '}
                                                             {gradeTotal(g)}{' '}
                                                             textbooks
+                                                        </div>
+                                                        {/* Delete Grade button */}
+                                                        <div className="grade-footer-row">
+                                                            <Button
+                                                                small
+                                                                destructive
+                                                                icon={
+                                                                    <IconDelete24 />
+                                                                }
+                                                                onClick={() =>
+                                                                    removeGrade(
+                                                                        gi
+                                                                    )
+                                                                }
+                                                            >
+                                                                Delete Grade
+                                                            </Button>
                                                         </div>
                                                     </div>
                                                 )

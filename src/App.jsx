@@ -9,7 +9,7 @@ import classes from './App.module.css'
 import { Navigation } from './Navigation.jsx'
 import { Home } from './pages/Home/Home.jsx'
 import { InspectionForm } from './pages/InspectionForm/InspectionForm.jsx'
-import { Planner } from './pages/Planner/Planner.jsx'
+import { SchoolDashboard } from './pages/SchoolDashboard/SchoolDashboard.jsx'
 
 //Main app component (routing, layout)
 
@@ -27,7 +27,7 @@ function MyApp() {
                             path="/inspection"
                             element={<InspectionForm />}
                         />
-                        <Route path="/planner" element={<Planner />} />
+                        <Route path="/planner" element={<SchoolDashboard />} />
                         <Route path="*" element={<Navigate to="/" replace />} />
                     </Routes>
                 </div>

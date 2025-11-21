@@ -411,12 +411,18 @@ export function SchoolDetails({
                     <>
                         <Divider margin="12px 0" />
                         <h4>Action Points</h4>
-                        <DataTable>
+                        <DataTable className="action-points-table">
                             <DataTableHead>
                                 <DataTableRow>
-                                    <DataTableCell>Description</DataTableCell>
-                                    <DataTableCell>Status</DataTableCell>
-                                    <DataTableCell>Due Date</DataTableCell>
+                                    <DataTableCell className="action-points-header-cell">
+                                        Description
+                                    </DataTableCell>
+                                    <DataTableCell className="action-points-header-cell">
+                                        Status
+                                    </DataTableCell>
+                                    <DataTableCell className="action-points-header-cell">
+                                        Due Date
+                                    </DataTableCell>
                                 </DataTableRow>
                             </DataTableHead>
                             <DataTableBody>
@@ -454,15 +460,45 @@ export function SchoolDetails({
                                             : dueDate
                                         : '—'
 
+                                    // Determine status badge class
+                                    const statusValue = String(
+                                        status || ''
+                                    ).toLowerCase()
+                                    let statusBadgeClass = 'status-default'
+                                    if (
+                                        statusValue.includes('pending') ||
+                                        statusValue === 'pending'
+                                    ) {
+                                        statusBadgeClass = 'status-pending'
+                                    } else if (
+                                        statusValue.includes('progress') ||
+                                        statusValue === 'in_progress' ||
+                                        statusValue === 'in progress'
+                                    ) {
+                                        statusBadgeClass = 'status-in-progress'
+                                    } else if (
+                                        statusValue.includes('completed') ||
+                                        statusValue === 'completed'
+                                    ) {
+                                        statusBadgeClass = 'status-completed'
+                                    }
+
                                     return (
-                                        <DataTableRow key={i}>
-                                            <DataTableCell>
+                                        <DataTableRow
+                                            key={i}
+                                            className="action-point-row"
+                                        >
+                                            <DataTableCell className="action-point-description">
                                                 {description}
                                             </DataTableCell>
                                             <DataTableCell>
-                                                {statusLabel}
+                                                <span
+                                                    className={`status-badge ${statusBadgeClass}`}
+                                                >
+                                                    {statusLabel}
+                                                </span>
                                             </DataTableCell>
-                                            <DataTableCell>
+                                            <DataTableCell className="action-point-due-date">
                                                 {formattedDueDate}
                                             </DataTableCell>
                                         </DataTableRow>

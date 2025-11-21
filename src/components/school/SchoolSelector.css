@@ -1,71 +1,146 @@
 /* === Base container === */
 .school-selector {
     inline-size: 100%;
+    position: relative;
+}
+
+/* === Label styling === */
+.school-selector .menu-label {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #212934;
+    margin-block-end: 0.75rem;
+    display: block;
 }
 
 /* === Dropdown input box === */
 .school-select-box {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    padding: 0.6rem 0.8rem;
-    font-size: 0.9rem;
-    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    font-size: 0.9375rem;
+    background: #ffffff;
     cursor: pointer;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    color: #212934;
 }
 
 .school-select-box:hover {
-    background-color: #f5f5f5;
+    background-color: #f6f8fa;
+    border-color: #1976d2;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.school-select-box:focus {
+    outline: 2px solid #1976d2;
+    outline-offset: 2px;
 }
 
 .arrow {
     font-size: 0.8rem;
-    color: #555;
+    color: #6b7280;
+    margin-inline-start: 0.5rem;
+    transition: transform 0.2s ease;
 }
 
 /* === Dropdown container === */
 .menu-container {
-    border: 1px solid #ccc;
-    border-radius: 4px;
-    margin-block-start: 0.4rem;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    margin-block-start: 0.5rem;
     background: #fff;
-    max-block-size: 45vh;
+    max-block-size: 60vh;
     overflow-y: auto;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    position: relative;
+    z-index: 10;
+    animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Backdrop overlay for closing the dropdown */
+.tree-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.1);
+    z-index: 9;
+    cursor: pointer;
+}
+
+/* === Menu Level Styling === */
+.menu-level {
+    inline-size: 100%;
+}
+
+.menu-item-wrapper {
+    inline-size: 100%;
+    transition: background-color 0.15s ease;
 }
 
 /* === Indentation and text colors === */
 .level-1 {
     font-weight: 600;
+    padding-inline-start: 0.5rem;
 }
 
 .level-2 {
-    margin-inline-start: 1rem;
+    margin-inline-start: 1.5rem;
     font-weight: 500;
+    padding-inline-start: 0.5rem;
 }
 
 .level-3 {
-    margin-inline-start: 2rem;
+    margin-inline-start: 3rem;
+    padding-inline-start: 0.5rem;
 }
 
 .level-4 {
-    margin-inline-start: 3rem;
+    margin-inline-start: 4.5rem;
+    padding-inline-start: 0.5rem;
 }
 
-/* === Hover effects === */
-.level-4:hover {
-    background-color: #f2f6f7; /* clean isolated hover for schools */
-    transition: background-color 0.15s ease-in-out;
-    z-index: 3;
+/* === Menu Item Styling === */
+.menu-item-wrapper [class*='MenuItem'],
+.menu-item-wrapper button {
+    inline-size: 100%;
+    text-align: start;
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.menu-item-wrapper:hover {
+    background-color: #e8f0fe;
 }
 
 /* === Selected highlight === */
-.menu-item4.selected {
-    background-color: #e0f7fa !important;
-    font-weight: bold;
-    z-index: 3;
+.menu-item4.selected,
+.menu-item-wrapper.selected {
+    background-color: #1976d2 !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+}
+
+.menu-item4.selected [class*='MenuItem'],
+.menu-item-wrapper.selected [class*='MenuItem'],
+.menu-item4.selected button,
+.menu-item-wrapper.selected button {
+    color: #ffffff !important;
+    background-color: transparent !important;
 }
 
 /* === Scrollbar styling === */
@@ -82,35 +157,8 @@
     background: #aaa;
 }
 
-/* Step header with numbered circle */
-.step-header {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin: 1rem 0 0.5rem;
-}
-
-.step-badge {
-    inline-size: 34px;
-    block-size: 34px;
-    border-radius: 50%;
-    background: #3f5f84; /* same tone as your screenshot */
-    color: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-weight: 700;
-    font-size: 0.95rem;
-}
-
-/* Section cards */
-.section-card {
-    border: 1px solid #e3e3e3;
-    border-radius: 6px;
-    background: #fff;
-    padding: 0.9rem;
-}
-/* Validation notice box */
-.school-selector .validation-notice {
-    margin-block-end: 1rem;
+.no-options-message {
+    padding: 1rem;
+    color: #6b7280;
+    text-align: center;
 }
