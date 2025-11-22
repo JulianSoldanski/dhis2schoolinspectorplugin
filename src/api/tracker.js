@@ -171,13 +171,17 @@ export const findTrackedEntityInstance = async (
  * Create a new Tracked Entity Instance (TEI)
  * POST /api/tracker?async=false
  */
-export async function createTrackedEntityInstance(dataEngine, payload) {
+export async function createTrackedEntityInstance(
+    dataEngine,
+    payload,
+    trackedEntityType = TRACKED_ENTITY_TYPE_UID
+) {
     if (!payload.orgUnit) {
         throw new Error('Missing orgUnit in TEI payload')
     }
 
     const entity = {
-        trackedEntityType: TRACKED_ENTITY_TYPE_UID,
+        trackedEntityType: trackedEntityType,
         ...payload,
     }
 
@@ -210,7 +214,7 @@ export async function createTrackedEntityInstance(dataEngine, payload) {
  */
 export const createEnrollment = async (
     engine,
-    { trackedEntity, orgUnit, enrollmentDate, incidentDate }
+    { trackedEntity, orgUnit, enrollmentDate, incidentDate, program = INSPECTION_PROGRAM_UID }
 ) => {
     if (!trackedEntity) {
         throw new Error('Missing trackedEntity for enrollment creation')
@@ -222,7 +226,7 @@ export const createEnrollment = async (
     const payload = {
         enrollments: [
             {
-                program: INSPECTION_PROGRAM_UID,
+                program: program,
                 trackedEntity,
                 orgUnit,
                 enrolledAt,
@@ -299,12 +303,13 @@ export const createEvent = async (
         eventDate,
         status = 'COMPLETED',
         dataValues = [],
+        program = INSPECTION_PROGRAM_UID,
     }
 ) => {
     const payload = {
         events: [
             {
-                program: INSPECTION_PROGRAM_UID,
+                program: program,
                 programStage,
                 enrollment,
                 trackedEntity,
@@ -833,6 +838,15 @@ export const inspectionProgramMetadataQuery = {
                 'programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName]]',
                 'programStages[id,displayName,repeatable,programStageDataElements[dataElement[id,code,displayName,formName,optionSet[id,displayName,code,options[id,code,displayName]]]]]',
             ].join(','),
+        },
+    },
+}
+
+export const actionPointProgramMetadataQuery = {
+    program: {
+        resource: 'programs/GrG8mVORNbt',
+        params: {
+            fields: 'id,displayName,trackedEntityType[id],programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName,optionSet[id,options[id,code,displayName]]]],programStages[id,displayName,programStageDataElements[dataElement[id,code,displayName]]]',
         },
     },
 }

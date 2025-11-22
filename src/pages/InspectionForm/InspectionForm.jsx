@@ -40,6 +40,7 @@ import {
     todayScheduledVisitsQuery,
     orgUnitsByIdsQuery,
     inspectionProgramMetadataQuery,
+    actionPointProgramMetadataQuery,
     resolveProgramStageId,
     resolveProgramStageDataElement,
     resolveDataElementId,
@@ -48,6 +49,8 @@ import {
     TEXTBOOKS_STAGE_UID,
     findTrackedEntityInstance,
     ensureTrackerContext,
+    createEnrollment,
+    createTrackedEntityInstance,
     createEvent as createTrackerEvent,
     updateEvent as updateTrackerEvent,
     deleteTrackerEvent,
@@ -68,6 +71,16 @@ const ACTION_POINT_DATA_ELEMENT_CODES = {
     status: 'aQjcRk6rtKD',
     dueDate: 'tCiyc157hqE',
 }
+
+const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
+const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
+    linkage: 'Hi3IjyMXzeW',
+    description: 'pD1qgZajMVR',
+    dueDate: 'FhfpzhP2D3d',
+    status: 'DYMvOjT9kkt',
+    schoolName: 'l4F6FQVSDYA'
+}
+const ACTION_POINT_LINKAGE_VALUE = 'j40igAlIHbG'
 
 const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
     { value: 'PENDING', label: 'Pending' },
@@ -455,6 +468,37 @@ export function InspectionForm() {
         error: programMetadataError,
     } = useDataQuery(inspectionProgramMetadataQuery)
     const programMetadata = programMetadataData?.program
+
+    const { data: actionPointMetadataData } = useDataQuery(
+        actionPointProgramMetadataQuery
+    )
+    const actionPointProgramMetadata = actionPointMetadataData?.program
+
+    const actionPointProgramStageId = useMemo(() => {
+        return actionPointProgramMetadata?.programStages?.[0]?.id
+    }, [actionPointProgramMetadata])
+
+    const actionPointTrackedEntityTypeId = useMemo(() => {
+        return actionPointProgramMetadata?.trackedEntityType?.id
+    }, [actionPointProgramMetadata])
+
+    // Get status option codes from the tracked entity attribute's option set
+    const actionPointStatusAttributeOptions = useMemo(() => {
+        if (!actionPointProgramMetadata?.programTrackedEntityAttributes) {
+            return []
+        }
+        
+        const statusAttribute = actionPointProgramMetadata.programTrackedEntityAttributes.find(
+            ptea => ptea.trackedEntityAttribute?.id === ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+        )
+        
+        const options = statusAttribute?.trackedEntityAttribute?.optionSet?.options || []
+        return options.map((opt) => ({
+            id: opt.id,
+            code: opt.code || opt.id,
+            displayName: opt.displayName || opt.name || opt.code || opt.id,
+        }))
+    }, [actionPointProgramMetadata])
 
     // Fetch action point status option set directly
     const actionPointStatusOptionSetQuery = {
@@ -1642,14 +1686,6 @@ export function InspectionForm() {
             const { totalSeatsDesks } = computeTotals(values)
             const { baseValues } = buildDataValues(values, totalSeatsDesks)
             const textbookEntries = buildTextbookEntries()
-            const confirmedActionPointEvents = prepareConfirmedActionPoints(
-                Array.isArray(values?.actionPoints) ? values.actionPoints : [],
-                {
-                    descriptionDataElement: actionPointDescriptionElementId,
-                    statusDataElement: actionPointStatusElementId,
-                    dueDateDataElement: actionPointDueDateElementId,
-                }
-            )
             const occurredAt = new Date(values.visitDate).toISOString()
 
             // Validate that we have data to save
@@ -1719,6 +1755,144 @@ export function InspectionForm() {
                       }
                     : prev
             )
+
+            // --- NEW ACTION POINTS LOGIC ---
+            const actionPointEnrollmentIds = []
+            if (
+                values.actionPoints &&
+                values.actionPoints.length > 0 &&
+                actionPointTrackedEntityTypeId
+            ) {
+                // Log for debugging
+                if (!actionPointTrackedEntityTypeId) {
+                    console.error('actionPointTrackedEntityTypeId is not set', {
+                        actionPointProgramMetadata,
+                        trackedEntityType: actionPointProgramMetadata?.trackedEntityType,
+                    })
+                    throw new Error('Action point program TrackedEntityType is not available')
+                }
+
+                for (const ap of values.actionPoints) {
+                    if (!ap.confirmed) {
+                        continue
+                    }
+
+                    try {
+                        // 1. Create a new TEI for this action point with the correct TrackedEntityType
+                        // Set tracked entity attributes (linkage, description, dueDate, status, createdDate)
+                        const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
+                        
+                        // Map status value to option code
+                        // Status can be: "0" (Pending), "1" (In Progress), "2" (Completed)
+                        // or codes like "PENDING", "IN_PROGRESS", "COMPLETED"
+                        const statusValue = ap.status || '0'
+                        let statusOptionCode = statusValue
+                        
+                        if (actionPointStatusAttributeOptions.length > 0) {
+                            // If status is a numeric index, map it to the option code by index
+                            const statusIndex = parseInt(statusValue, 10)
+                            if (!isNaN(statusIndex) && statusIndex >= 0 && statusIndex < actionPointStatusAttributeOptions.length) {
+                                // Use the option at the index position
+                                statusOptionCode = actionPointStatusAttributeOptions[statusIndex].code
+                            } else {
+                                // Try to find by code or displayName
+                                const matchingOption = actionPointStatusAttributeOptions.find(
+                                    opt => opt.code?.toLowerCase() === String(statusValue).toLowerCase() ||
+                                           opt.displayName?.toLowerCase() === String(statusValue).toLowerCase()
+                                )
+                                if (matchingOption) {
+                                    statusOptionCode = matchingOption.code
+                                } else {
+                                    // Fallback: try to find by partial match
+                                    const statusUpper = String(statusValue).toUpperCase()
+                                    if (statusUpper.includes('PENDING') || statusUpper === '0') {
+                                        const pendingOption = actionPointStatusAttributeOptions.find(
+                                            opt => opt.displayName?.toLowerCase().includes('pending') ||
+                                                   opt.code?.toLowerCase().includes('pending')
+                                        )
+                                        statusOptionCode = pendingOption?.code || actionPointStatusAttributeOptions[0]?.code || statusValue
+                                    } else if (statusUpper.includes('PROGRESS') || statusUpper === '1') {
+                                        const inProgressOption = actionPointStatusAttributeOptions.find(
+                                            opt => opt.displayName?.toLowerCase().includes('progress') ||
+                                                   opt.code?.toLowerCase().includes('progress')
+                                        )
+                                        statusOptionCode = inProgressOption?.code || actionPointStatusAttributeOptions[1]?.code || statusValue
+                                    } else if (statusUpper.includes('COMPLETED') || statusUpper === '2') {
+                                        const completedOption = actionPointStatusAttributeOptions.find(
+                                            opt => opt.displayName?.toLowerCase().includes('completed') ||
+                                                   opt.code?.toLowerCase().includes('completed')
+                                        )
+                                        statusOptionCode = completedOption?.code || actionPointStatusAttributeOptions[2]?.code || statusValue
+                                    }
+                                }
+                            }
+                        }
+                        
+                        const apAttributes = [
+                            {
+                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
+                                value: ACTION_POINT_LINKAGE_VALUE,
+                            },
+                            {
+                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
+                                value: ap.description || '',
+                            },
+                            {
+                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
+                                value: ap.dueDate
+                                    ? normalizeDateValue(ap.dueDate)
+                                    : '',
+                            },
+                            {
+                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.status,
+                                value: statusOptionCode,
+                            },
+                            {
+                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
+                                value: schoolName || '',
+                            },
+                            {
+                                attribute: 'pTm4BxFuQV4',
+                                value: todayDate,
+                            },
+                        ]
+
+                        const apTeiId = await createTrackedEntityInstance(
+                            dataEngine,
+                            {
+                                orgUnit: values.orgUnit,
+                                attributes: apAttributes,
+                            },
+                            actionPointTrackedEntityTypeId
+                        )
+
+                        // 2. Create Enrollment in Action Point Program
+                        const apEnrollmentId = await createEnrollment(
+                            dataEngine,
+                            {
+                                trackedEntity: apTeiId,
+                                orgUnit: values.orgUnit,
+                                enrollmentDate: occurredAt,
+                                incidentDate: occurredAt,
+                                program: ACTION_POINT_PROGRAM_UID,
+                            }
+                        )
+
+                        actionPointEnrollmentIds.push(apEnrollmentId)
+                    } catch (err) {
+                        console.error('Error creating action point:', err)
+                        throw err
+                    }
+                }
+            }
+
+            // Add linkage to baseValues for the Inspection Event
+           /* if (actionPointEnrollmentIds.length > 0) {
+                baseValues.push({
+                    dataElement: INSPECTION_LINKAGE_DATA_ELEMENT,
+                    value: actionPointEnrollmentIds.join(', '),
+                })
+            }*/
 
             // Determine which enrollment to use
             // If updating a scheduled event, use its existing enrollment
@@ -1891,28 +2065,6 @@ export function InspectionForm() {
                 }
             }
 
-            if (confirmedActionPointEvents.length > 0 && actionPointsStageId) {
-                for (const actionEvent of confirmedActionPointEvents) {
-                    try {
-                    await createTrackerEvent(dataEngine, {
-                            enrollment: enrollmentToUse,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: actionPointsStageId,
-                        eventDate: occurredAt,
-                        status: 'ACTIVE',
-                        dataValues: actionEvent.dataValues,
-                    })
-                    } catch (err) {
-                        console.error(
-                            'Error creating action point event:',
-                            err,
-                            actionEvent
-                        )
-                        throw err // Re-throw to stop submission
-                    }
-                }
-            }
 
             setSubmitted(true)
             setSelectedScheduledEvent(null)
@@ -2839,15 +2991,15 @@ export function InspectionForm() {
 
                                         {/* Analytics Section */}
                                         {organisationUnit && (
-                                            <Box style={{ marginTop: '32px' }}>
+                                            <Box style={{ marginTop: '40px' }}>
                                                 <hr
-                                                    style={{
-                                                        marginBottom: '24px',
+                                                        style={{
+                                                        marginBottom: '32px',
                                                     }}
                                                 />
                                                 <h4
                                                     className="sub-header"
-                                                    style={{
+                                                                                style={{
                                                         marginBottom: '16px',
                                                     }}
                                                 >
@@ -2891,8 +3043,8 @@ export function InspectionForm() {
                                                                 setAnalyticsTab(
                                                                     tab.id
                                                                 )
-                                                            }
-                                                            style={{
+                                                                    }
+                                                                    style={{
                                                                 padding:
                                                                     '8px 16px',
                                                                 border: 'none',
@@ -2935,7 +3087,7 @@ export function InspectionForm() {
                                                     {analyticsTab ===
                                                         'standards' && (
                                                         <Card
-                                                            style={{
+                                                                        style={{
                                                                 padding: '1rem',
                                                             }}
                                                         >
@@ -2953,7 +3105,7 @@ export function InspectionForm() {
                                                     {analyticsTab ===
                                                         'trends' && (
                                                         <Card
-                                                            style={{
+                                                                                    style={{
                                                                 padding: '1rem',
                                                             }}
                                                         >
@@ -2971,7 +3123,7 @@ export function InspectionForm() {
                                                     {analyticsTab ===
                                                         'comparison' && (
                                                         <Card
-                                                            style={{
+                                                                        style={{
                                                                 padding: '1rem',
                                                             }}
                                                         >
@@ -2989,7 +3141,7 @@ export function InspectionForm() {
                                                 </Box>
                                             </Box>
                                         )}
-                                        <Box className="modal-summary">
+                                        <Box className="modal-summary" style={{ marginTop: '40px' }}>
                                                 <InspectionSummary
                                                     schoolName={organisationUnit?.displayName || organisationUnit?.name || ''}
                                                     inspectorName={values.inspectorSignature || ''}
@@ -3005,13 +3157,13 @@ export function InspectionForm() {
                                                     totalTextbooks={totalTextbooksAllGrades}
                                                 />
 
-                                                <hr />
+                                                <hr style={{ marginTop: '40px', marginBottom: '32px' }} />
 
                                             {/* Action Points Section */}
                                             <h4
                                                 className="sub-header"
                                                         style={{
-                                                    marginTop: '24px',
+                                                    marginTop: '40px',
                                                     marginBottom: '8px',
                                                 }}
                                             >
@@ -3093,12 +3245,12 @@ export function InspectionForm() {
                                                             onRemove={handleRemove}
                                                             statusOptions={actionPointStatusOptions}
                                                         />
-                                                    )
-                                                }}
-                                            </ReactFinalForm.Field>
+                                                )
+                                            }}
+                                        </ReactFinalForm.Field>
                                         </Box>
 
-                                        <Box className="box-margin-top-16">
+                                        <Box style={{ marginTop: '40px' }}>
                                             <ButtonStrip>
                                                 <Button
                                                     icon={<IconArrowLeft24 />}
@@ -3136,8 +3288,8 @@ export function InspectionForm() {
 
                                             {/* Full Summary Section */}
                                             <Box
-                                                style={{
-                                                    marginBottom: '24px',
+                                                        style={{
+                                                    marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
@@ -3160,24 +3312,17 @@ export function InspectionForm() {
 
                                             {/* Action Points Summary (Read-only) */}
                                             <Box
-                                                style={{
-                                                    marginBottom: '24px',
+                                                                    style={{
+                                                    marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
                                                 }}
                                             >
-                                                <h4
-                                                    style={{
-                                                        marginTop: 0,
-                                                        marginBottom: '16px',
-                                                    }}
-                                                >
-                                                    Action Points Summary
-                                                </h4>
+                                               
                                                 {actionPoints.length === 0 ? (
-                                                    <p
-                                                        style={{
+                                                                    <p
+                                                                        style={{
                                                             color: '#666',
                                                             margin: 0,
                                                         }}
@@ -3186,40 +3331,8 @@ export function InspectionForm() {
                                                     </p>
                                                 ) : (
                                                     <>
-                                                        <p
-                                                        style={{
-                                                                marginBottom:
-                                                                    '12px',
-                                                                marginTop: 0,
-                                                            }}
-                                                        >
-                                                            <strong>
-                                                                Total Action
-                                                                Points:
-                                                            </strong>{' '}
-                                                            {
-                                                                actionPoints.length
-                                                            }
-                                                        </p>
-                                                        <p
-                                                                    style={{
-                                                                        marginBottom:
-                                                                    '12px',
-                                                                marginTop: 0,
-                                                            }}
-                                                        >
-                                                            <strong>
-                                                                Confirmed (will
-                                                                be submitted):
-                                                            </strong>{' '}
-                                                            {
-                                                                actionPoints.filter(
-                                                                    (ap) =>
-                                                                        ap &&
-                                                                        ap.confirmed
-                                                                ).length
-                                                            }
-                                                        </p>
+                                                       
+                                                                  
                                                         {actionPoints.filter(
                                                             (ap) =>
                                                                 ap &&
@@ -3231,19 +3344,19 @@ export function InspectionForm() {
                                                                         '16px',
                                                                 }}
                                                             >
-                                                                <strong>
+                                                                <strong
+                                                        style={{
+                                                                        marginBottom:
+                                                                            '12px',
+                                                                        display:
+                                                                            'block',
+                                                                    }}
+                                                                >
                                                                     Confirmed
                                                                     Action
                                                                     Points:
                                                                 </strong>
-                                                                <ul
-                                                                        style={{
-                                                                        marginTop:
-                                                                            '8px',
-                                                                        paddingLeft:
-                                                                            '20px',
-                                                                    }}
-                                                                >
+                                                                <Box className="action-points-grid">
                                                                     {actionPoints
                                                                         .filter(
                                                                             (
@@ -3256,41 +3369,95 @@ export function InspectionForm() {
                                                                             (
                                                                                 ap,
                                                                                 index
-                                                                            ) => (
-                                                                                <li
-                                                                                    key={
-                                                                                        ap.id ||
-                                                                                        index
-                                                                                    }
-                                                                        style={{
-                                                                                        marginBottom:
-                                                                                            '8px',
-                                                                                    }}
-                                                                                >
-                                                                                    <strong>
-                                                                                        {ap.description ||
-                                                                                            'No description'}
-                                                                                    </strong>
-                                                                                    {ap.dueDate && (
-                                                                                        <span
-                                                                                            style={{
-                                                                                                color: '#666',
-                                                                                                marginLeft:
-                                                                                                    '8px',
-                                                                                            }}
-                                                                                        >
-                                                                                            (Due:{' '}
+                                                                            ) => {
+                                                                                const statusValue =
+                                                                                    String(
+                                                                                        ap.status ||
+                                                                                            ''
+                                                                                    ).toLowerCase()
+                                                                                let statusBadgeClass =
+                                                                                    'status-default'
+                                                                                if (
+                                                                                    statusValue.includes(
+                                                                                        'pending'
+                                                                                    ) ||
+                                                                                    statusValue ===
+                                                                                        'pending'
+                                                                                ) {
+                                                                                    statusBadgeClass =
+                                                                                        'status-pending'
+                                                                                } else if (
+                                                                                    statusValue.includes(
+                                                                                        'progress'
+                                                                                    ) ||
+                                                                                    statusValue ===
+                                                                                        'in_progress' ||
+                                                                                    statusValue ===
+                                                                                        'in progress'
+                                                                                ) {
+                                                                                    statusBadgeClass =
+                                                                                        'status-in-progress'
+                                                                                } else if (
+                                                                                    statusValue.includes(
+                                                                                        'completed'
+                                                                                    ) ||
+                                                                                    statusValue ===
+                                                                                        'completed'
+                                                                                ) {
+                                                                                    statusBadgeClass =
+                                                                                        'status-completed'
+                                                                                }
+
+                                                                                const statusLabel =
+                                                                                    actionPointStatusLabels[
+                                                                                        ap.status
+                                                                                    ] ||
+                                                                                    actionPointStatusLabels[
+                                                                                        String(
+                                                                                            ap.status
+                                                                                        )
+                                                                        ] ||
+                                                                            ap.status ||
+                                                                                    '—'
+
+                                                                                return (
+                                                                                    <Card
+                                                                                        key={
+                                                                                            ap.id ||
+                                                                                            index
+                                                                                        }
+                                                                                        className="action-point-tile"
+                                                                                    >
+                                                                                        <Box className="action-point-tile-content">
+                                                                                            <Box className="action-point-tile-header">
+                                                                                                <span
+                                                                                                    className={`status-badge ${statusBadgeClass}`}
+                                                                                                >
+                                                                                                    {statusLabel}
+                                                                                                </span>
+                                                                                            </Box>
+                                                                                            <Box className="action-point-tile-description">
+                                                                                                {ap.description ||
+                                                                                                    'No description'}
+                                                                                            </Box>
+                                                                                            {ap.dueDate && (
+                                                                                                <Box className="action-point-tile-footer">
+                                                                                                    <span className="action-point-due-date-label">
+                                                                                                        Due Date:
+                                                                                                    </span>
+                                                                                                    <span className="action-point-due-date-value">
                                                                         {normalizeDateValue(
                                                                             ap.dueDate
+                                                                                                        )}
+                                                                                                    </span>
+                                                                                                </Box>
                                                                                             )}
-
-                                                                                            )
-                                                                                        </span>
-                                                                                    )}
-                                                                                </li>
-                                                                            )
+                                                                                        </Box>
+                                                                                    </Card>
+                                                                                )
+                                                                            }
                                                                         )}
-                                                                </ul>
+                                                                </Box>
                                                     </div>
                                                 )}
                                                     </>
@@ -3300,7 +3467,7 @@ export function InspectionForm() {
                                             {/* Signature Fields */}
                                             <Box
                                                 style={{
-                                                    marginBottom: '24px',
+                                                    marginBottom: '40px',
                                                     padding: '16px',
                                                     border: '1px solid #e5e7eb',
                                                     borderRadius: '8px',

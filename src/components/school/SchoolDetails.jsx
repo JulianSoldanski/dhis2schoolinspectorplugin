@@ -411,101 +411,90 @@ export function SchoolDetails({
                     <>
                         <Divider margin="12px 0" />
                         <h4>Action Points</h4>
-                        <DataTable className="action-points-table">
-                            <DataTableHead>
-                                <DataTableRow>
-                                    <DataTableCell className="action-points-header-cell">
-                                        Description
-                                    </DataTableCell>
-                                    <DataTableCell className="action-points-header-cell">
-                                        Status
-                                    </DataTableCell>
-                                    <DataTableCell className="action-points-header-cell">
-                                        Due Date
-                                    </DataTableCell>
-                                </DataTableRow>
-                            </DataTableHead>
-                            <DataTableBody>
-                                {selectedSchool.actionPoints.map((event, i) => {
-                                    const description = event.dataValues?.find(
-                                        (dv) =>
-                                            dv.dataElement ===
-                                            ACTION_POINT_DATA_ELEMENTS.description
-                                    )?.value
-                                    const status = event.dataValues?.find(
-                                        (dv) =>
-                                            dv.dataElement ===
-                                            ACTION_POINT_DATA_ELEMENTS.status
-                                    )?.value
-                                    const dueDate = event.dataValues?.find(
-                                        (dv) =>
-                                            dv.dataElement ===
-                                            ACTION_POINT_DATA_ELEMENTS.dueDate
-                                    )?.value
+                        <Box className="action-points-grid">
+                            {selectedSchool.actionPoints.map((event, i) => {
+                                const description = event.dataValues?.find(
+                                    (dv) =>
+                                        dv.dataElement ===
+                                        ACTION_POINT_DATA_ELEMENTS.description
+                                )?.value
+                                const status = event.dataValues?.find(
+                                    (dv) =>
+                                        dv.dataElement ===
+                                        ACTION_POINT_DATA_ELEMENTS.status
+                                )?.value
+                                const dueDate = event.dataValues?.find(
+                                    (dv) =>
+                                        dv.dataElement ===
+                                        ACTION_POINT_DATA_ELEMENTS.dueDate
+                                )?.value
 
-                                    if (!description) {
-                                        return null
-                                    }
+                                if (!description) {
+                                    return null
+                                }
 
-                                    const statusLabel =
-                                        actionPointStatusLabels[status] ||
-                                        actionPointStatusLabels[
-                                            String(status)
-                                        ] ||
-                                        status ||
-                                        '—'
-                                    const formattedDueDate = dueDate
-                                        ? dueDate.includes('T')
-                                            ? dueDate.split('T')[0]
-                                            : dueDate
-                                        : '—'
+                                const statusLabel =
+                                    actionPointStatusLabels[status] ||
+                                    actionPointStatusLabels[
+                                        String(status)
+                                    ] ||
+                                    status ||
+                                    '—'
+                                const formattedDueDate = dueDate
+                                    ? dueDate.includes('T')
+                                        ? dueDate.split('T')[0]
+                                        : dueDate
+                                    : '—'
 
-                                    // Determine status badge class
-                                    const statusValue = String(
-                                        status || ''
-                                    ).toLowerCase()
-                                    let statusBadgeClass = 'status-default'
-                                    if (
-                                        statusValue.includes('pending') ||
-                                        statusValue === 'pending'
-                                    ) {
-                                        statusBadgeClass = 'status-pending'
-                                    } else if (
-                                        statusValue.includes('progress') ||
-                                        statusValue === 'in_progress' ||
-                                        statusValue === 'in progress'
-                                    ) {
-                                        statusBadgeClass = 'status-in-progress'
-                                    } else if (
-                                        statusValue.includes('completed') ||
-                                        statusValue === 'completed'
-                                    ) {
-                                        statusBadgeClass = 'status-completed'
-                                    }
+                                // Determine status badge class
+                                const statusValue = String(
+                                    status || ''
+                                ).toLowerCase()
+                                let statusBadgeClass = 'status-default'
+                                if (
+                                    statusValue.includes('pending') ||
+                                    statusValue === 'pending'
+                                ) {
+                                    statusBadgeClass = 'status-pending'
+                                } else if (
+                                    statusValue.includes('progress') ||
+                                    statusValue === 'in_progress' ||
+                                    statusValue === 'in progress'
+                                ) {
+                                    statusBadgeClass = 'status-in-progress'
+                                } else if (
+                                    statusValue.includes('completed') ||
+                                    statusValue === 'completed'
+                                ) {
+                                    statusBadgeClass = 'status-completed'
+                                }
 
-                                    return (
-                                        <DataTableRow
-                                            key={i}
-                                            className="action-point-row"
-                                        >
-                                            <DataTableCell className="action-point-description">
-                                                {description}
-                                            </DataTableCell>
-                                            <DataTableCell>
+                                return (
+                                    <Card key={i} className="action-point-tile">
+                                        <Box className="action-point-tile-content">
+                                            <Box className="action-point-tile-header">
                                                 <span
                                                     className={`status-badge ${statusBadgeClass}`}
                                                 >
                                                     {statusLabel}
                                                 </span>
-                                            </DataTableCell>
-                                            <DataTableCell className="action-point-due-date">
-                                                {formattedDueDate}
-                                            </DataTableCell>
-                                        </DataTableRow>
-                                    )
-                                })}
-                            </DataTableBody>
-                        </DataTable>
+                                            </Box>
+                                            <Box className="action-point-tile-description">
+                                                {description}
+                                            </Box>
+                                            <Box className="action-point-tile-footer">
+                                                <span className="action-point-due-date-label">
+                                                    Due Date:
+                                                </span>
+                                                <span className="action-point-due-date-value">
+                                                    {formattedDueDate}
+                                                </span>
+                                            </Box>
+                                        </Box>
+                                    </Card>
+                                )
+                            })}
+                        </Box>
                     </>
                 ) : null}
 
