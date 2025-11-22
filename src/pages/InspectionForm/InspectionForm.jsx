@@ -60,6 +60,8 @@ import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper
 import { Stepper } from '../../components/common/Stepper.jsx'
 import SchoolSelector from '../../components/school/SchoolSelector.jsx'
 import ScheduledVisits from '../../components/visits/ScheduledVisits.jsx'
+import ActionPointsEditor from '../../components/actionPoints/ActionPointsEditor.jsx'
+import InspectionSummary from '../../components/inspection/InspectionSummary.jsx'
 
 const ACTION_POINT_DATA_ELEMENT_CODES = {
     description: 'NOmjp5wWf38',
@@ -453,6 +455,20 @@ export function InspectionForm() {
         error: programMetadataError,
     } = useDataQuery(inspectionProgramMetadataQuery)
     const programMetadata = programMetadataData?.program
+
+    // Fetch action point status option set directly
+    const actionPointStatusOptionSetQuery = {
+        optionSet: {
+            resource: 'optionSets/ESELmwh1rWi',
+            params: {
+                fields: 'id,name,options[id,code,name,displayName]',
+            },
+        },
+    }
+    const {
+        data: actionPointStatusOptionSetData,
+        loading: actionPointStatusOptionSetLoading,
+    } = useDataQuery(actionPointStatusOptionSetQuery)
     const [submitting, setSubmitting] = useState(false)
     // eslint-disable-next-line no-unused-vars
     const [showNewActionPointForm, setShowNewActionPointForm] = useState(false)
@@ -504,6 +520,18 @@ export function InspectionForm() {
         [programMetadata]
     )
     const actionPointStatusOptions = useMemo(() => {
+        // First try to use the directly fetched option set
+        const directOptions = actionPointStatusOptionSetData?.optionSet?.options || []
+        if (directOptions.length > 0) {
+            return directOptions.map((opt) => ({
+                value: opt.code || opt.id,
+                label: opt.displayName || opt.name || opt.code || opt.id,
+                id: opt.id,
+                code: opt.code,
+            }))
+        }
+
+        // Fallback to options from data element metadata
         const options =
             actionPointStatusDataElement?.optionSet?.options ||
             actionPointStatusDataElement?.optionSetOptions ||
@@ -520,7 +548,7 @@ export function InspectionForm() {
             return mappedOptions
         }
         return FALLBACK_ACTION_POINT_STATUS_OPTIONS
-    }, [actionPointStatusDataElement])
+    }, [actionPointStatusDataElement, actionPointStatusOptionSetData])
     // eslint-disable-next-line no-unused-vars
     const actionPointStatusLabels = useMemo(() => {
         const map = {}
@@ -1078,7 +1106,7 @@ export function InspectionForm() {
                                     textbooksErr
                                 )
                                 // Fall back to parsing from comments if textbook events fetch fails
-                                if (parsedData.grades?.length > 0) {
+                        if (parsedData.grades?.length > 0) {
                                     setGrades(
                                         parsedData.grades.map((g) => {
                                             const gradeValue =
@@ -1495,8 +1523,8 @@ export function InspectionForm() {
                 setSelectedScheduledEvent(scheduledEvent)
             }
 
-            // Go directly to step 2
-            setStep(2)
+        // Go directly to step 2
+        setStep(2)
 
             // Pre-fill form from last inspection (runs in background)
             handleSchoolSelection(selectedSchool, formApiRef.current)
@@ -1709,19 +1737,19 @@ export function InspectionForm() {
                 }
 
                 try {
-                    await updateTrackerEvent(dataEngine, {
-                        event: selectedScheduledEvent.event,
+                await updateTrackerEvent(dataEngine, {
+                    event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: inspectionStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues: baseValues,
-                    })
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
 
-                    updateAlert.show()
+                updateAlert.show()
                 } catch (err) {
                     console.error('Error updating inspection event:', err)
                     throw new Error(
@@ -1731,17 +1759,17 @@ export function InspectionForm() {
             } else {
                 try {
                     const createResult = await createTrackerEvent(dataEngine, {
-                        enrollment: enrollmentId,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: inspectionStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues: baseValues,
-                    })
+                    enrollment: enrollmentId,
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
 
                     console.log('Inspection event create result:', createResult)
-                    successAlert.show()
+                successAlert.show()
                 } catch (err) {
                     console.error('Error creating inspection event:', err)
                     throw new Error(
@@ -1843,15 +1871,15 @@ export function InspectionForm() {
                     }
 
                     try {
-                        await createTrackerEvent(dataEngine, {
+                    await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                            trackedEntity: trackedEntityInstanceId,
-                            orgUnit: values.orgUnit,
-                            programStage: textbooksStageId,
-                            eventDate: occurredAt,
-                            status: 'COMPLETED',
-                            dataValues,
-                        })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: textbooksStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues,
+                    })
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -1866,15 +1894,15 @@ export function InspectionForm() {
             if (confirmedActionPointEvents.length > 0 && actionPointsStageId) {
                 for (const actionEvent of confirmedActionPointEvents) {
                     try {
-                        await createTrackerEvent(dataEngine, {
+                    await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                            trackedEntity: trackedEntityInstanceId,
-                            orgUnit: values.orgUnit,
-                            programStage: actionPointsStageId,
-                            eventDate: occurredAt,
-                            status: 'ACTIVE',
-                            dataValues: actionEvent.dataValues,
-                        })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: actionPointsStageId,
+                        eventDate: occurredAt,
+                        status: 'ACTIVE',
+                        dataValues: actionEvent.dataValues,
+                    })
                     } catch (err) {
                         console.error(
                             'Error creating action point event:',
@@ -2415,7 +2443,7 @@ export function InspectionForm() {
                                             enter the number of textbooks
                                         </p>
 
-                                        <div className="textbooks-box">
+                                        <>
                                             {grades.map((g, gi) => {
                                                 return (
                                                     <div
@@ -2596,7 +2624,7 @@ export function InspectionForm() {
                                                                                 <DataTableCell>
                                                                                     <Button
                                                                                         small
-                                                                                        destructive
+                                                                                        secondary
                                                                                         icon={
                                                                                             <IconDelete24 />
                                                                                         }
@@ -2650,7 +2678,7 @@ export function InspectionForm() {
                                                         <div className="grade-footer-row">
                                                             <Button
                                                                 small
-                                                                destructive
+                                                                secondary
                                                                 icon={
                                                                     <IconDelete24 />
                                                                 }
@@ -2675,7 +2703,7 @@ export function InspectionForm() {
                                                     Add School Level
                                                 </Button>
                                             </div>
-                                        </div>
+                                        </>
                                         <div className="total-banner banner-row">
                                             <span>
                                                 Total Textbooks Across All
@@ -2707,12 +2735,17 @@ export function InspectionForm() {
                                                         : []
 
                                                 const handleAdd = () => {
+                                                    // Get the first available option value as default
+                                                    const defaultStatus = actionPointStatusOptions.length > 0
+                                                        ? actionPointStatusOptions[0].value
+                                                        : 'PENDING'
                                                     const newActionPoint = {
                                                         id:
                                                             Date.now() +
                                                             Math.random(),
                                                         description: '',
                                                         dueDate: '',
+                                                        status: defaultStatus,
                                                         confirmed: false,
                                                     }
                                                     onChange([
@@ -2752,178 +2785,13 @@ export function InspectionForm() {
                                                 }
 
                                                 return (
-                                                    <div className="action-points-box">
-                                                        {currentActionPoints.length ===
-                                                        0 ? (
-                                                            <NoticeBox>
-                                                                No action points
-                                                                added yet. Use
-                                                                the button below
-                                                                to add one.
-                                                            </NoticeBox>
-                                                        ) : (
-                                                            currentActionPoints.map(
-                                                                (ap, index) => {
-                                                                    const inputDate =
-                                                                        normalizeDateValue(
-                                                                            ap.dueDate
-                                                                        )
-                                                                    const key =
-                                                                        ap.id ||
-                                                                        `${index}-${
-                                                                            ap.description ||
-                                                                            ''
-                                                                        }`
-                                                                    return (
-                                                                        <div
-                                                                            key={
-                                                                                key
-                                                                            }
-                                                                            style={{
-                                                                                border: '1px solid #e5e7eb',
-                                                                                borderRadius: 8,
-                                                                                padding: 16,
-                                                                                marginBottom: 16,
-                                                                                background:
-                                                                                    '#f9fafb',
-                                                                            }}
-                                                                        >
-                                                                            <InputField
-                                                                                label="Description"
-                                                                                value={
-                                                                                    ap.description ||
-                                                                                    ''
-                                                                                }
-                                                                                onChange={({
-                                                                                    value: newValue,
-                                                                                }) =>
-                                                                                    handleUpdate(
-                                                                                        index,
-                                                                                        'description',
-                                                                                        newValue
-                                                                                    )
-                                                                                }
-                                                                                placeholder="Describe the action to take"
-                                                                            />
-                                                                            <div
-                                                                                style={{
-                                                                                    marginTop: 12,
-                                                                                    marginBottom: 12,
-                                                                                }}
-                                                                            >
-                                                                                <label
-                                                                                    style={{
-                                                                                        display:
-                                                                                            'block',
-                                                                                        marginBottom:
-                                                                                            '4px',
-                                                                                        fontSize:
-                                                                                            '14px',
-                                                                                        fontWeight: 500,
-                                                                                    }}
-                                                                                >
-                                                                                    Due
-                                                                                    Date
-                                                                                </label>
-                                                                                <input
-                                                                                    type="date"
-                                                                                    value={
-                                                                                        inputDate ||
-                                                                                        ''
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e
-                                                                                    ) =>
-                                                                                        handleUpdate(
-                                                                                            index,
-                                                                                            'dueDate',
-                                                                                            e
-                                                                                                .target
-                                                                                                .value
-                                                                                        )
-                                                                                    }
-                                                                                    style={{
-                                                                                        width: '100%',
-                                                                                        maxWidth:
-                                                                                            '300px',
-                                                                                        padding:
-                                                                                            '8px',
-                                                                                        fontSize:
-                                                                                            '14px',
-                                                                                        border: '1px solid #ccc',
-                                                                                        borderRadius:
-                                                                                            '4px',
-                                                                                    }}
-                                                                                />
-                                                                            </div>
-                                                                            <div
-                                                                                style={{
-                                                                                    display:
-                                                                                        'flex',
-                                                                                    justifyContent:
-                                                                                        'flex-end',
-                                                                                    alignItems:
-                                                                                        'center',
-                                                                                    flexWrap:
-                                                                                        'wrap',
-                                                                                    gap: 12,
-                                                                                }}
-                                                                            >
-                                                                                <Checkbox
-                                                                                    label="Confirmed with school"
-                                                                                    checked={Boolean(
-                                                                                        ap.confirmed
-                                                                                    )}
-                                                                                    onChange={({
-                                                                                        checked,
-                                                                                    }) =>
-                                                                                        handleUpdate(
-                                                                                            index,
-                                                                                            'confirmed',
-                                                                                            checked
-                                                                                        )
-                                                                                    }
-                                                                                />
-                                                                                <Button
-                                                                                    small
-                                                                                    destructive
-                                                                                    icon={
-                                                                                        <IconDelete24 />
-                                                                                    }
-                                                                                    onClick={() =>
-                                                                                        handleRemove(
-                                                                                            index
-                                                                                        )
-                                                                                    }
-                                                                                >
-                                                                                    Remove
-                                                                                </Button>
-                                                                            </div>
-                                                                        </div>
-                                                                    )
-                                                                }
-                                                            )
-                                                        )}
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                justifyContent:
-                                                                    'flex-start',
-                                                            }}
-                                                        >
-                                                            <Button
-                                                                small
-                                                                icon={
-                                                                    <IconAdd24 />
-                                                                }
-                                                                onClick={
-                                                                    handleAdd
-                                                                }
-                                                            >
-                                                                Add Action Point
-                                                            </Button>
-                                                        </div>
-                                                    </div>
+                                                    <ActionPointsEditor
+                                                        actionPoints={currentActionPoints}
+                                                        onAdd={handleAdd}
+                                                        onUpdate={handleUpdate}
+                                                        onRemove={handleRemove}
+                                                        statusOptions={actionPointStatusOptions}
+                                                    />
                                                 )
                                             }}
                                         </ReactFinalForm.Field>
@@ -2964,10 +2832,10 @@ export function InspectionForm() {
                                 }`}
                             >
                                 <Card className="section-card review-card">
-                                    <Box className="box-padding-16">
-                                        <h3 className="review-heading">
-                                            Review inspection
-                                        </h3>
+                                        <Box className="box-padding-16">
+                                            <h3 className="review-heading">
+                                                Review inspection
+                                            </h3>
 
                                         {/* Analytics Section */}
                                         {organisationUnit && (
@@ -3122,118 +2990,27 @@ export function InspectionForm() {
                                             </Box>
                                         )}
                                         <Box className="modal-summary">
-                                            {/* Textbooks breakdown by School Level and Course */}
-                                            <p>
-                                                <b>Textbooks Total:</b>{' '}
-                                                {totalTextbooksAllGrades}
-                                            </p>
-                                            {grades.length > 0 && (
-                                                <div
-                                                    style={{
-                                                        marginLeft: '1rem',
-                                                        marginTop: '0.5rem',
-                                                    }}
-                                                >
-                                                    {grades.map((grade) => {
-                                                        const levelLabel =
-                                                            grade.levelLabel ||
-                                                            gradeOptions.find(
-                                                                (opt) =>
-                                                                    opt.id ===
-                                                                    grade.levelOptionId
-                                                            )?.displayName ||
-                                                            grade.levelOptionCode ||
-                                                            grade.levelOptionId ||
-                                                            'Unknown Level'
-                                                        return (
-                                                            <div
-                                                                key={grade.id}
-                                                                style={{
-                                                                    marginBottom:
-                                                                        '0.5rem',
-                                                                }}
-                                                            >
-                                                                <p
-                                                                    style={{
-                                                                        fontWeight: 600,
-                                                                        marginBottom:
-                                                                            '0.25rem',
-                                                                    }}
-                                                                >
-                                                                    📚{' '}
-                                                                    {levelLabel}
-                                                                    :
-                                                                </p>
-                                                                {grade.subjects.map(
-                                                                    (
-                                                                        subject
-                                                                    ) => {
-                                                                        const courseLabel =
-                                                                            subject.courseLabel ||
-                                                                            courseOptions.find(
-                                                                                (
-                                                                                    opt
-                                                                                ) =>
-                                                                                    opt.id ===
-                                                                                    subject.courseOptionId
-                                                                            )
-                                                                                ?.displayName ||
-                                                                            subject.courseOptionCode ||
-                                                                            subject.courseOptionId ||
-                                                                            'Unknown Course'
-                                                                        return (
-                                                                            <p
-                                                                                key={
-                                                                                    subject.id
-                                                                                }
-                                                                                style={{
-                                                                                    marginLeft:
-                                                                                        '1rem',
-                                                                                    fontSize:
-                                                                                        '0.9em',
-                                                                                }}
-                                                                            >
-                                                                                •{' '}
-                                                                                {
-                                                                                    courseLabel
-                                                                                }
+                                                <InspectionSummary
+                                                    schoolName={organisationUnit?.displayName || organisationUnit?.name || ''}
+                                                    inspectorName={values.inspectorSignature || ''}
+                                                    visitDate={values.date}
+                                                    numberOfClassrooms={values.numberOfClassrooms}
+                                                    numberOfMaleStudents={values.numberOfMaleStudents}
+                                                    numberOfFemaleStudents={values.numberOfFemaleStudents}
+                                                    numberOfMaleTeachers={values.numberOfMaleTeachers}
+                                                    numberOfFemaleTeachers={values.numberOfFemaleTeachers}
+                                                    grades={grades}
+                                                    gradeOptions={gradeOptions}
+                                                    courseOptions={courseOptions}
+                                                    totalTextbooks={totalTextbooksAllGrades}
+                                                />
 
-                                                                                :{' '}
-                                                                                {
-                                                                                    subject.textbooks
-                                                                                }{' '}
-                                                                                textbooks
-                                                                            </p>
-                                                                        )
-                                                                    }
-                                                                )}
-                                                                <p
-                                                                    style={{
-                                                                        marginLeft:
-                                                                            '1rem',
-                                                                        fontSize:
-                                                                            '0.9em',
-                                                                        color: '#666',
-                                                                    }}
-                                                                >
-                                                                    Subtotal:{' '}
-                                                                    {gradeTotal(
-                                                                        grade
-                                                                    )}{' '}
-                                                                    textbooks
-                                                                </p>
-                                                            </div>
-                                                        )
-                                                    })}
-                                                </div>
-                                            )}
-
-                                            <hr />
+                                                <hr />
 
                                             {/* Action Points Section */}
                                             <h4
                                                 className="sub-header"
-                                                style={{
+                                                        style={{
                                                     marginTop: '24px',
                                                     marginBottom: '8px',
                                                 }}
@@ -3259,12 +3036,17 @@ export function InspectionForm() {
                                                             : []
 
                                                     const handleAdd = () => {
+                                                        // Get the first available option value as default
+                                                        const defaultStatus = actionPointStatusOptions.length > 0
+                                                            ? actionPointStatusOptions[0].value
+                                                            : 'PENDING'
                                                         const newActionPoint = {
                                                             id:
                                                                 Date.now() +
                                                                 Math.random(),
                                                             description: '',
                                                             dueDate: '',
+                                                            status: defaultStatus,
                                                             confirmed: false,
                                                         }
                                                         onChange([
@@ -3304,184 +3086,13 @@ export function InspectionForm() {
                                                     }
 
                                                     return (
-                                                        <div className="action-points-box">
-                                                            {currentActionPoints.length ===
-                                                            0 ? (
-                                                                <NoticeBox>
-                                                                    No action
-                                                                    points added
-                                                                    yet. Use the
-                                                                    button below
-                                                                    to add one.
-                                                                </NoticeBox>
-                                                            ) : (
-                                                                currentActionPoints.map(
-                                                                    (
-                                                                        ap,
-                                                                        index
-                                                                    ) => {
-                                                                        const inputDate =
-                                                                            normalizeDateValue(
-                                                                                ap.dueDate
-                                                                            )
-                                                                        const key =
-                                                                            ap.id ||
-                                                                            `${index}-${
-                                                                                ap.description ||
-                                                                                ''
-                                                                            }`
-                                                                        return (
-                                                                            <div
-                                                                                key={
-                                                                                    key
-                                                                                }
-                                                                                style={{
-                                                                                    border: '1px solid #e5e7eb',
-                                                                                    borderRadius: 8,
-                                                                                    padding: 16,
-                                                                                    marginBottom: 16,
-                                                                                    background:
-                                                                                        '#f9fafb',
-                                                                                }}
-                                                                            >
-                                                                                <InputField
-                                                                                    label="Description"
-                                                                                    value={
-                                                                                        ap.description ||
-                                                                                        ''
-                                                                                    }
-                                                                                    onChange={({
-                                                                                        value: newValue,
-                                                                                    }) =>
-                                                                                        handleUpdate(
-                                                                                            index,
-                                                                                            'description',
-                                                                                            newValue
-                                                                                        )
-                                                                                    }
-                                                                                    placeholder="Describe the action to take"
-                                                                                />
-                                                                                <div
-                                                                                    style={{
-                                                                                        marginTop: 12,
-                                                                                        marginBottom: 12,
-                                                                                    }}
-                                                                                >
-                                                                                    <label
-                                                                                        style={{
-                                                                                            display:
-                                                                                                'block',
-                                                                                            marginBottom:
-                                                                                                '4px',
-                                                                                            fontSize:
-                                                                                                '14px',
-                                                                                            fontWeight: 500,
-                                                                                        }}
-                                                                                    >
-                                                                                        Due
-                                                                                        Date
-                                                                                    </label>
-                                                                                    <input
-                                                                                        type="date"
-                                                                                        value={
-                                                                                            inputDate ||
-                                                                                            ''
-                                                                                        }
-                                                                                        onChange={(
-                                                                                            e
-                                                                                        ) =>
-                                                                                            handleUpdate(
-                                                                                                index,
-                                                                                                'dueDate',
-                                                                                                e
-                                                                                                    .target
-                                                                                                    .value
-                                                                                            )
-                                                                                        }
-                                                                                        style={{
-                                                                                            width: '100%',
-                                                                                            maxWidth:
-                                                                                                '300px',
-                                                                                            padding:
-                                                                                                '8px',
-                                                                                            fontSize:
-                                                                                                '14px',
-                                                                                            border: '1px solid #ccc',
-                                                                                            borderRadius:
-                                                                                                '4px',
-                                                                                        }}
-                                                                                    />
-                                                                                </div>
-                                                                                <div
-                                                                                    style={{
-                                                                                        display:
-                                                                                            'flex',
-                                                                                        justifyContent:
-                                                                                            'flex-end',
-                                                                                        alignItems:
-                                                                                            'center',
-                                                                                        flexWrap:
-                                                                                            'wrap',
-                                                                                        gap: 12,
-                                                                                    }}
-                                                                                >
-                                                                                    <Checkbox
-                                                                                        label="Confirmed with school"
-                                                                                        checked={Boolean(
-                                                                                            ap.confirmed
-                                                                                        )}
-                                                                                        onChange={({
-                                                                                            checked,
-                                                                                        }) =>
-                                                                                            handleUpdate(
-                                                                                                index,
-                                                                                                'confirmed',
-                                                                                                checked
-                                                                                            )
-                                                                                        }
-                                                                                    />
-                                                                                    <Button
-                                                                                        small
-                                                                                        destructive
-                                                                                        icon={
-                                                                                            <IconDelete24 />
-                                                                                        }
-                                                                                        onClick={() =>
-                                                                                            handleRemove(
-                                                                                                index
-                                                                                            )
-                                                                                        }
-                                                                                    >
-                                                                                        Remove
-                                                                                    </Button>
-                                                                                </div>
-                                                                            </div>
-                                                                        )
-                                                                    }
-                                                                )
-                                                            )}
-                                                            <div
-                                                                style={{
-                                                                    display:
-                                                                        'flex',
-                                                                    justifyContent:
-                                                                        'flex-start',
-                                                                }}
-                                                            >
-                                                                <Button
-                                                                    small
-                                                                    icon={
-                                                                        <IconAdd24 />
-                                                                    }
-                                                                    onClick={
-                                                                        handleAdd
-                                                                    }
-                                                                >
-                                                                    Add Action
-                                                                    Point
-                                                                </Button>
-                                                            </div>
-                                                        </div>
+                                                        <ActionPointsEditor
+                                                            actionPoints={currentActionPoints}
+                                                            onAdd={handleAdd}
+                                                            onUpdate={handleUpdate}
+                                                            onRemove={handleRemove}
+                                                            statusOptions={actionPointStatusOptions}
+                                                        />
                                                     )
                                                 }}
                                             </ReactFinalForm.Field>
@@ -3532,129 +3143,19 @@ export function InspectionForm() {
                                                     borderRadius: '8px',
                                                 }}
                                             >
-                                                <h4
-                                                    style={{
-                                                        marginTop: 0,
-                                                        marginBottom: '16px',
-                                                    }}
-                                                >
-                                                    Inspection Summary
-                                                </h4>
-                                                <DataTable>
-                                                    <DataTableHead>
-                                                        <DataTableRow>
-                                                            <DataTableColumnHeader>
-                                                                Field
-                                                            </DataTableColumnHeader>
-                                                            <DataTableColumnHeader>
-                                                                Value
-                                                            </DataTableColumnHeader>
-                                                        </DataTableRow>
-                                                    </DataTableHead>
-                                                    <DataTableBody>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    School
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                {
-                                                                    values.schoolName
-                                                                }
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Inspector
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                {
-                                                                    values.inspectorName
-                                                                }
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Visit Date
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                {
-                                                                    values.visitDate
-                                                                }
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Classrooms
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                {
-                                                                    values.numberOfClassrooms
-                                                                }
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Students
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                Total:{' '}
-                                                                {totalLearners}{' '}
-                                                                (F:{' '}
-                                                                {
-                                                                    values.numberOfFemaleStudents
-                                                                }{' '}
-                                                                / M:{' '}
-                                                                {
-                                                                    values.numberOfMaleStudents
-                                                                }
-                                                                )
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Teachers
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                Total:{' '}
-                                                                {totalTeachers}{' '}
-                                                                (F:{' '}
-                                                                {
-                                                                    values.numberOfFemaleTeachers
-                                                                }{' '}
-                                                                / M:{' '}
-                                                                {
-                                                                    values.numberOfMaleTeachers
-                                                                }
-                                                                )
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                        <DataTableRow>
-                                                            <DataTableCell>
-                                                                <strong>
-                                                                    Textbooks
-                                                                </strong>
-                                                            </DataTableCell>
-                                                            <DataTableCell>
-                                                                {
-                                                                    totalTextbooksAllGrades
-                                                                }{' '}
-                                                                total
-                                                            </DataTableCell>
-                                                        </DataTableRow>
-                                                    </DataTableBody>
-                                                </DataTable>
+                                                <InspectionSummary
+                                                    schoolName={values.schoolName}
+                                                    inspectorName={values.inspectorName}
+                                                    visitDate={values.visitDate}
+                                                    numberOfClassrooms={values.numberOfClassrooms}
+                                                    numberOfMaleStudents={values.numberOfMaleStudents}
+                                                    numberOfFemaleStudents={values.numberOfFemaleStudents}
+                                                    numberOfMaleTeachers={values.numberOfMaleTeachers}
+                                                    numberOfFemaleTeachers={values.numberOfFemaleTeachers}
+                                                    grades={grades}
+                                                    gradeOptions={gradeOptions}
+                                                    courseOptions={courseOptions}
+                                                />
                                             </Box>
 
                                             {/* Action Points Summary (Read-only) */}
@@ -3686,7 +3187,7 @@ export function InspectionForm() {
                                                 ) : (
                                                     <>
                                                         <p
-                                                            style={{
+                                                        style={{
                                                                 marginBottom:
                                                                     '12px',
                                                                 marginTop: 0,
@@ -3701,8 +3202,8 @@ export function InspectionForm() {
                                                             }
                                                         </p>
                                                         <p
-                                                            style={{
-                                                                marginBottom:
+                                                                    style={{
+                                                                        marginBottom:
                                                                     '12px',
                                                                 marginTop: 0,
                                                             }}
@@ -3725,7 +3226,7 @@ export function InspectionForm() {
                                                                 ap.confirmed
                                                         ).length > 0 && (
                                                             <div
-                                                                style={{
+                                                                        style={{
                                                                     marginTop:
                                                                         '16px',
                                                                 }}
@@ -3736,7 +3237,7 @@ export function InspectionForm() {
                                                                     Points:
                                                                 </strong>
                                                                 <ul
-                                                                    style={{
+                                                                        style={{
                                                                         marginTop:
                                                                             '8px',
                                                                         paddingLeft:
@@ -3761,7 +3262,7 @@ export function InspectionForm() {
                                                                                         ap.id ||
                                                                                         index
                                                                                     }
-                                                                                    style={{
+                                                                        style={{
                                                                                         marginBottom:
                                                                                             '8px',
                                                                                     }}
@@ -3779,8 +3280,8 @@ export function InspectionForm() {
                                                                                             }}
                                                                                         >
                                                                                             (Due:{' '}
-                                                                                            {normalizeDateValue(
-                                                                                                ap.dueDate
+                                                                        {normalizeDateValue(
+                                                                            ap.dueDate
                                                                                             )}
 
                                                                                             )
@@ -3790,8 +3291,8 @@ export function InspectionForm() {
                                                                             )
                                                                         )}
                                                                 </ul>
-                                                            </div>
-                                                        )}
+                                                    </div>
+                                                )}
                                                     </>
                                                 )}
                                             </Box>
@@ -3813,29 +3314,31 @@ export function InspectionForm() {
                                                 >
                                                     Signatures
                                                 </h4>
-                                                <Box
+                                                <div
                                                     style={{
-                                                        display: 'grid',
-                                                        gridTemplateColumns:
-                                                            '1fr 1fr',
+                                                        display: 'flex',
                                                         gap: '16px',
                                                     }}
                                                 >
-                                                    <ReactFinalForm.Field
-                                                        name="inspectorSignature"
-                                                        label="Inspector Signature"
-                                                        component={InputFieldFF}
-                                                        placeholder="Enter inspector name"
-                                                        validate={hasValue}
-                                                    />
-                                                    <ReactFinalForm.Field
-                                                        name="facilityRepresentativeSignature"
-                                                        label="Facility Representative Signature"
-                                                        component={InputFieldFF}
-                                                        placeholder="Enter facility representative name"
-                                                        validate={hasValue}
-                                                    />
-                                                </Box>
+                                                    <div style={{ flex: 1 }}>
+                                                        <ReactFinalForm.Field
+                                                            name="inspectorSignature"
+                                                            label="Inspector Signature"
+                                                            component={InputFieldFF}
+                                                            placeholder="Enter inspector name"
+                                                            validate={hasValue}
+                                                        />
+                                                    </div>
+                                                    <div style={{ flex: 1 }}>
+                                                        <ReactFinalForm.Field
+                                                            name="facilityRepresentativeSignature"
+                                                            label="Facility Representative Signature"
+                                                            component={InputFieldFF}
+                                                            placeholder="Enter facility representative name"
+                                                            validate={hasValue}
+                                                        />
+                                                    </div>
+                                                </div>
                                                 <NoticeBox
                                                     info
                                                     style={{

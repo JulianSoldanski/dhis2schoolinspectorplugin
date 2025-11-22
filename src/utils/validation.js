@@ -84,3 +84,21 @@ export function validateEmail(email) {
     const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
     return regex.test(email.trim())
 }
+
+/**
+ * Normalizes a date value to YYYY-MM-DD format for HTML date inputs
+ * @param {string|Date} value - Date value to normalize
+ * @returns {string} - Normalized date string in YYYY-MM-DD format, or empty string if invalid
+ */
+export function normalizeDateValue(value) {
+    if (!value) {
+        return ''
+    }
+    if (value instanceof Date) {
+        return value.toISOString().split('T')[0]
+    }
+    if (typeof value === 'string') {
+        return value.includes('T') ? value.split('T')[0] : value
+    }
+    return String(value)
+}
