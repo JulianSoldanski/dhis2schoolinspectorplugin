@@ -145,7 +145,7 @@ export default function ActionPointsEditor({
                     )
                 })
             )}
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
                 <Button
                     small
                     icon={<IconAdd24 />}
