@@ -6,7 +6,7 @@
     max-inline-size: 1400px;
     margin: auto;
     padding: 1rem;
-    background-color: #f9f9f9;
+    background-color: #fbfcfd; /* grey050 - backgrounds */
 }
 
 /* === Horizontal Step Progress Bar === */
@@ -30,7 +30,7 @@
     text-align: center;
 }
 
-/* Connector line (gray by default) */
+/* Connector line (grey by default) */
 .step-wrapper:not(:last-child)::after {
     content: '';
     position: absolute;
@@ -38,14 +38,14 @@
     inset-inline-start: 50%;
     inline-size: 100%;
     block-size: 3px;
-    background-color: #d0d0d0;
+    background-color: #d5dde5; /* grey400 - icons, states */
     z-index: 0;
     transition: background-color 0.3s ease;
 }
 
 /* Blue line fills only when a step is completed */
 .step-wrapper.completed:not(:last-child)::after {
-    background-color: #007bff;
+    background-color: #2196f3; /* blue500 - primary actions */
 }
 
 /* Step circle */
@@ -53,7 +53,7 @@
     inline-size: 36px;
     block-size: 36px;
     border-radius: 50%;
-    background: #d0d0d0;
+    background: #d5dde5; /* grey400 - icons, states */
     color: #fff;
     display: flex;
     align-items: center;
@@ -66,12 +66,12 @@
 
 /* Active and completed colors */
 .step-wrapper.active .step-badge {
-    background: #007bff;
+    background: #2196f3; /* blue500 - primary actions */
     transform: scale(1.05);
 }
 
 .step-wrapper.completed .step-badge {
-    background: #28a745;
+    background: #43a047; /* green500 - positive feedback, success */
 }
 
 /* Step title */
@@ -79,7 +79,7 @@
     margin-block-start: 0.4rem;
     font-size: 0.9rem;
     font-weight: 600;
-    color: #333;
+    color: #212934; /* grey900 - text, information */
 }
 
 /* Hover (clickable steps) */
@@ -109,14 +109,15 @@
     padding: clamp(24px, 3vw, 40px);
     inline-size: 100%;
     max-inline-size: 1300px;
-    box-shadow: 0 0 1px 0 rgba(67,90,111,0.3), 0 2px 4px -2px rgba(67,90,111,0.4) !important;
+    box-shadow: 0 0 1px 0 rgba(67, 90, 111, 0.3),
+        0 2px 4px -2px rgba(67, 90, 111, 0.4) !important;
 }
 
 /* Step headings inside card */
 .section-card h3 {
     margin-block-end: 1rem;
     font-size: 1.1rem;
-    color: #333;
+    color: #212934; /* grey900 - text, information */
 }
 
 /* === Input and Label Styles === */
@@ -129,7 +130,7 @@
 .form-group label {
     font-weight: bold;
     margin-block-end: 0.5rem;
-    color: #333;
+    color: #212934; /* grey900 - text, information */
 }
 
 .form-control {
@@ -153,21 +154,21 @@ textarea.form-control {
 }
 
 .btn-primary {
-    background-color: #007bff;
+    background-color: #2196f3; /* blue500 - primary actions */
     color: white;
 }
 
 .btn-primary:hover {
-    background-color: #0056b3;
+    background-color: #1565c0; /* blue700 - active or highlighted content */
 }
 
 .btn-secondary {
-    background-color: #ccc;
-    color: black;
+    background-color: #a0adba; /* grey500 - icons, states */
+    color: white;
 }
 
 .btn-secondary:hover {
-    background-color: #aaa;
+    background-color: #6c7787; /* grey600 - icons, states */
 }
 
 /* === Error Message === */
@@ -303,18 +304,18 @@ textarea.form-control {
 .total-banner {
     margin: 8px 0 16px;
     padding: 8px 10px;
-    background: #e8f3ff;
-    border: 1px solid #cfe2ff;
+    background: #f5fbff; /* blue050 - backgrounds, tints */
+    border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 4px;
     font-weight: 600;
 }
 
 .grade-card {
-    border: 1px solid #eee;
+    border: 1px solid #e8edf2; /* grey300 - icons, states */
     border-radius: 6px;
     padding: 12px;
     margin-block-end: 10px;
-    background: #fafafa;
+    background: #f8f9fa; /* grey100 - backgrounds */
 }
 
 .grade-total {
@@ -325,7 +326,7 @@ textarea.form-control {
 
 /* Subtle helper text */
 .muted-help {
-    color: #6b7280;
+    color: #6c7787; /* grey600 - icons, states */
     margin-block: -6px 8px;
     font-size: 0.875rem;
 }
@@ -358,8 +359,8 @@ textarea.form-control {
 
 /* Blue container for the entire textbooks section */
 .textbooks-box {
-    background: #e8f3ff;
-    border: 1px solid #cfe2ff;
+    background: #f5fbff; /* blue050 - backgrounds, tints */
+    border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 6px;
     padding: 12px;
 }
@@ -373,12 +374,80 @@ textarea.form-control {
 
 /* Visual grouping for subjects within a grade */
 .subjects-box {
-    background: #f0f7ff; /* light blue to signal relation */
-    border: 1px solid #dbeafe;
+    background: #e3f2fd; /* blue100 - backgrounds, tints */
+    border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 6px;
     padding: 10px;
     margin-block-start: 8px;
 }
+/* Scheduled visits list item */
+.scheduled-visits-list-item {
+    margin-block-end: 16px;
+}
+
+/* Analytics section */
+.analytics-section {
+    margin-block-start: 40px;
+}
+
+.analytics-divider {
+    margin-block-end: 32px;
+}
+
+.analytics-header {
+    margin-block-end: 16px;
+}
+
+.tab-btn {
+    padding: 8px 16px;
+    border: none;
+    background: #f3f5f7; /* grey200 - backgrounds */
+    color: #4a5768; /* grey700 - text, information */
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.tab-btn.active {
+    background: #2196f3; /* blue500 - primary actions */
+    color: white;
+}
+
+.analytics-card {
+    padding: 1rem;
+}
+
+/* Action point comment display */
+.action-point-comment-box {
+    margin-block-start: 8px;
+    padding: 8px;
+    background-color: #f3f4f6;
+    border-radius: 4px;
+    font-size: 0.875rem;
+    color: #4b5563;
+    font-style: italic;
+}
+
+/* Modal summary spacing */
+.modal-summary {
+    margin-block-start: 40px;
+}
+
+/* Section divider */
+.section-divider {
+    margin-block: 40px 32px;
+}
+
+/* Muted help text */
+.muted-help {
+    margin-block-end: 16px;
+}
+
+/* Action points section header */
+.action-points-header {
+    margin-block: 40px 8px;
+}
+
 /* Tab content spacing */
 .tab-content {
     margin-block-start: 1rem;
@@ -456,17 +525,17 @@ textarea.form-control {
 
 /* === Scheduled Visits Styles === */
 .scheduled-visits-header {
-    color: #2c3e50;
+    color: #212934; /* grey900 - text, information */
     font-size: 1.5rem;
     font-weight: 600;
     padding: 12px;
-    border-inline-start: 4px solid #1976d2;
-    background-color: #f5f9fc;
+    border-inline-start: 4px solid #147cd7; /* blue600 - primary actions */
+    background-color: #f5fbff; /* blue050 - backgrounds, tints */
     margin-block-end: 16px;
 }
 
 .scheduled-visits-header-name {
-    color: #1976d2;
+    color: #147cd7; /* blue600 - important neutral information */
     font-weight: 700;
 }
 
@@ -489,8 +558,8 @@ textarea.form-control {
     margin-block-start: 12px;
     padding: 8px;
     font-size: 0.9rem;
-    color: #666;
-    border-block-start: 1px solid #e0e0e0;
+    color: #6c7787; /* grey600 - icons, states */
+    border-block-start: 1px solid #d5dde5; /* grey400 - icons, states */
 }
 
 /* === Status Badge Styles === */
@@ -507,27 +576,27 @@ textarea.form-control {
 }
 
 .status-pending {
-    background-color: #fff3cd !important;
-    color: #856404 !important;
-    border: 1px solid #ffc107 !important;
+    background-color: #fff8e1 !important; /* yellow050 - backgrounds */
+    color: #6f3205 !important; /* yellow900 - text, information */
+    border: 1px solid #ffc324 !important; /* yellow300 - warning */
 }
 
 .status-in-progress {
-    background-color: #cfe2ff !important;
-    color: #084298 !important;
-    border: 1px solid #0d6efd !important;
+    background-color: #e3f2fd !important; /* blue100 - backgrounds */
+    color: #093371 !important; /* blue900 - text, information */
+    border: 1px solid #2196f3 !important; /* blue500 - primary actions */
 }
 
 .status-completed {
-    background-color: #d1e7dd !important;
-    color: #0f5132 !important;
-    border: 1px solid #198754 !important;
+    background-color: #e8f5e9 !important; /* green100 - backgrounds */
+    color: #103713 !important; /* green900 - text, information */
+    border: 1px solid #43a047 !important; /* green500 - positive feedback */
 }
 
 .status-default {
-    background-color: #e9ecef !important;
-    color: #495057 !important;
-    border: 1px solid #adb5bd !important;
+    background-color: #f3f5f7 !important; /* grey200 - backgrounds */
+    color: #4a5768 !important; /* grey700 - text, information */
+    border: 1px solid #a0adba !important; /* grey500 - icons, states */
 }
 
 /* === Action Points Tiles Styles === */
@@ -539,13 +608,13 @@ textarea.form-control {
 }
 
 .action-point-tile {
-    border: 1px solid #e0e0e0;
+    border: 1px solid #d5dde5; /* grey400 - icons, states */
     border-radius: 8px;
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     background: #ffffff;
     overflow: hidden;
-    width: 100%;
+    inline-size: 100%;
 }
 
 .action-point-tile:hover {
@@ -573,7 +642,7 @@ textarea.form-control {
     line-height: 1.5;
     word-wrap: break-word;
     flex: 1;
-    min-height: 48px;
+    min-block-size: 48px;
 }
 
 .action-point-tile-footer {

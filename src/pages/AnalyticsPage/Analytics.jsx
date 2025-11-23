@@ -30,20 +30,10 @@ import StandardsCompliance, {
 } from '../../components/analytics/StandardsCompliance.jsx'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper.jsx'
 import { ClusterTable } from '../../components/school/ClusterTable.jsx'
+import { DATA_ELEMENTS } from '../../constants/dataElements.js'
 import { calculatePerformanceScore } from '../../utils/performance.js'
+import { normalizeEvents } from '../../utils/validation.js'
 import './Analytics.css'
-const DATA_ELEMENTS = [
-    'CwCO0onUS3i',
-    'USYxhF6H5FR',
-    'ya5SyA5hej4',
-    'I13NTyLrHBm',
-    'QXcKg7GSr4e',
-    'OGmIo4kFUYr',
-    'I6aqhOJ2rDV',
-    'cHMygNmoXlN',
-    'GeTJ7TuFmKX',
-    'L5oQRCt1xPF',
-]
 
 // === DHIS2 query for last completed event using Tracker API ===
 const query = {
@@ -59,27 +49,6 @@ const query = {
             pageSize: 1,
         }),
     },
-}
-
-const normalizeEvents = (raw) => {
-    if (!raw) {
-        return []
-    }
-
-    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
-    if (Array.isArray(candidates)) {
-        return candidates
-    }
-    if (Array.isArray(candidates?.events)) {
-        return candidates.events
-    }
-    if (Array.isArray(candidates?.instances)) {
-        return candidates.instances
-    }
-    if (Array.isArray(candidates?.items)) {
-        return candidates.items
-    }
-    return []
 }
 
 export function Analytics() {

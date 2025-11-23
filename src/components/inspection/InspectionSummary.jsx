@@ -1,16 +1,17 @@
-import React from 'react'
 import {
+    Box,
+    Card,
     DataTable,
     DataTableBody,
-    DataTableRow,
     DataTableCell,
     DataTableColumnHeader,
     DataTableHead,
-    Box,
-    Card,
-    Tag,
+    DataTableRow,
     Divider,
+    Tag,
 } from '@dhis2/ui'
+import PropTypes from 'prop-types'
+import React from 'react'
 
 export default function InspectionSummary({
     schoolName,
@@ -21,9 +22,9 @@ export default function InspectionSummary({
     numberOfFemaleStudents,
     numberOfMaleTeachers,
     numberOfFemaleTeachers,
-    grades = [],
-    gradeOptions = [],
-    courseOptions = [],
+    grades,
+    gradeOptions,
+    courseOptions,
 }) {
     const totalLearners =
         parseInt(numberOfMaleStudents || 0) +
@@ -58,8 +59,12 @@ export default function InspectionSummary({
                     <DataTable>
                         <DataTableHead>
                             <DataTableRow>
-                                <DataTableColumnHeader>Field</DataTableColumnHeader>
-                                <DataTableColumnHeader>Value</DataTableColumnHeader>
+                                <DataTableColumnHeader>
+                                    Field
+                                </DataTableColumnHeader>
+                                <DataTableColumnHeader>
+                                    Value
+                                </DataTableColumnHeader>
                             </DataTableRow>
                         </DataTableHead>
                         <DataTableBody>
@@ -67,35 +72,57 @@ export default function InspectionSummary({
                                 <DataTableCell>
                                     <strong>School</strong>
                                 </DataTableCell>
-                                <DataTableCell>{schoolName || 'N/A'}</DataTableCell>
+                                <DataTableCell>
+                                    {schoolName || 'N/A'}
+                                </DataTableCell>
                             </DataTableRow>
                             <DataTableRow>
                                 <DataTableCell>
                                     <strong>Inspector</strong>
                                 </DataTableCell>
-                                <DataTableCell>{inspectorName || 'N/A'}</DataTableCell>
+                                <DataTableCell>
+                                    {inspectorName || 'N/A'}
+                                </DataTableCell>
                             </DataTableRow>
                             <DataTableRow>
                                 <DataTableCell>
                                     <strong>Visit Date</strong>
                                 </DataTableCell>
-                                <DataTableCell>{visitDate || 'N/A'}</DataTableCell>
+                                <DataTableCell>
+                                    {visitDate || 'N/A'}
+                                </DataTableCell>
                             </DataTableRow>
                             <DataTableRow>
                                 <DataTableCell>
                                     <strong>Classrooms</strong>
                                 </DataTableCell>
-                                <DataTableCell>{numberOfClassrooms || 0}</DataTableCell>
+                                <DataTableCell>
+                                    {numberOfClassrooms || 0}
+                                </DataTableCell>
                             </DataTableRow>
                             <DataTableRow>
                                 <DataTableCell>
                                     <strong>Students</strong>
                                 </DataTableCell>
                                 <DataTableCell>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                        }}
+                                    >
                                         <Tag bold>{totalLearners} Total</Tag>
-                                        <span style={{ color: '#6b7280', fontSize: '0.9em' }}>
-                                            (F: {numberOfFemaleStudents || 0} / M: {numberOfMaleStudents || 0})
+                                        <span
+                                            style={{
+                                                color: '#6C7787',
+                                                fontSize: '0.9em',
+                                            }}
+                                        >
+                                            {' '}
+                                            {/* grey600 - icons, states */}
+                                            (F: {numberOfFemaleStudents || 0} /
+                                            M: {numberOfMaleStudents || 0})
                                         </span>
                                     </div>
                                 </DataTableCell>
@@ -105,10 +132,24 @@ export default function InspectionSummary({
                                     <strong>Teachers</strong>
                                 </DataTableCell>
                                 <DataTableCell>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '8px',
+                                        }}
+                                    >
                                         <Tag bold>{totalTeachers} Total</Tag>
-                                        <span style={{ color: '#6b7280', fontSize: '0.9em' }}>
-                                            (F: {numberOfFemaleTeachers || 0} / M: {numberOfMaleTeachers || 0})
+                                        <span
+                                            style={{
+                                                color: '#6C7787',
+                                                fontSize: '0.9em',
+                                            }}
+                                        >
+                                            {' '}
+                                            {/* grey600 - icons, states */}
+                                            (F: {numberOfFemaleTeachers || 0} /
+                                            M: {numberOfMaleTeachers || 0})
                                         </span>
                                     </div>
                                 </DataTableCell>
@@ -135,17 +176,25 @@ export default function InspectionSummary({
                         style={{
                             margin: '0 0 12px 0',
                             fontSize: '1rem',
-                            color: '#4a5568',
+                            color: '#4A5768' /* grey700 - text, information */,
                             fontWeight: 600,
                         }}
                     >
                         Textbooks Breakdown
                     </h5>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '16px',
+                        }}
+                    >
                         {grades.map((grade) => {
                             const levelLabel =
                                 grade.levelLabel ||
-                                gradeOptions.find((opt) => opt.id === grade.levelOptionId)?.displayName ||
+                                gradeOptions.find(
+                                    (opt) => opt.id === grade.levelOptionId
+                                )?.displayName ||
                                 grade.levelOptionCode ||
                                 grade.levelOptionId ||
                                 'Unknown Level'
@@ -166,66 +215,94 @@ export default function InspectionSummary({
                                                 style={{
                                                     fontWeight: 700,
                                                     fontSize: '1.1em',
-                                                    color: '#1f2937',
+                                                    color: '#212934' /* grey900 - text, information */,
                                                 }}
                                             >
                                                 {levelLabel}
                                             </span>
-                                            <Tag>{gradeTotalCount} textbooks</Tag>
+                                            <Tag>
+                                                {gradeTotalCount} textbooks
+                                            </Tag>
                                         </div>
                                         <Divider />
-                                        {grade.subjects && grade.subjects.length > 0 ? (
+                                        {grade.subjects &&
+                                        grade.subjects.length > 0 ? (
                                             <div
                                                 style={{
                                                     marginTop: '12px',
                                                     display: 'grid',
-                                                    gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))',
+                                                    gridTemplateColumns:
+                                                        'repeat(auto-fill, minmax(200px, 1fr))',
                                                     gap: '12px',
                                                 }}
                                             >
-                                                {grade.subjects.map((subject) => {
-                                                    const courseLabel =
-                                                        subject.courseLabel ||
-                                                        courseOptions.find((opt) => opt.id === subject.courseOptionId)
-                                                            ?.displayName ||
-                                                        subject.courseOptionCode ||
-                                                        subject.courseOptionId ||
-                                                        'Unknown Course'
-                                                    return (
-                                                        <div
-                                                            key={subject.id}
-                                                            style={{
-                                                                display: 'flex',
-                                                                justifyContent: 'space-between',
-                                                                alignItems: 'center',
-                                                                backgroundColor: '#f3f4f6',
-                                                                padding: '8px 12px',
-                                                                borderRadius: '4px',
-                                                            }}
-                                                        >
-                                                            <span
+                                                {grade.subjects.map(
+                                                    (subject) => {
+                                                        const courseLabel =
+                                                            subject.courseLabel ||
+                                                            courseOptions.find(
+                                                                (opt) =>
+                                                                    opt.id ===
+                                                                    subject.courseOptionId
+                                                            )?.displayName ||
+                                                            subject.courseOptionCode ||
+                                                            subject.courseOptionId ||
+                                                            'Unknown Course'
+                                                        return (
+                                                            <div
+                                                                key={subject.id}
                                                                 style={{
-                                                                    fontSize: '0.9em',
-                                                                    color: '#4b5563',
-                                                                    fontWeight: 500,
+                                                                    display:
+                                                                        'flex',
+                                                                    justifyContent:
+                                                                        'space-between',
+                                                                    alignItems:
+                                                                        'center',
+                                                                    backgroundColor:
+                                                                        '#F3F5F7' /* grey200 - backgrounds */,
+                                                                    padding:
+                                                                        '8px 12px',
+                                                                    borderRadius:
+                                                                        '4px',
                                                                 }}
                                                             >
-                                                                {courseLabel}
-                                                            </span>
-                                                            <span
-                                                                style={{
-                                                                    fontWeight: 'bold',
-                                                                    color: '#1f2937',
-                                                                }}
-                                                            >
-                                                                {subject.textbooks || 0}
-                                                            </span>
-                                                        </div>
-                                                    )
-                                                })}
+                                                                <span
+                                                                    style={{
+                                                                        fontSize:
+                                                                            '0.9em',
+                                                                        color: '#4A5768' /* grey700 - text, information */,
+                                                                        fontWeight: 500,
+                                                                    }}
+                                                                >
+                                                                    {
+                                                                        courseLabel
+                                                                    }
+                                                                </span>
+                                                                <span
+                                                                    style={{
+                                                                        fontWeight:
+                                                                            'bold',
+                                                                        color: '#212934' /* grey900 - text, information */,
+                                                                    }}
+                                                                >
+                                                                    {subject.textbooks ||
+                                                                        0}
+                                                                </span>
+                                                            </div>
+                                                        )
+                                                    }
+                                                )}
                                             </div>
                                         ) : (
-                                            <div style={{ marginTop: '12px', color: '#6b7280', fontSize: '0.9em' }}>
+                                            <div
+                                                style={{
+                                                    marginTop: '12px',
+                                                    color: '#6C7787',
+                                                    fontSize: '0.9em',
+                                                }}
+                                            >
+                                                {' '}
+                                                {/* grey600 - icons, states */}
                                                 No subjects recorded
                                             </div>
                                         )}
@@ -238,4 +315,18 @@ export default function InspectionSummary({
             )}
         </Box>
     )
+}
+
+InspectionSummary.propTypes = {
+    courseOptions: PropTypes.array,
+    gradeOptions: PropTypes.array,
+    grades: PropTypes.array,
+    inspectorName: PropTypes.string,
+    numberOfClassrooms: PropTypes.string,
+    numberOfFemaleStudents: PropTypes.string,
+    numberOfFemaleTeachers: PropTypes.string,
+    numberOfMaleStudents: PropTypes.string,
+    numberOfMaleTeachers: PropTypes.string,
+    schoolName: PropTypes.string,
+    visitDate: PropTypes.string,
 }

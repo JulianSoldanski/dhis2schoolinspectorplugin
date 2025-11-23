@@ -1,0 +1,71 @@
+.school-selection-step-container {
+    inline-size: 100%;
+}
+
+.scheduled-visits-header {
+    color: #212934; /* grey900 - text, information */
+    font-size: 1.5rem;
+    font-weight: 600;
+    padding: 12px;
+    border-inline-start: 4px solid #147cd7; /* blue600 - primary actions */
+    background-color: #f5fbff; /* blue050 - backgrounds, tints */
+    margin-block-end: 16px;
+}
+
+.scheduled-visits-header-name {
+    color: #147cd7; /* blue600 - important neutral information */
+    font-weight: 700;
+}
+
+.scheduled-visits-list {
+    margin-block-end: 24px;
+}
+
+.scheduled-visit-notice {
+    margin-block-end: 8px;
+}
+
+.scheduled-visit-content {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.scheduled-visit-school-name {
+    flex: 1;
+}
+
+.scheduled-visits-note {
+    margin-block-start: 16px;
+    padding: 12px;
+    background-color: #fbfcfd; /* grey050 - backgrounds */
+    border-radius: 4px;
+    font-size: 0.9rem;
+    color: #6c7787; /* grey600 - icons, states */
+}
+
+.tab-content {
+    margin-block-start: 16px;
+}
+
+.selected-school-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-block-start: 24px;
+    padding: 16px;
+    background-color: #f5fbff; /* blue050 - backgrounds, tints */
+    border-radius: 8px;
+    border: 1px solid #d5dde5; /* grey400 - icons, states */
+}
+
+.selected-school-info {
+    flex: 1;
+}
+
+.selected-school-info p {
+    margin: 0;
+    font-weight: 600;
+    color: #212934; /* grey900 - text, information */
+}

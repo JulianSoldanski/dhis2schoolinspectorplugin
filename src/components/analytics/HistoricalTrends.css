@@ -1,5 +1,5 @@
 .historical-wrapper {
-    background-color: #f3f4f6;
+    background-color: #f3f5f7; /* grey200 - backgrounds */
     padding: 1.25rem;
     border-radius: 8px;
 }
@@ -22,7 +22,7 @@
 .growth-card {
     padding: 1rem;
     text-align: center;
-    background-color: #f3f4f6 !important;
+    background-color: #f3f5f7 !important; /* grey200 - backgrounds */
     border-radius: 15px;
 }
 
@@ -32,11 +32,11 @@
 }
 
 .growth-card p {
-    color: #555;
+    color: #4a5768; /* grey700 - text, information */
 }
 
 .arrow-up {
-    color: #22c55e;
+    color: #43a047; /* green500 - positive feedback, success */
 }
 
 .chart-card {
@@ -53,6 +53,6 @@
 
 .chart-card p {
     margin-block-start: 0;
-    color: #6b7280;
+    color: #6c7787; /* grey600 - icons, states */
     font-size: 0.9rem;
 }

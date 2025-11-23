@@ -10,21 +10,8 @@ import {
     Tooltip,
     ResponsiveContainer,
 } from 'recharts'
+import { DATA_ELEMENTS } from '../../constants/dataElements.js'
 import './ExecutiveSummary.css'
-
-// === Data Element UIDs ===
-const DATA_ELEMENTS = [
-    'CwCO0onUS3i', // Seats
-    'USYxhF6H5FR', // Textbooks
-    'ya5SyA5hej4', // Classrooms
-    'I13NTyLrHBm', // Toilets (teachers)
-    'QXcKg7GSr4e', // Toilets (boys)
-    'OGmIo4kFUYr', // Toilets (girls)
-    'I6aqhOJ2rDV', // Female students
-    'cHMygNmoXlN', // Male students
-    'GeTJ7TuFmKX', // Female teachers
-    'L5oQRCt1xPF', // Male teachers
-]
 
 export default function ExecutiveSummary({ school, inspectionData }) {
     const [metrics, setMetrics] = useState(null)
@@ -228,7 +215,7 @@ export default function ExecutiveSummary({ school, inspectionData }) {
                             <Radar
                                 name="Performance"
                                 dataKey="value"
-                                stroke="#2563eb"
+                                stroke="#2196f3" /* blue500 - primary actions */
                                 fill="#2563eb"
                                 fillOpacity={0.5}
                             />

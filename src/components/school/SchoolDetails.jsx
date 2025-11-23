@@ -2,11 +2,6 @@ import { useAlert, useDataQuery } from '@dhis2/app-runtime'
 import {
     Card,
     Box,
-    DataTable,
-    DataTableHead,
-    DataTableBody,
-    DataTableRow,
-    DataTableCell,
     Button,
     ButtonStrip,
     Divider,
@@ -30,47 +25,14 @@ import {
     INSPECTION_PROGRAM_UID,
     TEXTBOOKS_STAGE_UID,
 } from '../../api/tracker.js'
-import { validateDateInput } from '../../utils/validation.js'
+import { DATA_ELEMENTS } from '../../constants/dataElements.js'
+import { validateDateInput, normalizeEvents } from '../../utils/validation.js'
 import ClusterComparison from '../analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
 import StandardsCompliance from '../analytics/StandardsCompliance.jsx'
 import InspectionSummary from '../inspection/InspectionSummary.jsx'
 import './SchoolDetails.css'
-const DATA_ELEMENTS = [
-    'CwCO0onUS3i',
-    'USYxhF6H5FR',
-    'ya5SyA5hej4',
-    'I13NTyLrHBm',
-    'QXcKg7GSr4e',
-    'OGmIo4kFUYr',
-    'I6aqhOJ2rDV',
-    'cHMygNmoXlN',
-    'GeTJ7TuFmKX',
-    'L5oQRCt1xPF',
-]
-
-// Helper to normalize events from Tracker API
-const normalizeEvents = (raw) => {
-    if (!raw) {
-        return []
-    }
-
-    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
-    if (Array.isArray(candidates)) {
-        return candidates
-    }
-    if (Array.isArray(candidates?.events)) {
-        return candidates.events
-    }
-    if (Array.isArray(candidates?.instances)) {
-        return candidates.instances
-    }
-    if (Array.isArray(candidates?.items)) {
-        return candidates.items
-    }
-    return []
-}
 
 // === DHIS2 query for last completed event using Tracker API ===
 const analyticsQuery = {
@@ -104,24 +66,6 @@ const textbooksQuery = {
     },
 }
 
-// === Map of data element IDs to readable names ===
-const DATA_ELEMENT_NAMES = {
-    CwCO0onUS3i: 'Number of Seats',
-    USYxhF6H5FR: 'Number of Textbooks',
-    ya5SyA5hej4: 'Number of Classrooms',
-    I13NTyLrHBm: 'Toilets (Teachers)',
-    QXcKg7GSr4e: 'Toilets (Boys)',
-    OGmIo4kFUYr: 'Toilets (Girls)',
-    I6aqhOJ2rDV: 'Female Students',
-    cHMygNmoXlN: 'Male Students',
-    GeTJ7TuFmKX: 'Female Teachers',
-    L5oQRCt1xPF: 'Male Teachers',
-    uH2ofT86Sbd: 'Resource Condition',
-    jp4yPOLBL9V: 'Comments',
-    kNNoif9gASf: 'Grade',
-    rv16UdYNIoi: 'Textbooks (Grade/Subject)',
-}
-
 // === Action Point Program UID ===
 const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
 
@@ -131,7 +75,7 @@ const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
     description: 'pD1qgZajMVR',
     dueDate: 'FhfpzhP2D3d',
     status: 'DYMvOjT9kkt', // Legacy - no longer used as attribute
-    schoolName: 'l4F6FQVSDYA'
+    schoolName: 'l4F6FQVSDYA',
 }
 // Status is now a data value in events, not an attribute
 const ACTION_POINT_STATUS_DATA_ELEMENT = 'z5LD1HeHqyW'
@@ -142,13 +86,6 @@ const ACTION_POINT_DATA_ELEMENT_CODES = {
     description: 'NOmjp5wWf38',
     status: 'z5LD1HeHqyW',
     dueDate: 'tCiyc157hqE',
-}
-
-// === Action Point Data Element IDs (legacy) ===
-const ACTION_POINT_DATA_ELEMENTS = {
-    description: ACTION_POINT_DATA_ELEMENT_CODES.description,
-    status: ACTION_POINT_DATA_ELEMENT_CODES.status,
-    dueDate: ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
 }
 
 // === Fallback Status Options ===
@@ -198,7 +135,9 @@ export function SchoolDetails({
 
     // Get textbooks stage ID
     const textbooksStageId = useMemo(
-        () => resolveProgramStageId(programMetadata, 'textbooks') || TEXTBOOKS_STAGE_UID,
+        () =>
+            resolveProgramStageId(programMetadata, 'textbooks') ||
+            TEXTBOOKS_STAGE_UID,
         [programMetadata]
     )
 
@@ -272,10 +211,15 @@ export function SchoolDetails({
 
         // 2. Fallback to program tracked entity attributes (Legacy)
         if (actionPointProgramMetadata?.programTrackedEntityAttributes) {
-            const statusAttribute = actionPointProgramMetadata.programTrackedEntityAttributes.find(
-                ptea => ptea.trackedEntityAttribute?.id === ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
-            )
-            const options = statusAttribute?.trackedEntityAttribute?.optionSet?.options || []
+            const statusAttribute =
+                actionPointProgramMetadata.programTrackedEntityAttributes.find(
+                    (ptea) =>
+                        ptea.trackedEntityAttribute?.id ===
+                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+                )
+            const options =
+                statusAttribute?.trackedEntityAttribute?.optionSet?.options ||
+                []
             if (options.length > 0) {
                 return options.map((opt) => ({
                     value: opt.code || opt.id,
@@ -327,57 +271,63 @@ export function SchoolDetails({
             actionPointsData?.trackedEntities ||
             []
 
-        return trackedEntities.map((tei) => {
-            const attributes = tei.attributes || []
-            const getAttributeValue = (attributeId) => {
-                const attr = attributes.find(
-                    (a) => a.attribute === attributeId
-                )
-                return attr?.value || ''
-            }
-
-            const description = getAttributeValue(
-                ACTION_POINT_PROGRAM_DATA_ELEMENTS.description
-            )
-            const dueDate = getAttributeValue(
-                ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
-            )
-            
-            // Get status and comment from events (data values) instead of attributes
-            let statusCode = ''
-            let comment = ''
-            const enrollments = tei.enrollments || []
-            if (enrollments.length > 0) {
-                const enrollment = enrollments[0]
-                const events = enrollment.events || []
-                if (events.length > 0) {
-                    // Get the most recent event
-                    const latestEvent = events[events.length - 1]
-                    const dataValues = latestEvent.dataValues || []
-                    const statusDataValue = dataValues.find(
-                        (dv) => dv.dataElement === ACTION_POINT_STATUS_DATA_ELEMENT
+        return trackedEntities
+            .map((tei) => {
+                const attributes = tei.attributes || []
+                const getAttributeValue = (attributeId) => {
+                    const attr = attributes.find(
+                        (a) => a.attribute === attributeId
                     )
-                    statusCode = statusDataValue?.value || ''
-                    
-                    const commentDataValue = dataValues.find(
-                        (dv) => dv.dataElement === ACTION_POINT_COMMENT_DATA_ELEMENT
-                    )
-                    comment = commentDataValue?.value || ''
+                    return attr?.value || ''
                 }
-            }
 
-            return {
-                id: tei.trackedEntity,
-                description,
-                dueDate: dueDate
-                    ? dueDate.includes('T')
-                        ? dueDate.split('T')[0]
-                        : dueDate
-                    : null,
-                status: statusCode,
-                comment: comment,
-            }
-        }).filter((ap) => ap.description) // Only include action points with descriptions
+                const description = getAttributeValue(
+                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.description
+                )
+                const dueDate = getAttributeValue(
+                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
+                )
+
+                // Get status and comment from events (data values) instead of attributes
+                let statusCode = ''
+                let comment = ''
+                const enrollments = tei.enrollments || []
+                if (enrollments.length > 0) {
+                    const enrollment = enrollments[0]
+                    const events = enrollment.events || []
+                    if (events.length > 0) {
+                        // Get the most recent event
+                        const latestEvent = events[events.length - 1]
+                        const dataValues = latestEvent.dataValues || []
+                        const statusDataValue = dataValues.find(
+                            (dv) =>
+                                dv.dataElement ===
+                                ACTION_POINT_STATUS_DATA_ELEMENT
+                        )
+                        statusCode = statusDataValue?.value || ''
+
+                        const commentDataValue = dataValues.find(
+                            (dv) =>
+                                dv.dataElement ===
+                                ACTION_POINT_COMMENT_DATA_ELEMENT
+                        )
+                        comment = commentDataValue?.value || ''
+                    }
+                }
+
+                return {
+                    id: tei.trackedEntity,
+                    description,
+                    dueDate: dueDate
+                        ? dueDate.includes('T')
+                            ? dueDate.split('T')[0]
+                            : dueDate
+                        : null,
+                    status: statusCode,
+                    comment: comment,
+                }
+            })
+            .filter((ap) => ap.description) // Only include action points with descriptions
     }, [actionPointsData])
 
     // Fetch textbooks events for the selected school
@@ -399,9 +349,10 @@ export function SchoolDetails({
         }
 
         // Filter to only include events from the last inspection date if available
-        const lastInspectionDate = selectedSchool?.lastVisit && selectedSchool.lastVisit !== 'Never'
-            ? selectedSchool.lastVisit
-            : null
+        const lastInspectionDate =
+            selectedSchool?.lastVisit && selectedSchool.lastVisit !== 'Never'
+                ? selectedSchool.lastVisit
+                : null
 
         const filteredEvents = lastInspectionDate
             ? textbooksEvents.filter((event) => {
@@ -471,41 +422,66 @@ export function SchoolDetails({
             })
 
             // Convert subjects Map to array
-            const subjects = Array.from(gradeData.subjects.values()).map((subjectData) => {
-                // Find course option
-                const courseOption = courseOptions.find((opt) => {
-                    const normalized = (val) => (val || '').toString().toLowerCase()
-                    const candidate = normalized(subjectData.course)
-                    return (
-                        normalized(opt.id) === candidate ||
-                        normalized(opt.code) === candidate ||
-                        normalized(opt.displayName) === candidate ||
-                        normalized(opt.name) === candidate
-                    )
-                })
+            const subjects = Array.from(gradeData.subjects.values()).map(
+                (subjectData) => {
+                    // Find course option
+                    const courseOption = courseOptions.find((opt) => {
+                        const normalized = (val) =>
+                            (val || '').toString().toLowerCase()
+                        const candidate = normalized(subjectData.course)
+                        return (
+                            normalized(opt.id) === candidate ||
+                            normalized(opt.code) === candidate ||
+                            normalized(opt.displayName) === candidate ||
+                            normalized(opt.name) === candidate
+                        )
+                    })
 
-                return {
-                    id: Date.now() + Math.random(),
-                    courseOptionId: courseOption?.id || subjectData.course || '',
-                    courseOptionCode: courseOption?.code || courseOption?.id || subjectData.course || '',
-                    courseLabel: courseOption?.displayName || subjectData.course || '',
-                    textbooks: String(subjectData.count || ''),
+                    return {
+                        id: Date.now() + Math.random(),
+                        courseOptionId:
+                            courseOption?.id || subjectData.course || '',
+                        courseOptionCode:
+                            courseOption?.code ||
+                            courseOption?.id ||
+                            subjectData.course ||
+                            '',
+                        courseLabel:
+                            courseOption?.displayName ||
+                            subjectData.course ||
+                            '',
+                        textbooks: String(subjectData.count || ''),
+                    }
                 }
-            })
+            )
 
             return {
                 id: Date.now() + Math.random(),
                 levelOptionId: gradeOption?.id || gradeData.grade || '',
-                levelOptionCode: gradeOption?.code || gradeOption?.id || gradeData.grade || '',
+                levelOptionCode:
+                    gradeOption?.code ||
+                    gradeOption?.id ||
+                    gradeData.grade ||
+                    '',
                 levelLabel: gradeOption?.displayName || gradeData.grade || '',
                 subjects,
             }
         })
-    }, [textbooksData, textbooksGradeDataElement, textbooksCourseDataElement, selectedSchool, gradeOptions, courseOptions])
+    }, [
+        textbooksData,
+        textbooksGradeDataElement,
+        textbooksCourseDataElement,
+        selectedSchool,
+        gradeOptions,
+        courseOptions,
+    ])
 
     // Extract data from lastEvent for InspectionSummary
     const lastInspectionData = useMemo(() => {
-        if (!selectedSchool?.lastEvent || !Array.isArray(selectedSchool.lastEvent)) {
+        if (
+            !selectedSchool?.lastEvent ||
+            !Array.isArray(selectedSchool.lastEvent)
+        ) {
             return null
         }
 
@@ -517,11 +493,14 @@ export function SchoolDetails({
         })
 
         return {
-            schoolName: selectedSchool?.name || selectedSchool?.displayName || '',
+            schoolName:
+                selectedSchool?.name || selectedSchool?.displayName || '',
             inspectorName: '', // Not available in lastEvent
-            visitDate: selectedSchool?.lastVisit && selectedSchool.lastVisit !== 'Never' 
-                ? selectedSchool.lastVisit 
-                : '',
+            visitDate:
+                selectedSchool?.lastVisit &&
+                selectedSchool.lastVisit !== 'Never'
+                    ? selectedSchool.lastVisit
+                    : '',
             numberOfClassrooms: dataValuesMap['ya5SyA5hej4'] || 0,
             numberOfMaleStudents: dataValuesMap['cHMygNmoXlN'] || 0,
             numberOfFemaleStudents: dataValuesMap['I6aqhOJ2rDV'] || 0,
@@ -794,7 +773,10 @@ export function SchoolDetails({
                                 }
 
                                 return (
-                                    <Card key={ap.id || i} className="action-point-tile">
+                                    <Card
+                                        key={ap.id || i}
+                                        className="action-point-tile"
+                                    >
                                         <Box className="action-point-tile-content">
                                             <Box className="action-point-tile-header">
                                                 <span
@@ -807,16 +789,9 @@ export function SchoolDetails({
                                                 {ap.description}
                                             </Box>
                                             {ap.comment && (
-                                                <Box style={{ 
-                                                    marginTop: '8px', 
-                                                    padding: '8px', 
-                                                    backgroundColor: '#f3f4f6', 
-                                                    borderRadius: '4px',
-                                                    fontSize: '0.875rem',
-                                                    color: '#4b5563',
-                                                    fontStyle: 'italic'
-                                                }}>
-                                                    <strong>Comment:</strong> {ap.comment}
+                                                <Box className="action-point-comment-box">
+                                                    <strong>Comment:</strong>{' '}
+                                                    {ap.comment}
                                                 </Box>
                                             )}
                                             {ap.dueDate && (
@@ -848,16 +823,25 @@ export function SchoolDetails({
                         schoolName={lastInspectionData.schoolName}
                         inspectorName={lastInspectionData.inspectorName}
                         visitDate={lastInspectionData.visitDate}
-                        numberOfClassrooms={lastInspectionData.numberOfClassrooms}
-                        numberOfMaleStudents={lastInspectionData.numberOfMaleStudents}
-                        numberOfFemaleStudents={lastInspectionData.numberOfFemaleStudents}
-                        numberOfMaleTeachers={lastInspectionData.numberOfMaleTeachers}
-                        numberOfFemaleTeachers={lastInspectionData.numberOfFemaleTeachers}
+                        numberOfClassrooms={
+                            lastInspectionData.numberOfClassrooms
+                        }
+                        numberOfMaleStudents={
+                            lastInspectionData.numberOfMaleStudents
+                        }
+                        numberOfFemaleStudents={
+                            lastInspectionData.numberOfFemaleStudents
+                        }
+                        numberOfMaleTeachers={
+                            lastInspectionData.numberOfMaleTeachers
+                        }
+                        numberOfFemaleTeachers={
+                            lastInspectionData.numberOfFemaleTeachers
+                        }
                         grades={grades}
                         gradeOptions={gradeOptions}
                         courseOptions={courseOptions}
                     />
-                    
                 )}
             </Box>
 
@@ -906,7 +890,7 @@ export function SchoolDetails({
                                 />
                             )}
                             {activeTab === 'standards' && (
-                                <Card style={{ padding: '1rem' }}>
+                                <Card className="analytics-card">
                                     <StandardsCompliance
                                         school={selectedSchool}
                                         inspectionData={parsedInspectionData}
@@ -914,7 +898,7 @@ export function SchoolDetails({
                                 </Card>
                             )}
                             {activeTab === 'trends' && (
-                                <Card style={{ padding: '1rem' }}>
+                                <Card className="analytics-card">
                                     <HistoricalTrends
                                         school={selectedSchool}
                                         inspectionData={parsedInspectionData}
@@ -922,7 +906,7 @@ export function SchoolDetails({
                                 </Card>
                             )}
                             {activeTab === 'comparison' && (
-                                <Card style={{ padding: '1rem' }}>
+                                <Card className="analytics-card">
                                     <ClusterComparison
                                         school={selectedSchool}
                                         inspectionData={parsedInspectionData}
@@ -957,6 +941,7 @@ SchoolDetails.propTypes = {
     scheduleVisit: PropTypes.func.isRequired,
     setSelectedSchool: PropTypes.func.isRequired,
     currentUserId: PropTypes.string,
+    preSelectedDate: PropTypes.string,
     refetch: PropTypes.func,
     scheduledEvents: PropTypes.arrayOf(
         PropTypes.shape({

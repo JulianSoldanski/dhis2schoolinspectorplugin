@@ -2,7 +2,7 @@
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
-    background: #f9fafb; /* light gray */
+    background: #f8f9fa; /* grey100 - backgrounds */
     padding: 1.5rem;
     border-radius: 12px;
 }
@@ -31,7 +31,7 @@
 .progress-bar {
     inline-size: 100%;
     block-size: 8px;
-    background-color: #e5e7eb;
+    background-color: #e8edf2; /* grey300 - icons, states */
     border-radius: 4px;
     overflow: hidden;
     margin-block-start: 0.5rem;
@@ -56,7 +56,7 @@
 .gpi-card {
     text-align: center;
     padding: 1rem;
-    background: #f9fafb !important; /* light gray */
+    background: #f8f9fa !important; /* grey100 - backgrounds */
 }
 
 .gender-counts {

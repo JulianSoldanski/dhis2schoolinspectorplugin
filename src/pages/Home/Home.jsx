@@ -1,5 +1,12 @@
 import { useDataQuery } from '@dhis2/app-runtime'
-import { Box, Button, Card, NoticeBox, IconArrowRight24, SegmentedControl } from '@dhis2/ui'
+import {
+    Box,
+    Button,
+    Card,
+    NoticeBox,
+    IconArrowRight24,
+    SegmentedControl,
+} from '@dhis2/ui'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -8,7 +15,6 @@ import {
     userQuery,
 } from '../../api/tracker.js'
 import { VisitCalendar } from '../../components/calendar/VisitCalendar.jsx'
-import DashboardCard from '../../components/layout/DashboardCard.jsx'
 import { SchoolDashboard } from '../SchoolDashboard/SchoolDashboard.jsx'
 import './Home.css'
 
@@ -114,28 +120,10 @@ export function Home() {
     return (
         <Box className="home-outer-box">
             <Box className="home-inner-box">
-                <div className="home-header">
-                    <h1>Welcome, Inspector</h1>
-                    <h2>
-                        Manage school inspections and improve education quality
-                        in Edutopia
-                    </h2>
-                </div>
-
                 {/* Today's Scheduled Visits Section */}
                 {todayScheduledVisits.length > 0 && (
-                    <div
-                        style={{
-                            marginBottom: '2rem',
-                            width: '100%',
-                            boxSizing: 'border-box',
-                            borderRadius: '16px',
-                            background: '#ffffff',
-                            boxShadow: '0 0 1px 0 rgba(67,90,111,0.3), 0 2px 4px -2px rgba(67,90,111,0.4)',
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <Box style={{ padding: '16px' }}>
+                    <div className="scheduled-visits-card">
+                        <Box className="scheduled-visits-card-content">
                             <h3 className="scheduled-visits-header">
                                 Hello{' '}
                                 <span className="scheduled-visits-header-name">
@@ -148,7 +136,7 @@ export function Home() {
                                 for today
                             </h3>
 
-                            <div style={{ marginBottom: '16px' }}>
+                            <div className="scheduled-visits-list-item">
                                 {todayScheduledVisits.map((visit) => (
                                     <NoticeBox
                                         key={visit.event}
@@ -180,62 +168,49 @@ export function Home() {
                     </div>
                 )}
 
-               
                 <Box marginTop="2rem" className="home-calendar-container">
-                    <div
-                        style={{
-                            width: '100%',
-                            boxSizing: 'border-box',
-                            borderRadius: '16px',
-                            background: '#ffffff',
-                            boxShadow: '0 0 1px 0 rgba(67,90,111,0.3), 0 2px 4px -2px rgba(67,90,111,0.4)', // Replicate Card shadow
-                            overflow: 'hidden',
-                        }}
-                    >
-                        <div
-                            style={{
-                                padding: 'clamp(24px, 3vw, 32px) clamp(24px, 3vw, 32px) 0', // Top, Right/Left, Bottom
-                            }}
-                        >
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    marginBottom: '24px',
-                                }}
-                            >
-                                <h3 style={{ margin: 0, fontSize: 'clamp(1rem, 2.5vw, 1.5rem)' }}>
+                    <Card className="home-view-card">
+                        <div className="view-mode-container">
+                            <div className="view-mode-header">
+                                <h3 className="view-mode-title">
                                     {viewMode === 'calendar'
                                         ? 'Scheduled Visits Calendar'
                                         : 'Plan Visits'}
                                 </h3>
                                 <SegmentedControl
                                     options={[
-                                        { label: 'Calendar', value: 'calendar' },
-                                        { label: 'Plan Visits', value: 'dashboard' },
+                                        {
+                                            label: 'Calendar',
+                                            value: 'calendar',
+                                        },
+                                        {
+                                            label: 'Plan Visits',
+                                            value: 'dashboard',
+                                        },
                                     ]}
                                     selected={viewMode}
                                     onChange={({ value }) => setViewMode(value)}
                                 />
                             </div>
+
+                            <div className="view-mode-body">
+                                {viewMode === 'calendar' ? (
+                                    <VisitCalendar
+                                        onAddVisit={handleAddVisitFromCalendar}
+                                        isEmbedded={true}
+                                    />
+                                ) : (
+                                    <SchoolDashboard
+                                        preSelectedDate={preSelectedDate}
+                                        onSchoolSelected={() =>
+                                            setPreSelectedDate(null)
+                                        }
+                                        isEmbedded={true}
+                                    />
+                                )}
+                            </div>
                         </div>
-                        
-                        <div style={{ padding: '0 clamp(24px, 3vw, 32px) clamp(24px, 3vw, 32px)' }}>
-                            {viewMode === 'calendar' ? (
-                                <VisitCalendar
-                                    onAddVisit={handleAddVisitFromCalendar}
-                                    isEmbedded={true}
-                                />
-                            ) : (
-                                <SchoolDashboard
-                                    preSelectedDate={preSelectedDate}
-                                    onSchoolSelected={() => setPreSelectedDate(null)}
-                                    isEmbedded={true}
-                                />
-                            )}
-                        </div>
-                    </div>
+                    </Card>
                 </Box>
             </Box>
         </Box>
