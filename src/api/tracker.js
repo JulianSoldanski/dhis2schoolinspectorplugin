@@ -1198,3 +1198,19 @@ export const lastInspectionQuery = {
         }),
     },
 }
+
+/**
+ * Query to fetch action points for a school by school name
+ * Action points are stored as tracked entities in the action point program
+ */
+export const actionPointsQuery = {
+    trackedEntities: {
+        resource: 'tracker/trackedEntities',
+        params: ({ schoolName, program }) => ({
+            program: program || 'GrG8mVORNbt',
+            filter: `l4F6FQVSDYA:eq:${schoolName}`, // Filter by school name attribute
+            fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status]',
+            skipPaging: true,
+        }),
+    },
+}

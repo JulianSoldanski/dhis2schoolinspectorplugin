@@ -41,6 +41,7 @@ import {
     orgUnitsByIdsQuery,
     inspectionProgramMetadataQuery,
     actionPointProgramMetadataQuery,
+    actionPointsQuery,
     resolveProgramStageId,
     resolveProgramStageDataElement,
     resolveDataElementId,
@@ -1396,6 +1397,126 @@ export function InspectionForm() {
                     }
                 } else {
                     setPreFillStatus('not-found')
+                }
+
+                // Fetch and pre-fill action points for this school
+                const schoolName = school.name || school.displayName || ''
+                if (schoolName) {
+                    try {
+                        const actionPointsResult = await dataEngine.query(
+                            actionPointsQuery,
+                            {
+                                variables: {
+                                    schoolName: schoolName,
+                                    program: ACTION_POINT_PROGRAM_UID,
+                                },
+                            }
+                        )
+
+                        const trackedEntities =
+                            actionPointsResult?.trackedEntities
+                                ?.trackedEntities ||
+                            actionPointsResult?.trackedEntities
+                                ?.instances ||
+                            actionPointsResult?.trackedEntities ||
+                            []
+
+                        if (trackedEntities.length > 0) {
+                            // Convert tracked entities to action point form structure
+                            const preFilledActionPoints = trackedEntities
+                                .map((tei) => {
+                                    const attributes = tei.attributes || []
+                                    const getAttributeValue = (attributeId) => {
+                                        const attr = attributes.find(
+                                            (a) =>
+                                                a.attribute === attributeId
+                                        )
+                                        return attr?.value || ''
+                                    }
+
+                                    const description = getAttributeValue(
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.description
+                                    )
+                                    const dueDate = getAttributeValue(
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
+                                    )
+                                    const statusCode = getAttributeValue(
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+                                    )
+
+                                    // Map status code back to form value
+                                    // Try to find the status option by code
+                                    let statusValue = statusCode
+                                    if (actionPointStatusOptions.length > 0) {
+                                        const statusOption =
+                                            actionPointStatusOptions.find(
+                                                (opt) =>
+                                                    opt.code === statusCode ||
+                                                    opt.id === statusCode
+                                            )
+                                        if (statusOption) {
+                                            statusValue = statusOption.value
+                                        } else {
+                                            // Try to map by index if statusCode is a code
+                                            const statusIndex =
+                                                actionPointStatusOptions.findIndex(
+                                                    (opt) =>
+                                                        opt.code ===
+                                                            statusCode ||
+                                                        opt.id === statusCode
+                                                )
+                                            if (
+                                                statusIndex >= 0 &&
+                                                statusIndex <
+                                                    actionPointStatusOptions.length
+                                            ) {
+                                                statusValue =
+                                                    actionPointStatusOptions[
+                                                        statusIndex
+                                                    ].value
+                                            }
+                                        }
+                                    }
+
+                                    // Only include action points that are not completed
+                                    const statusLower = String(
+                                        statusValue
+                                    ).toLowerCase()
+                                    const isCompleted =
+                                        statusLower.includes('completed') ||
+                                        statusCode === '2'
+
+                                    if (isCompleted || !description) {
+                                        return null
+                                    }
+
+                                    return {
+                                        id: tei.trackedEntity || Date.now() + Math.random(),
+                                        description: description,
+                                        dueDate: dueDate
+                                            ? dueDate.includes('T')
+                                                ? dueDate.split('T')[0]
+                                                : dueDate
+                                            : '',
+                                        status: statusValue || actionPointStatusOptions[0]?.value || 'PENDING',
+                                        confirmed: false,
+                                        isFromPrevious: true, // Mark as from previous inspection
+                                    }
+                                })
+                                .filter((ap) => ap !== null)
+
+                            if (preFilledActionPoints.length > 0) {
+                                // Pre-fill action points in the form
+                                formApi.change('actionPoints', preFilledActionPoints)
+                            }
+                        }
+                    } catch (actionPointsError) {
+                        console.warn(
+                            'Could not fetch action points for pre-filling:',
+                            actionPointsError
+                        )
+                        // Don't show error to user, just log it
+                    }
                 }
             } catch (e) {
                 console.error('Error fetching last inspection:', e)

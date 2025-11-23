@@ -23,6 +23,8 @@ import PropTypes from 'prop-types'
 import React, { useState, useMemo, useEffect } from 'react'
 import {
     inspectionProgramMetadataQuery,
+    actionPointProgramMetadataQuery,
+    actionPointsQuery,
     resolveProgramStageDataElement,
     resolveProgramStageId,
     INSPECTION_PROGRAM_UID,
@@ -102,14 +104,26 @@ const DATA_ELEMENT_NAMES = {
     rv16UdYNIoi: 'Textbooks (Grade/Subject)',
 }
 
-// === Action Point Data Element Codes ===
+// === Action Point Program UID ===
+const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
+
+// === Action Point Program Attributes (from tracker program) ===
+const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
+    linkage: 'Hi3IjyMXzeW',
+    description: 'pD1qgZajMVR',
+    dueDate: 'FhfpzhP2D3d',
+    status: 'DYMvOjT9kkt',
+    schoolName: 'l4F6FQVSDYA'
+}
+
+// === Legacy Action Point Data Element Codes (for backward compatibility) ===
 const ACTION_POINT_DATA_ELEMENT_CODES = {
     description: 'NOmjp5wWf38',
     status: 'aQjcRk6rtKD',
     dueDate: 'tCiyc157hqE',
 }
 
-// === Action Point Data Element IDs ===
+// === Action Point Data Element IDs (legacy) ===
 const ACTION_POINT_DATA_ELEMENTS = {
     description: ACTION_POINT_DATA_ELEMENT_CODES.description,
     status: ACTION_POINT_DATA_ELEMENT_CODES.status,
@@ -138,6 +152,22 @@ export function SchoolDetails({
     )
     const programMetadata = programMetadataData?.program
 
+    // Fetch action point program metadata
+    const { data: actionPointProgramMetadataData } = useDataQuery(
+        actionPointProgramMetadataQuery
+    )
+    const actionPointProgramMetadata = actionPointProgramMetadataData?.program
+
+    // Fetch action points for the selected school
+    const schoolName = selectedSchool?.name || selectedSchool?.displayName || ''
+    const { data: actionPointsData } = useDataQuery(actionPointsQuery, {
+        variables: {
+            schoolName: schoolName,
+            program: ACTION_POINT_PROGRAM_UID,
+        },
+        lazy: !schoolName, // Only fetch if school name is available
+    })
+
     // Get inspection stage ID for analytics query
     const inspectionStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
@@ -155,7 +185,25 @@ export function SchoolDetails({
         [programMetadata]
     )
 
+    // Extract status options from action point program metadata
     const actionPointStatusOptions = useMemo(() => {
+        // First try to get from action point program metadata
+        if (actionPointProgramMetadata?.programTrackedEntityAttributes) {
+            const statusAttribute = actionPointProgramMetadata.programTrackedEntityAttributes.find(
+                ptea => ptea.trackedEntityAttribute?.id === ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+            )
+            const options = statusAttribute?.trackedEntityAttribute?.optionSet?.options || []
+            if (options.length > 0) {
+                return options.map((opt) => ({
+                    value: opt.code || opt.id,
+                    label: opt.displayName || opt.name || opt.code || opt.id,
+                    id: opt.id,
+                    code: opt.code,
+                }))
+            }
+        }
+
+        // Fallback to inspection program metadata
         const options =
             actionPointStatusDataElement?.optionSet?.options ||
             actionPointStatusDataElement?.optionSetOptions ||
@@ -169,7 +217,7 @@ export function SchoolDetails({
             }))
         }
         return FALLBACK_ACTION_POINT_STATUS_OPTIONS
-    }, [actionPointStatusDataElement])
+    }, [actionPointStatusDataElement, actionPointProgramMetadata])
 
     const actionPointStatusLabels = useMemo(() => {
         const map = {}
@@ -187,6 +235,46 @@ export function SchoolDetails({
         })
         return map
     }, [actionPointStatusOptions])
+
+    // Map tracked entities to action points format
+    const actionPoints = useMemo(() => {
+        const trackedEntities =
+            actionPointsData?.trackedEntities?.trackedEntities ||
+            actionPointsData?.trackedEntities?.instances ||
+            actionPointsData?.trackedEntities ||
+            []
+
+        return trackedEntities.map((tei) => {
+            const attributes = tei.attributes || []
+            const getAttributeValue = (attributeId) => {
+                const attr = attributes.find(
+                    (a) => a.attribute === attributeId
+                )
+                return attr?.value || ''
+            }
+
+            const description = getAttributeValue(
+                ACTION_POINT_PROGRAM_DATA_ELEMENTS.description
+            )
+            const dueDate = getAttributeValue(
+                ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
+            )
+            const statusCode = getAttributeValue(
+                ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+            )
+
+            return {
+                id: tei.trackedEntity,
+                description,
+                dueDate: dueDate
+                    ? dueDate.includes('T')
+                        ? dueDate.split('T')[0]
+                        : dueDate
+                    : null,
+                status: statusCode,
+            }
+        }).filter((ap) => ap.description) // Only include action points with descriptions
+    }, [actionPointsData])
 
     // Setup alerts
     const successAlert = useAlert('Visit successfully scheduled!', {
@@ -406,49 +494,24 @@ export function SchoolDetails({
                 </Box>
 
                 {/* === Action Points === */}
-                {selectedSchool.actionPoints &&
-                selectedSchool.actionPoints.length > 0 ? (
+                {actionPoints && actionPoints.length > 0 ? (
                     <>
                         <Divider margin="12px 0" />
                         <h4>Action Points</h4>
                         <Box className="action-points-grid">
-                            {selectedSchool.actionPoints.map((event, i) => {
-                                const description = event.dataValues?.find(
-                                    (dv) =>
-                                        dv.dataElement ===
-                                        ACTION_POINT_DATA_ELEMENTS.description
-                                )?.value
-                                const status = event.dataValues?.find(
-                                    (dv) =>
-                                        dv.dataElement ===
-                                        ACTION_POINT_DATA_ELEMENTS.status
-                                )?.value
-                                const dueDate = event.dataValues?.find(
-                                    (dv) =>
-                                        dv.dataElement ===
-                                        ACTION_POINT_DATA_ELEMENTS.dueDate
-                                )?.value
-
-                                if (!description) {
-                                    return null
-                                }
-
+                            {actionPoints.map((ap, i) => {
+                                const statusCode = ap.status || ''
                                 const statusLabel =
-                                    actionPointStatusLabels[status] ||
+                                    actionPointStatusLabels[statusCode] ||
                                     actionPointStatusLabels[
-                                        String(status)
+                                        String(statusCode)
                                     ] ||
-                                    status ||
+                                    statusCode ||
                                     '—'
-                                const formattedDueDate = dueDate
-                                    ? dueDate.includes('T')
-                                        ? dueDate.split('T')[0]
-                                        : dueDate
-                                    : '—'
 
                                 // Determine status badge class
                                 const statusValue = String(
-                                    status || ''
+                                    statusCode || ''
                                 ).toLowerCase()
                                 let statusBadgeClass = 'status-default'
                                 if (
@@ -470,7 +533,7 @@ export function SchoolDetails({
                                 }
 
                                 return (
-                                    <Card key={i} className="action-point-tile">
+                                    <Card key={ap.id || i} className="action-point-tile">
                                         <Box className="action-point-tile-content">
                                             <Box className="action-point-tile-header">
                                                 <span
@@ -480,16 +543,18 @@ export function SchoolDetails({
                                                 </span>
                                             </Box>
                                             <Box className="action-point-tile-description">
-                                                {description}
+                                                {ap.description}
                                             </Box>
-                                            <Box className="action-point-tile-footer">
-                                                <span className="action-point-due-date-label">
-                                                    Due Date:
-                                                </span>
-                                                <span className="action-point-due-date-value">
-                                                    {formattedDueDate}
-                                                </span>
-                                            </Box>
+                                            {ap.dueDate && (
+                                                <Box className="action-point-tile-footer">
+                                                    <span className="action-point-due-date-label">
+                                                        Due Date:
+                                                    </span>
+                                                    <span className="action-point-due-date-value">
+                                                        {ap.dueDate}
+                                                    </span>
+                                                </Box>
+                                            )}
                                         </Box>
                                     </Card>
                                 )
