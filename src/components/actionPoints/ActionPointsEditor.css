@@ -10,6 +10,15 @@
     background: #f8f9fa; /* grey100 - backgrounds */
 }
 
+.action-point-item.previous-item {
+    background: #f0f5f9; /* Slightly different background for previous items to distinguish them */
+    border-color: #dbe3ea;
+}
+
+.action-point-header {
+    margin-block-end: 12px;
+}
+
 .action-point-comment-field {
     margin-block-start: 12px;
 }
@@ -52,4 +61,13 @@
     margin-block-start: 16px;
     display: flex;
     justify-content: flex-end;
+}
+
+.action-points-section-header {
+    margin: 0 0 16px 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #4a5768;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
 }

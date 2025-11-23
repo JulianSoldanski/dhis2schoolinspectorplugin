@@ -1226,9 +1226,11 @@ export function InspectionForm() {
                                     // Get status and comment from events (data values) instead of attributes
                                     let statusCode = ''
                                     let comment = ''
+                                    let enrollmentId = ''
                                     const enrollments = tei.enrollments || []
                                     if (enrollments.length > 0) {
                                         const enrollment = enrollments[0]
+                                        enrollmentId = enrollment.enrollment
                                         const events = enrollment.events || []
                                         if (events.length > 0) {
                                             // Get the most recent event
@@ -1319,6 +1321,7 @@ export function InspectionForm() {
                                         comment: comment,
                                         confirmed: false,
                                         isFromPrevious: true, // Mark as from previous inspection
+                                        enrollmentId: enrollmentId,
                                     }
                                 })
                                 .filter((ap) => ap !== null)
@@ -1697,15 +1700,12 @@ export function InspectionForm() {
                 }
 
                 for (const ap of values.actionPoints) {
-                    if (!ap.confirmed) {
+                    // Skip if not confirmed, UNLESS it's a previous action point
+                    if (!ap.confirmed && !ap.isFromPrevious) {
                         continue
                     }
 
                     try {
-                        // 1. Create a new TEI for this action point with the correct TrackedEntityType
-                        // Set tracked entity attributes (linkage, description, dueDate, status, createdDate)
-                        const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
-
                         // Map status value to option code
                         // Status can be: "0" (Pending), "1" (In Progress), "2" (Completed)
                         // or codes like "PENDING", "IN_PROGRESS", "COMPLETED"
@@ -1810,56 +1810,72 @@ export function InspectionForm() {
                             }
                         }
 
-                        const apAttributes = [
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
-                                value: ACTION_POINT_LINKAGE_VALUE,
-                            },
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
-                                value: ap.description || '',
-                            },
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
-                                value: ap.dueDate
-                                    ? normalizeDateValue(ap.dueDate)
-                                    : '',
-                            },
-                            // Status is no longer an attribute - it's now a data value in the event
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
-                                value: schoolName || '',
-                            },
-                            {
-                                attribute: 'pTm4BxFuQV4',
-                                value: todayDate,
-                            },
-                        ]
+                        const todayDate = new Date()
+                            .toISOString()
+                            .split('T')[0] // YYYY-MM-DD format
 
-                        const apTeiId = await createTrackedEntityInstance(
-                            dataEngine,
-                            {
-                                orgUnit: values.orgUnit,
-                                attributes: apAttributes,
-                            },
-                            actionPointTrackedEntityTypeId
-                        )
+                        let apEnrollmentId = ap.enrollmentId
 
-                        // 2. Create Enrollment in Action Point Program
-                        const apEnrollmentId = await createEnrollment(
-                            dataEngine,
-                            {
-                                trackedEntity: apTeiId,
-                                orgUnit: values.orgUnit,
-                                enrollmentDate: occurredAt,
-                                incidentDate: occurredAt,
-                                program: ACTION_POINT_PROGRAM_UID,
-                            }
-                        )
+                        // If it's a NEW action point (not from previous), create TEI and Enrollment
+                        if (!ap.isFromPrevious) {
+                            const apAttributes = [
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
+                                    value: ACTION_POINT_LINKAGE_VALUE,
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
+                                    value: ap.description || '',
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
+                                    value: ap.dueDate
+                                        ? normalizeDateValue(ap.dueDate)
+                                        : '',
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
+                                    value: schoolName || '',
+                                },
+                                {
+                                    attribute: 'pTm4BxFuQV4',
+                                    value: todayDate,
+                                },
+                            ]
+
+                            const apTeiId = await createTrackedEntityInstance(
+                                dataEngine,
+                                {
+                                    orgUnit: values.orgUnit,
+                                    attributes: apAttributes,
+                                },
+                                actionPointTrackedEntityTypeId
+                            )
+
+                            // Create Enrollment in Action Point Program
+                            apEnrollmentId = await createEnrollment(
+                                dataEngine,
+                                {
+                                    trackedEntity: apTeiId,
+                                    orgUnit: values.orgUnit,
+                                    enrollmentDate: occurredAt,
+                                    incidentDate: occurredAt,
+                                    program: ACTION_POINT_PROGRAM_UID,
+                                }
+                            )
+                        }
+
+                        if (!apEnrollmentId) {
+                            console.warn(
+                                'Skipping event creation for action point due to missing enrollment ID',
+                                ap
+                            )
+                            continue
+                        }
 
                         // 3. Create Event with status and comment as data values
                         const eventDataValues = [
@@ -1889,7 +1905,7 @@ export function InspectionForm() {
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
-                        console.error('Error creating action point:', err)
+                        console.error('Error creating/updating action point:', err)
                         throw err
                     }
                 }
@@ -3224,7 +3240,7 @@ className="datainput-field"
                                                         {actionPoints.filter(
                                                             (ap) =>
                                                                 ap &&
-                                                                ap.confirmed
+                                                                (ap.confirmed || ap.isFromPrevious)
                                                         ).length > 0 && (
                                                     <div
                                                         style={{
@@ -3251,7 +3267,7 @@ className="datainput-field"
                                                                                 ap
                                                                             ) =>
                                                                                 ap &&
-                                                                                ap.confirmed
+                                                                                (ap.confirmed || ap.isFromPrevious)
                                                                         )
                                                                         .map(
                                                                             (
@@ -3305,7 +3321,7 @@ className="datainput-field"
                                                                                         String(
                                                                                             ap.status
                                                                                         )
-                                                                                    ] ||
+                                                                        ] ||
                                                                             ap.status ||
                                                                                     '—'
 

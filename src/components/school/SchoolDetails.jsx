@@ -293,11 +293,23 @@ export function SchoolDetails({
                 let comment = ''
                 const enrollments = tei.enrollments || []
                 if (enrollments.length > 0) {
-                    const enrollment = enrollments[0]
+                    // Sort enrollments by enrollmentDate descending
+                    const sortedEnrollments = enrollments.sort(
+                        (a, b) =>
+                            new Date(b.enrollmentDate) -
+                            new Date(a.enrollmentDate)
+                    )
+                    const enrollment = sortedEnrollments[0]
                     const events = enrollment.events || []
                     if (events.length > 0) {
+                        // Sort events by occurredAt/eventDate descending
+                        const sortedEvents = events.sort((a, b) => {
+                            const dateA = a.occurredAt || a.eventDate
+                            const dateB = b.occurredAt || b.eventDate
+                            return new Date(dateB) - new Date(dateA)
+                        })
                         // Get the most recent event
-                        const latestEvent = events[events.length - 1]
+                        const latestEvent = sortedEvents[0]
                         const dataValues = latestEvent.dataValues || []
                         const statusDataValue = dataValues.find(
                             (dv) =>
