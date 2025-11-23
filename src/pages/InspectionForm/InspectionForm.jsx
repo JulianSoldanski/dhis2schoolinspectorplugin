@@ -935,7 +935,7 @@ export function InspectionForm() {
                                     textbooksErr
                                 )
                                 // Fall back to parsing from comments if textbook events fetch fails
-                                if (parsedData.grades?.length > 0) {
+                        if (parsedData.grades?.length > 0) {
                                     setGrades(
                                         parsedData.grades.map((g) => {
                                             const gradeValue =
@@ -1474,20 +1474,20 @@ export function InspectionForm() {
         if (location.state?.selectedSchool && formApiRef.current) {
             const { selectedSchool, scheduledEvent } = location.state
 
-            // Set the organization unit
+        // Set the organization unit
             setOrganisationUnit(selectedSchool)
 
-            // Set form values
+        // Set form values
             formApiRef.current.change('orgUnit', selectedSchool.id)
             formApiRef.current.change('schoolName', selectedSchool.name)
 
-            // Remember the scheduled event for later update
+        // Remember the scheduled event for later update
             if (scheduledEvent) {
                 setSelectedScheduledEvent(scheduledEvent)
             }
 
-            // Go directly to step 2
-            setStep(2)
+        // Go directly to step 2
+        setStep(2)
 
             // Pre-fill form from last inspection (runs in background)
             handleSchoolSelection(selectedSchool, formApiRef.current)
@@ -1920,19 +1920,19 @@ export function InspectionForm() {
                 }
 
                 try {
-                    await updateTrackerEvent(dataEngine, {
-                        event: selectedScheduledEvent.event,
+                await updateTrackerEvent(dataEngine, {
+                    event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: inspectionStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues: baseValues,
-                    })
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
 
-                    updateAlert.show()
+                updateAlert.show()
                 } catch (err) {
                     // If event is already deleted (E1082), try to create a new one instead
                     if (
@@ -1943,16 +1943,16 @@ export function InspectionForm() {
                             'Scheduled event was deleted, creating new event instead.'
                         )
                         try {
-                            await createTrackerEvent(dataEngine, {
-                                enrollment: enrollmentId,
-                                trackedEntity: trackedEntityInstanceId,
-                                orgUnit: values.orgUnit,
-                                programStage: inspectionStageId,
-                                eventDate: occurredAt,
-                                status: 'COMPLETED',
-                                dataValues: baseValues,
-                            })
-                            successAlert.show()
+                await createTrackerEvent(dataEngine, {
+                    enrollment: enrollmentId,
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
+                successAlert.show()
                         } catch (createErr) {
                             console.error(
                                 'Error creating fallback inspection event:',
@@ -2084,15 +2084,15 @@ export function InspectionForm() {
                     }
 
                     try {
-                        await createTrackerEvent(dataEngine, {
+                    await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                            trackedEntity: trackedEntityInstanceId,
-                            orgUnit: values.orgUnit,
-                            programStage: textbooksStageId,
-                            eventDate: occurredAt,
-                            status: 'COMPLETED',
-                            dataValues,
-                        })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: textbooksStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues,
+                    })
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -2247,8 +2247,8 @@ export function InspectionForm() {
                                             }
                                             goNextFromStep1={goNextFromStep1}
                                             form={form}
-                                        />
-                                    </div>
+                                                />
+                                            </div>
                                 </div>
                             )}
 
@@ -2269,6 +2269,8 @@ export function InspectionForm() {
 
                                         {/* Top meta */}
                                         <ReactFinalForm.Field
+                                            className="datainput-field"
+
                                             name="inspectorName"
                                             label="Inspector Name"
                                             component={InputFieldFF}
@@ -2276,6 +2278,8 @@ export function InspectionForm() {
                                             validate={hasValue}
                                         />
                                         <ReactFinalForm.Field
+                                            className="datainput-field"
+
                                             name="visitDate"
                                             label="Visit Date"
                                             component={InputFieldFF}
@@ -2293,6 +2297,7 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfMaleStudents"
                                                 label="Male Students"
                                                 component={InputFieldFF}
@@ -2304,6 +2309,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfFemaleStudents"
                                                 label="Female Students"
                                                 component={InputFieldFF}
@@ -2334,6 +2340,8 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="numberOfMaleTeachers"
                                                 label="Male Teachers"
                                                 component={InputFieldFF}
@@ -2345,6 +2353,8 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="numberOfFemaleTeachers"
                                                 label="Female Teachers"
                                                 component={InputFieldFF}
@@ -2374,6 +2384,8 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="numberOfClassrooms"
                                                 label="Number of Classrooms"
                                                 component={InputFieldFF}
@@ -2385,6 +2397,8 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="numberOfChairs"
                                                 label="Number of Chairs"
                                                 component={InputFieldFF}
@@ -2398,6 +2412,8 @@ export function InspectionForm() {
                                         </div>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="numberOfTables"
                                                 label="Number of Tables"
                                                 component={InputFieldFF}
@@ -2411,6 +2427,8 @@ export function InspectionForm() {
                                         </div>
                                         <div className="grid-3">
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="toiletsMale"
                                                 label="Toilets (Male)"
                                                 component={InputFieldFF}
@@ -2422,6 +2440,8 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="toiletsFemale"
                                                 label="Toilets (Female)"
                                                 component={InputFieldFF}
@@ -2433,6 +2453,8 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+className="datainput-field"
+
                                                 name="toiletsUnisex"
                                                 label="Toilets (Unisex)"
                                                 component={InputFieldFF}
@@ -2736,7 +2758,9 @@ export function InspectionForm() {
                                             with the school. Only action points
                                             marked as confirmed will be saved.
                                         </p>
-                                        <ReactFinalForm.Field name="actionPoints">
+                                        <ReactFinalForm.Field
+className="datainput-field"
+ name="actionPoints">
                                             {({
                                                 input: { value, onChange },
                                             }) => {
@@ -2816,6 +2840,8 @@ export function InspectionForm() {
                                         </ReactFinalForm.Field>
 
                                         <ReactFinalForm.Field
+className="datainput-field"
+
                                             name="comments"
                                             label="Comments"
                                             component={TextAreaFieldFF}
@@ -2851,10 +2877,10 @@ export function InspectionForm() {
                                 }`}
                             >
                                 <div className="section-card review-card">
-                                    <Box className="box-padding-16">
-                                        <h3 className="review-heading">
-                                            Review inspection
-                                        </h3>
+                                        <Box className="box-padding-16">
+                                            <h3 className="review-heading">
+                                                Review inspection
+                                            </h3>
 
                                         {/* Analytics Section */}
                                         {organisationUnit && (
@@ -3014,7 +3040,9 @@ export function InspectionForm() {
                                                 points marked as confirmed will
                                                 be saved.
                                             </p>
-                                            <ReactFinalForm.Field name="actionPoints">
+                                            <ReactFinalForm.Field
+className="datainput-field"
+ name="actionPoints">
                                                 {({
                                                     input: { value, onChange },
                                                 }) => {
@@ -3076,7 +3104,7 @@ export function InspectionForm() {
                                                         onChange(updated)
                                                     }
 
-                                                    return (
+                                                                            return (
                                                         <ActionPointsEditor
                                                             actionPoints={
                                                                 currentActionPoints
@@ -3135,7 +3163,7 @@ export function InspectionForm() {
 
                                             {/* Full Summary Section */}
                                             <Box
-                                                style={{
+                                                                        style={{
                                                     marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
@@ -3198,8 +3226,8 @@ export function InspectionForm() {
                                                                 ap &&
                                                                 ap.confirmed
                                                         ).length > 0 && (
-                                                            <div
-                                                                style={{
+                                                    <div
+                                                        style={{
                                                                     marginTop:
                                                                         '16px',
                                                                 }}
@@ -3270,15 +3298,15 @@ export function InspectionForm() {
 
                                                                                 const statusLabel =
                                                                                     actionPointStatusLabels[
-                                                                                        ap
-                                                                                            .status
-                                                                                    ] ||
+                                                                            ap
+                                                                                .status
+                                                                        ] ||
                                                                                     actionPointStatusLabels[
                                                                                         String(
                                                                                             ap.status
                                                                                         )
                                                                                     ] ||
-                                                                                    ap.status ||
+                                                                            ap.status ||
                                                                                     '—'
 
                                                                                 return (
@@ -3305,7 +3333,7 @@ export function InspectionForm() {
                                                                                             </Box>
                                                                                             {ap.comment && (
                                                                                                 <Box
-                                                                                                    style={{
+                                                                        style={{
                                                                                                         marginTop:
                                                                                                             '8px',
                                                                                                         padding:
@@ -3314,7 +3342,7 @@ export function InspectionForm() {
                                                                                                             '#f3f4f6',
                                                                                                         borderRadius:
                                                                                                             '4px',
-                                                                                                        fontSize:
+                                                                            fontSize:
                                                                                                             '0.875rem',
                                                                                                         color: '#4b5563',
                                                                                                         fontStyle:
@@ -3336,8 +3364,8 @@ export function InspectionForm() {
                                                                                                         Date:
                                                                                                     </span>
                                                                                                     <span className="action-point-due-date-value">
-                                                                                                        {normalizeDateValue(
-                                                                                                            ap.dueDate
+                                                                        {normalizeDateValue(
+                                                                            ap.dueDate
                                                                                                         )}
                                                                                                     </span>
                                                                                                 </Box>
@@ -3348,8 +3376,8 @@ export function InspectionForm() {
                                                                             }
                                                                         )}
                                                                 </Box>
-                                                            </div>
-                                                        )}
+                                                    </div>
+                                                )}
                                                     </>
                                                 )}
                                             </Box>
@@ -3379,6 +3407,8 @@ export function InspectionForm() {
                                                 >
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
+className="datainput-field"
+
                                                             name="inspectorSignature"
                                                             label="Inspector Signature"
                                                             component={
@@ -3390,6 +3420,8 @@ export function InspectionForm() {
                                                     </div>
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
+className="datainput-field"
+
                                                             name="facilityRepresentativeSignature"
                                                             label="Facility Representative Signature"
                                                             component={
