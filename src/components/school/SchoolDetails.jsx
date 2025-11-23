@@ -28,12 +28,14 @@ import {
     resolveProgramStageDataElement,
     resolveProgramStageId,
     INSPECTION_PROGRAM_UID,
+    TEXTBOOKS_STAGE_UID,
 } from '../../api/tracker.js'
 import { validateDateInput } from '../../utils/validation.js'
 import ClusterComparison from '../analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
 import StandardsCompliance from '../analytics/StandardsCompliance.jsx'
+import InspectionSummary from '../inspection/InspectionSummary.jsx'
 import './SchoolDetails.css'
 const DATA_ELEMENTS = [
     'CwCO0onUS3i',
@@ -82,6 +84,22 @@ const analyticsQuery = {
             order: 'occurredAt:desc',
             fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
             pageSize: 1,
+        }),
+    },
+}
+
+// === Query for textbooks events ===
+const textbooksQuery = {
+    textbooks: {
+        resource: 'tracker/events',
+        params: ({ orgUnitId, textbooksStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: textbooksStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
+            pageSize: 1000,
         }),
     },
 }
@@ -172,6 +190,43 @@ export function SchoolDetails({
     const inspectionStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'inspectionFindings'),
         [programMetadata]
+    )
+
+    // Get textbooks stage ID
+    const textbooksStageId = useMemo(
+        () => resolveProgramStageId(programMetadata, 'textbooks') || TEXTBOOKS_STAGE_UID,
+        [programMetadata]
+    )
+
+    // Get grade and course data elements for textbooks
+    const textbooksGradeDataElement = useMemo(
+        () =>
+            resolveProgramStageDataElement(
+                programMetadata,
+                'textbooks',
+                'Grade'
+            ),
+        [programMetadata]
+    )
+
+    const textbooksCourseDataElement = useMemo(
+        () =>
+            resolveProgramStageDataElement(
+                programMetadata,
+                'textbooks',
+                'Courses'
+            ),
+        [programMetadata]
+    )
+
+    const gradeOptions = useMemo(
+        () => textbooksGradeDataElement?.optionSet?.options || [],
+        [textbooksGradeDataElement]
+    )
+
+    const courseOptions = useMemo(
+        () => textbooksCourseDataElement?.optionSet?.options || [],
+        [textbooksCourseDataElement]
     )
 
     // Get action point status data element and build status labels map
@@ -275,6 +330,156 @@ export function SchoolDetails({
             }
         }).filter((ap) => ap.description) // Only include action points with descriptions
     }, [actionPointsData])
+
+    // Fetch textbooks events for the selected school
+    // Use TEXTBOOKS_STAGE_UID as fallback if textbooksStageId is not yet resolved
+    const effectiveTextbooksStageId = textbooksStageId || TEXTBOOKS_STAGE_UID
+    const { data: textbooksData } = useDataQuery(textbooksQuery, {
+        variables: {
+            orgUnitId: selectedSchool?.id,
+            textbooksStageId: effectiveTextbooksStageId,
+        },
+        lazy: !selectedSchool?.id || !effectiveTextbooksStageId,
+    })
+
+    // Build grades structure from textbooks events
+    const grades = useMemo(() => {
+        const textbooksEvents = normalizeEvents(textbooksData?.textbooks) || []
+        if (textbooksEvents.length === 0) {
+            return []
+        }
+
+        // Filter to only include events from the last inspection date if available
+        const lastInspectionDate = selectedSchool?.lastVisit && selectedSchool.lastVisit !== 'Never'
+            ? selectedSchool.lastVisit
+            : null
+
+        const filteredEvents = lastInspectionDate
+            ? textbooksEvents.filter((event) => {
+                  const eventDate = event.occurredAt?.split('T')[0]
+                  return eventDate === lastInspectionDate
+              })
+            : textbooksEvents
+
+        if (filteredEvents.length === 0) {
+            return []
+        }
+
+        const gradesMap = new Map()
+
+        filteredEvents.forEach((event) => {
+            const dataValues = event.dataValues || []
+            const gradeValue = dataValues.find(
+                (dv) => dv.dataElement === textbooksGradeDataElement?.id
+            )?.value
+            const courseValue = dataValues.find(
+                (dv) => dv.dataElement === textbooksCourseDataElement?.id
+            )?.value
+            const countValue = dataValues.find(
+                (dv) => dv.dataElement === 'USYxhF6H5FR' // Number of Textbooks
+            )?.value
+
+            // Skip if we don't have grade, course, or count
+            if (!gradeValue || !courseValue || !countValue) {
+                return
+            }
+
+            const gradeKey = String(gradeValue)
+            const courseKey = String(courseValue)
+            const count = parseInt(countValue || '0', 10)
+
+            if (!gradesMap.has(gradeKey)) {
+                gradesMap.set(gradeKey, {
+                    grade: gradeKey,
+                    subjects: new Map(),
+                })
+            }
+
+            const gradeData = gradesMap.get(gradeKey)
+            if (!gradeData.subjects.has(courseKey)) {
+                gradeData.subjects.set(courseKey, {
+                    course: courseKey,
+                    count: 0,
+                })
+            }
+
+            const subjectData = gradeData.subjects.get(courseKey)
+            subjectData.count += count
+        })
+
+        // Convert Map structure to grades array format matching InspectionForm
+        return Array.from(gradesMap.values()).map((gradeData) => {
+            // Find grade option
+            const gradeOption = gradeOptions.find((opt) => {
+                const normalized = (val) => (val || '').toString().toLowerCase()
+                const candidate = normalized(gradeData.grade)
+                return (
+                    normalized(opt.id) === candidate ||
+                    normalized(opt.code) === candidate ||
+                    normalized(opt.displayName) === candidate ||
+                    normalized(opt.name) === candidate
+                )
+            })
+
+            // Convert subjects Map to array
+            const subjects = Array.from(gradeData.subjects.values()).map((subjectData) => {
+                // Find course option
+                const courseOption = courseOptions.find((opt) => {
+                    const normalized = (val) => (val || '').toString().toLowerCase()
+                    const candidate = normalized(subjectData.course)
+                    return (
+                        normalized(opt.id) === candidate ||
+                        normalized(opt.code) === candidate ||
+                        normalized(opt.displayName) === candidate ||
+                        normalized(opt.name) === candidate
+                    )
+                })
+
+                return {
+                    id: Date.now() + Math.random(),
+                    courseOptionId: courseOption?.id || subjectData.course || '',
+                    courseOptionCode: courseOption?.code || courseOption?.id || subjectData.course || '',
+                    courseLabel: courseOption?.displayName || subjectData.course || '',
+                    textbooks: String(subjectData.count || ''),
+                }
+            })
+
+            return {
+                id: Date.now() + Math.random(),
+                levelOptionId: gradeOption?.id || gradeData.grade || '',
+                levelOptionCode: gradeOption?.code || gradeOption?.id || gradeData.grade || '',
+                levelLabel: gradeOption?.displayName || gradeData.grade || '',
+                subjects,
+            }
+        })
+    }, [textbooksData, textbooksGradeDataElement, textbooksCourseDataElement, selectedSchool, gradeOptions, courseOptions])
+
+    // Extract data from lastEvent for InspectionSummary
+    const lastInspectionData = useMemo(() => {
+        if (!selectedSchool?.lastEvent || !Array.isArray(selectedSchool.lastEvent)) {
+            return null
+        }
+
+        const dataValuesMap = {}
+        selectedSchool.lastEvent.forEach((dv) => {
+            if (dv.dataElement && dv.value !== undefined) {
+                dataValuesMap[dv.dataElement] = dv.value
+            }
+        })
+
+        return {
+            schoolName: selectedSchool?.name || selectedSchool?.displayName || '',
+            inspectorName: '', // Not available in lastEvent
+            visitDate: selectedSchool?.lastVisit && selectedSchool.lastVisit !== 'Never' 
+                ? selectedSchool.lastVisit 
+                : '',
+            numberOfClassrooms: dataValuesMap['ya5SyA5hej4'] || 0,
+            numberOfMaleStudents: dataValuesMap['cHMygNmoXlN'] || 0,
+            numberOfFemaleStudents: dataValuesMap['I6aqhOJ2rDV'] || 0,
+            numberOfMaleTeachers: dataValuesMap['L5oQRCt1xPF'] || 0,
+            numberOfFemaleTeachers: dataValuesMap['GeTJ7TuFmKX'] || 0,
+        }
+    }, [selectedSchool])
 
     // Setup alerts
     const successAlert = useAlert('Visit successfully scheduled!', {
@@ -567,24 +772,23 @@ export function SchoolDetails({
                 <Divider margin="12px 0" />
                 <h4>Last Inspection Details</h4>
 
-                {!selectedSchool.lastEvent?.length ? (
+                {!lastInspectionData ? (
                     <p>No inspection data available.</p>
                 ) : (
-                    <DataTable>
-                        <DataTableBody>
-                            {selectedSchool.lastEvent.map((dv, i) => (
-                                <DataTableRow key={i}>
-                                    <DataTableCell className="data-element-label">
-                                        {DATA_ELEMENT_NAMES[dv.dataElement] ||
-                                            dv.dataElement}
-                                    </DataTableCell>
-                                    <DataTableCell>
-                                        {dv.value || '—'}
-                                    </DataTableCell>
-                                </DataTableRow>
-                            ))}
-                        </DataTableBody>
-                    </DataTable>
+                    <InspectionSummary
+                        schoolName={lastInspectionData.schoolName}
+                        inspectorName={lastInspectionData.inspectorName}
+                        visitDate={lastInspectionData.visitDate}
+                        numberOfClassrooms={lastInspectionData.numberOfClassrooms}
+                        numberOfMaleStudents={lastInspectionData.numberOfMaleStudents}
+                        numberOfFemaleStudents={lastInspectionData.numberOfFemaleStudents}
+                        numberOfMaleTeachers={lastInspectionData.numberOfMaleTeachers}
+                        numberOfFemaleTeachers={lastInspectionData.numberOfFemaleTeachers}
+                        grades={grades}
+                        gradeOptions={gradeOptions}
+                        courseOptions={courseOptions}
+                    />
+                    
                 )}
             </Box>
 
