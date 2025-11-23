@@ -171,13 +171,17 @@ export const findTrackedEntityInstance = async (
  * Create a new Tracked Entity Instance (TEI)
  * POST /api/tracker?async=false
  */
-export async function createTrackedEntityInstance(dataEngine, payload) {
+export async function createTrackedEntityInstance(
+    dataEngine,
+    payload,
+    trackedEntityType = TRACKED_ENTITY_TYPE_UID
+) {
     if (!payload.orgUnit) {
         throw new Error('Missing orgUnit in TEI payload')
     }
 
     const entity = {
-        trackedEntityType: TRACKED_ENTITY_TYPE_UID,
+        trackedEntityType: trackedEntityType,
         ...payload,
     }
 
@@ -210,7 +214,7 @@ export async function createTrackedEntityInstance(dataEngine, payload) {
  */
 export const createEnrollment = async (
     engine,
-    { trackedEntity, orgUnit, enrollmentDate, incidentDate }
+    { trackedEntity, orgUnit, enrollmentDate, incidentDate, program = INSPECTION_PROGRAM_UID }
 ) => {
     if (!trackedEntity) {
         throw new Error('Missing trackedEntity for enrollment creation')
@@ -222,7 +226,7 @@ export const createEnrollment = async (
     const payload = {
         enrollments: [
             {
-                program: INSPECTION_PROGRAM_UID,
+                program: program,
                 trackedEntity,
                 orgUnit,
                 enrolledAt,
@@ -299,12 +303,13 @@ export const createEvent = async (
         eventDate,
         status = 'COMPLETED',
         dataValues = [],
+        program = INSPECTION_PROGRAM_UID,
     }
 ) => {
     const payload = {
         events: [
             {
-                program: INSPECTION_PROGRAM_UID,
+                program: program,
                 programStage,
                 enrollment,
                 trackedEntity,
@@ -837,6 +842,15 @@ export const inspectionProgramMetadataQuery = {
     },
 }
 
+export const actionPointProgramMetadataQuery = {
+    program: {
+        resource: 'programs/GrG8mVORNbt',
+        params: {
+            fields: 'id,displayName,trackedEntityType[id],programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName,optionSet[id,options[id,code,displayName]]]],programStages[id,displayName,programStageDataElements[dataElement[id,code,displayName]]]',
+        },
+    },
+}
+
 /**
  * Build an index of program stages and data elements for quick lookup
  */
@@ -1181,6 +1195,22 @@ export const lastInspectionQuery = {
             status: 'COMPLETED',
             fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
             pageSize: 1,
+        }),
+    },
+}
+
+/**
+ * Query to fetch action points for a school by school name
+ * Action points are stored as tracked entities in the action point program
+ */
+export const actionPointsQuery = {
+    trackedEntities: {
+        resource: 'tracker/trackedEntities',
+        params: ({ schoolName, program }) => ({
+            program: program || 'GrG8mVORNbt',
+            filter: `l4F6FQVSDYA:eq:${schoolName}`, // Filter by school name attribute
+            fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status]',
+            skipPaging: true,
         }),
     },
 }
