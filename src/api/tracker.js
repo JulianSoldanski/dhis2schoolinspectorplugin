@@ -1202,6 +1202,7 @@ export const lastInspectionQuery = {
 /**
  * Query to fetch action points for a school by school name
  * Action points are stored as tracked entities in the action point program
+ * Status is stored as a data value in events, not as an attribute
  */
 export const actionPointsQuery = {
     trackedEntities: {
@@ -1209,7 +1210,7 @@ export const actionPointsQuery = {
         params: ({ schoolName, program }) => ({
             program: program || 'GrG8mVORNbt',
             filter: `l4F6FQVSDYA:eq:${schoolName}`, // Filter by school name attribute
-            fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status]',
+            fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status,events[event,programStage,occurredAt,dataValues[dataElement,value]]]',
             skipPaging: true,
         }),
     },

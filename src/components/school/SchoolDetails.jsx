@@ -130,9 +130,12 @@ const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
     linkage: 'Hi3IjyMXzeW',
     description: 'pD1qgZajMVR',
     dueDate: 'FhfpzhP2D3d',
-    status: 'DYMvOjT9kkt',
+    status: 'DYMvOjT9kkt', // Legacy - no longer used as attribute
     schoolName: 'l4F6FQVSDYA'
 }
+// Status is now a data value in events, not an attribute
+const ACTION_POINT_STATUS_DATA_ELEMENT = 'z5LD1HeHqyW'
+const ACTION_POINT_COMMENT_DATA_ELEMENT = 'NOmjp5wWf38' // Follow up comment data element
 
 // === Legacy Action Point Data Element Codes (for backward compatibility) ===
 const ACTION_POINT_DATA_ELEMENT_CODES = {
@@ -314,9 +317,29 @@ export function SchoolDetails({
             const dueDate = getAttributeValue(
                 ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
             )
-            const statusCode = getAttributeValue(
-                ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
-            )
+            
+            // Get status and comment from events (data values) instead of attributes
+            let statusCode = ''
+            let comment = ''
+            const enrollments = tei.enrollments || []
+            if (enrollments.length > 0) {
+                const enrollment = enrollments[0]
+                const events = enrollment.events || []
+                if (events.length > 0) {
+                    // Get the most recent event
+                    const latestEvent = events[events.length - 1]
+                    const dataValues = latestEvent.dataValues || []
+                    const statusDataValue = dataValues.find(
+                        (dv) => dv.dataElement === ACTION_POINT_STATUS_DATA_ELEMENT
+                    )
+                    statusCode = statusDataValue?.value || ''
+                    
+                    const commentDataValue = dataValues.find(
+                        (dv) => dv.dataElement === ACTION_POINT_COMMENT_DATA_ELEMENT
+                    )
+                    comment = commentDataValue?.value || ''
+                }
+            }
 
             return {
                 id: tei.trackedEntity,
@@ -327,6 +350,7 @@ export function SchoolDetails({
                         : dueDate
                     : null,
                 status: statusCode,
+                comment: comment,
             }
         }).filter((ap) => ap.description) // Only include action points with descriptions
     }, [actionPointsData])
@@ -750,6 +774,19 @@ export function SchoolDetails({
                                             <Box className="action-point-tile-description">
                                                 {ap.description}
                                             </Box>
+                                            {ap.comment && (
+                                                <Box style={{ 
+                                                    marginTop: '8px', 
+                                                    padding: '8px', 
+                                                    backgroundColor: '#f3f4f6', 
+                                                    borderRadius: '4px',
+                                                    fontSize: '0.875rem',
+                                                    color: '#4b5563',
+                                                    fontStyle: 'italic'
+                                                }}>
+                                                    <strong>Comment:</strong> {ap.comment}
+                                                </Box>
+                                            )}
                                             {ap.dueDate && (
                                                 <Box className="action-point-tile-footer">
                                                     <span className="action-point-due-date-label">

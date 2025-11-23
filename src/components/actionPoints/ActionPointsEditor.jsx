@@ -1,6 +1,7 @@
 import React from 'react'
 import {
     InputField,
+    TextAreaField,
     SingleSelectField,
     SingleSelectOption,
     Checkbox,
@@ -49,6 +50,17 @@ export default function ActionPointsEditor({
                                 }
                                 placeholder="Describe the action to take"
                             />
+                            <div style={{ marginTop: 12 }}>
+                                <TextAreaField
+                                    label="Comment"
+                                    value={ap.comment || ''}
+                                    onChange={({ value: newValue }) =>
+                                        onUpdate(index, 'comment', newValue)
+                                    }
+                                    placeholder="Add a follow-up comment (optional)"
+                                    rows={3}
+                                />
+                            </div>
                             <div
                                 style={{
                                     marginTop: 12,

@@ -74,13 +74,16 @@ const ACTION_POINT_DATA_ELEMENT_CODES = {
 }
 
 const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
+const ACTION_POINT_PROGRAM_STAGE_UID = 'D1cPqszZB0d' // Program stage for action point events
 const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
     linkage: 'Hi3IjyMXzeW',
     description: 'pD1qgZajMVR',
     dueDate: 'FhfpzhP2D3d',
-    status: 'DYMvOjT9kkt',
+    status: 'DYMvOjT9kkt', // Legacy - kept for backward compatibility but no longer used
     schoolName: 'l4F6FQVSDYA'
 }
+const ACTION_POINT_STATUS_DATA_ELEMENT = 'z5LD1HeHqyW' // Status is now a data value, not an attribute
+const ACTION_POINT_COMMENT_DATA_ELEMENT = 'NOmjp5wWf38' // Follow up comment data element
 const ACTION_POINT_LINKAGE_VALUE = 'j40igAlIHbG'
 
 const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
@@ -504,7 +507,7 @@ export function InspectionForm() {
     // Fetch action point status option set directly
     const actionPointStatusOptionSetQuery = {
         optionSet: {
-            resource: 'optionSets/ESELmwh1rWi',
+            resource: 'optionSets/tlBBrtz9yiQ',
             params: {
                 fields: 'id,name,options[id,code,name,displayName]',
             },
@@ -1440,9 +1443,29 @@ export function InspectionForm() {
                                     const dueDate = getAttributeValue(
                                         ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
                                     )
-                                    const statusCode = getAttributeValue(
-                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
-                                    )
+                                    
+                                    // Get status and comment from events (data values) instead of attributes
+                                    let statusCode = ''
+                                    let comment = ''
+                                    const enrollments = tei.enrollments || []
+                                    if (enrollments.length > 0) {
+                                        const enrollment = enrollments[0]
+                                        const events = enrollment.events || []
+                                        if (events.length > 0) {
+                                            // Get the most recent event
+                                            const latestEvent = events[events.length - 1]
+                                            const dataValues = latestEvent.dataValues || []
+                                            const statusDataValue = dataValues.find(
+                                                (dv) => dv.dataElement === ACTION_POINT_STATUS_DATA_ELEMENT
+                                            )
+                                            statusCode = statusDataValue?.value || ''
+                                            
+                                            const commentDataValue = dataValues.find(
+                                                (dv) => dv.dataElement === ACTION_POINT_COMMENT_DATA_ELEMENT
+                                            )
+                                            comment = commentDataValue?.value || ''
+                                        }
+                                    }
 
                                     // Map status code back to form value
                                     // Try to find the status option by code
@@ -1499,6 +1522,7 @@ export function InspectionForm() {
                                                 : dueDate
                                             : '',
                                         status: statusValue || actionPointStatusOptions[0]?.value || 'PENDING',
+                                        comment: comment,
                                         confirmed: false,
                                         isFromPrevious: true, // Mark as from previous inspection
                                     }
@@ -1964,10 +1988,7 @@ export function InspectionForm() {
                                     ? normalizeDateValue(ap.dueDate)
                                     : '',
                             },
-                            {
-                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.status,
-                                value: statusOptionCode,
-                            },
+                            // Status is no longer an attribute - it's now a data value in the event
                             {
                                 attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
                                 value: schoolName || '',
@@ -1996,6 +2017,34 @@ export function InspectionForm() {
                                 enrollmentDate: occurredAt,
                                 incidentDate: occurredAt,
                                 program: ACTION_POINT_PROGRAM_UID,
+                            }
+                        )
+
+                        // 3. Create Event with status and comment as data values
+                        const eventDataValues = [
+                            {
+                                dataElement: ACTION_POINT_STATUS_DATA_ELEMENT,
+                                value: statusOptionCode,
+                            },
+                        ]
+                        
+                        // Add comment if provided
+                        if (ap.comment) {
+                            eventDataValues.push({
+                                dataElement: ACTION_POINT_COMMENT_DATA_ELEMENT,
+                                value: ap.comment,
+                            })
+                        }
+                        
+                        await createTrackerEvent(
+                            dataEngine,
+                            {
+                                enrollment: apEnrollmentId,
+                                program: ACTION_POINT_PROGRAM_UID,
+                                programStage: ACTION_POINT_PROGRAM_STAGE_UID,
+                                orgUnit: values.orgUnit,
+                                eventDate: occurredAt,
+                                dataValues: eventDataValues,
                             }
                         )
 
@@ -3019,6 +3068,7 @@ export function InspectionForm() {
                                                         description: '',
                                                         dueDate: '',
                                                         status: defaultStatus,
+                                                        comment: '',
                                                         confirmed: false,
                                                     }
                                                     onChange([
@@ -3561,14 +3611,27 @@ export function InspectionForm() {
                                                                                                 {ap.description ||
                                                                                                     'No description'}
                                                                                             </Box>
+                                                                                            {ap.comment && (
+                                                                                                <Box style={{ 
+                                                                                                    marginTop: '8px', 
+                                                                                                    padding: '8px', 
+                                                                                                    backgroundColor: '#f3f4f6', 
+                                                                                                    borderRadius: '4px',
+                                                                                                    fontSize: '0.875rem',
+                                                                                                    color: '#4b5563',
+                                                                                                    fontStyle: 'italic'
+                                                                                                }}>
+                                                                                                    <strong>Comment:</strong> {ap.comment}
+                                                                                                </Box>
+                                                                                            )}
                                                                                             {ap.dueDate && (
                                                                                                 <Box className="action-point-tile-footer">
                                                                                                     <span className="action-point-due-date-label">
                                                                                                         Due Date:
                                                                                                     </span>
                                                                                                     <span className="action-point-due-date-value">
-                                                                        {normalizeDateValue(
-                                                                            ap.dueDate
+                                                                                                        {normalizeDateValue(
+                                                                                                            ap.dueDate
                                                                                                         )}
                                                                                                     </span>
                                                                                                 </Box>
