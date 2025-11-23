@@ -27,7 +27,8 @@ export default function ActionPointsEditor({
         <div className="action-points-box">
             {actionPoints.length === 0 ? (
                 <NoticeBox>
-                    No action points added yet. Use the button below to add one.
+                    No action points added yet. Use the button below to add an
+                    action point.
                 </NoticeBox>
             ) : (
                 actionPoints.map((ap, index) => {

@@ -1,3 +1,4 @@
+import { CssVariables } from '@dhis2/ui'
 import React from 'react'
 import {
     BrowserRouter as Router,
@@ -15,6 +16,7 @@ import { InspectionForm } from './pages/InspectionForm/InspectionForm.jsx'
 function MyApp() {
     return (
         <Router>
+            <CssVariables />
             <div className={classes.container}>
                 <div className={classes.left}>
                     <Navigation />

@@ -85,7 +85,7 @@ const usersQuery = {
 
 export function InspectionForm() {
     // Setup alerts
-    const successAlert = useAlert('Inspection submitted successfully!', {
+    const successAlert = useAlert('Inspection saved successfully!', {
         success: true,
     })
     const updateAlert = useAlert(
@@ -101,7 +101,7 @@ export function InspectionForm() {
         { warning: true }
     )
     const submissionErrorAlert = useAlert(
-        'Unable to submit the inspection. Please check that all required fields are filled and try again. If the problem continues, contact your administrator.',
+        'Unable to save the inspection. Please check that all required fields are filled and try again. If the problem continues, contact your administrator.',
         { critical: true }
     )
     const preFillAlert = useAlert('Form pre-filled with last inspection data')
@@ -1613,7 +1613,9 @@ export function InspectionForm() {
             }
 
             if (!values.orgUnit) {
-                throw new Error('Organisation unit is required for submission')
+                throw new Error(
+                    'Organisation unit is required to save the inspection'
+                )
             }
 
             if (!programMetadata) {
@@ -1874,20 +1876,16 @@ export function InspectionForm() {
                                 value: ap.comment,
                             })
                         }
-                        
-                        await createTrackerEvent(
-                            dataEngine,
-                            {
-                                enrollment: apEnrollmentId,
-                                program: ACTION_POINT_PROGRAM_UID,
-                                programStage: ACTION_POINT_PROGRAM_STAGE_UID,
-                                orgUnit: values.orgUnit,
-                                eventDate: occurredAt,
-                                status: 'ACTIVE',
-                                dataValues: eventDataValues,
-                            }
-                        )
 
+                        await createTrackerEvent(dataEngine, {
+                            enrollment: apEnrollmentId,
+                            program: ACTION_POINT_PROGRAM_UID,
+                            programStage: ACTION_POINT_PROGRAM_STAGE_UID,
+                            orgUnit: values.orgUnit,
+                            eventDate: occurredAt,
+                            status: 'ACTIVE',
+                            dataValues: eventDataValues,
+                        })
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
@@ -2101,7 +2099,7 @@ export function InspectionForm() {
                             err,
                             entry
                         )
-                        throw err // Re-throw to stop submission
+                        throw err // Re-throw to stop saving
                     }
                 }
             }
@@ -2109,7 +2107,7 @@ export function InspectionForm() {
             setSubmitted(true)
             setSelectedScheduledEvent(null)
         } catch (err) {
-            console.error('Form submission error:', err)
+            console.error('Form save error:', err)
             console.error('Error details:', {
                 message: err.message,
                 stack: err.stack,
@@ -2488,7 +2486,7 @@ export function InspectionForm() {
                                                             placeholder={
                                                                 gradeOptions.length >
                                                                 0
-                                                                    ? 'Select school level...'
+                                                                    ? 'Choose school level...'
                                                                     : 'No options available'
                                                             }
                                                             disabled={
@@ -2580,7 +2578,7 @@ export function InspectionForm() {
                                                                                         placeholder={
                                                                                             courseOptions.length >
                                                                                             0
-                                                                                                ? 'Select course...'
+                                                                                                ? 'Choose course...'
                                                                                                 : 'No options available'
                                                                                         }
                                                                                         disabled={
@@ -2702,7 +2700,7 @@ export function InspectionForm() {
                                                                     )
                                                                 }
                                                             >
-                                                                Delete Grade
+                                                                Remove Grade
                                                             </Button>
                                                         </div>
                                                     </div>
@@ -2736,8 +2734,7 @@ export function InspectionForm() {
                                         <p className="muted-help">
                                             Capture follow-up actions agreed
                                             with the school. Only action points
-                                            marked as confirmed will be
-                                            submitted.
+                                            marked as confirmed will be saved.
                                         </p>
                                         <ReactFinalForm.Field name="actionPoints">
                                             {({
@@ -3015,7 +3012,7 @@ export function InspectionForm() {
                                                 Capture follow-up actions agreed
                                                 with the school. Only action
                                                 points marked as confirmed will
-                                                be submitted.
+                                                be saved.
                                             </p>
                                             <ReactFinalForm.Field name="actionPoints">
                                                 {({
@@ -3410,7 +3407,7 @@ export function InspectionForm() {
                                                     }}
                                                 >
                                                     Both signatures are required
-                                                    for final submission.
+                                                    to save the inspection.
                                                 </NoticeBox>
                                             </Box>
 
@@ -3440,8 +3437,8 @@ export function InspectionForm() {
                                                         disabled={submitting}
                                                     >
                                                         {submitting
-                                                            ? 'Submitting…'
-                                                            : 'Final Submit'}
+                                                            ? 'Saving…'
+                                                            : 'Save Inspection'}
                                                     </Button>
                                                 </ButtonStrip>
                                             </Box>
@@ -3452,7 +3449,7 @@ export function InspectionForm() {
                                     <div className="section-card success-card">
                                         <Box className="box-padding-16">
                                             <h3 className="submitted-heading">
-                                                Submitted Successfully!
+                                                Saved Successfully!
                                             </h3>
 
                                             <Box className="submitted-summary box-margin-top-16">

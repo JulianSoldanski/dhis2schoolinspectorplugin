@@ -153,7 +153,7 @@ export const SchoolSelectionStep = ({
                     selected={activeTab === 'school'}
                     onClick={() => setActiveTab('school')}
                 >
-                    Select School
+                    Choose School
                 </Tab>
                 <Tab
                     selected={activeTab === 'scheduled'}

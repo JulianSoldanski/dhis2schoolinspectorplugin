@@ -29,7 +29,7 @@
         max-inline-size: none !important;
         min-block-size: 44px !important;
         padding: 12px 4px !important;
-        font-size: 0.8rem !important;
+        font-size: 0.875rem !important; /* t14 - DHIS2 type scale */
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;

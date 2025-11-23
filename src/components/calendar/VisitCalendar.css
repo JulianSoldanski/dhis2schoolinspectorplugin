@@ -10,7 +10,11 @@
 }
 
 .calendar-title {
-    font-size: clamp(1rem, 2.5vw, 1.5rem);
+    font-size: clamp(
+        1rem,
+        2.5vw,
+        1.5rem
+    ); /* t16 to t24 - DHIS2 type scale (responsive) */
     margin-block-end: clamp(8px, 1.5vw, 16px);
 }
 
@@ -255,7 +259,7 @@
 
 .visit-card strong {
     display: block;
-    font-size: 16px;
+    font-size: 1rem; /* t16 - DHIS2 type scale */
     font-weight: 600;
     color: #1f2937;
     margin-block-end: 8px;
@@ -263,7 +267,8 @@
 
 .visit-card span {
     display: block;
-    font-size: 14px;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
     color: #6b7280;
     margin-block-end: 4px;
 }
@@ -282,13 +287,14 @@
 
 .delete-modal-content p {
     color: #374151;
-    font-size: 15px;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
     margin-block-end: 16px;
 }
 
 .delete-modal-content strong {
     display: block;
-    font-size: 15px;
+    font-size: 1rem; /* t16 - DHIS2 type scale */
     color: #1f2937;
     margin: 12px 0;
     padding: 12px;

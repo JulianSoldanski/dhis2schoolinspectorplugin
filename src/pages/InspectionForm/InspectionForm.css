@@ -5,8 +5,17 @@
     align-items: center;
     max-inline-size: 1400px;
     margin: auto;
-    padding: 1rem;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
     background-color: #fbfcfd; /* grey050 - backgrounds */
+}
+
+/* Page title spacing - should have enough space from content */
+.form-container > h2 {
+    margin-block-end: var(
+        --spacers-dp32,
+        32px
+    ); /* Using DHIS2 spacers constant */
+    margin-block-start: 0;
 }
 
 /* === Horizontal Step Progress Bar === */
@@ -14,7 +23,10 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-block-end: 1.8rem;
+    margin-block-end: var(
+        --spacers-dp24,
+        24px
+    ); /* Using DHIS2 spacers constant */
     position: relative;
     inline-size: 100%;
     max-inline-size: 1200px;
@@ -76,8 +88,11 @@
 
 /* Step title */
 .step-title {
-    margin-block-start: 0.4rem;
-    font-size: 0.9rem;
+    margin-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
     font-weight: 600;
     color: #212934; /* grey900 - text, information */
 }
@@ -101,12 +116,16 @@
     display: flex;
 }
 
-/* === Card wrapper for each step’s content === */
+/* === Card wrapper for each step's content === */
 .section-card {
     background: #fff;
     border: none;
     border-radius: 16px;
-    padding: clamp(24px, 3vw, 40px);
+    padding: clamp(
+        var(--spacers-dp24, 24px),
+        3vw,
+        var(--spacers-dp48, 48px)
+    ); /* Using DHIS2 spacers constants */
     inline-size: 100%;
     max-inline-size: 1300px;
     box-shadow: 0 0 1px 0 rgba(67, 90, 111, 0.3),
@@ -115,8 +134,11 @@
 
 /* Step headings inside card */
 .section-card h3 {
-    margin-block-end: 1rem;
-    font-size: 1.1rem;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
+    font-size: 1.125rem; /* t18 - DHIS2 type scale */
     color: #212934; /* grey900 - text, information */
 }
 
@@ -124,17 +146,23 @@
 .form-group {
     display: flex;
     flex-direction: column;
-    margin-block-end: 1rem;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .form-group label {
     font-weight: bold;
-    margin-block-end: 0.5rem;
+    margin-block-end: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
     color: #212934; /* grey900 - text, information */
 }
 
 .form-control {
-    padding: 0.5rem;
+    padding: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
     border: 1px solid #ccc;
     border-radius: 4px;
 }
@@ -145,7 +173,7 @@ textarea.form-control {
 
 /* === Buttons === */
 .btn {
-    padding: 0.5rem 1rem;
+    padding: var(--spacers-dp8, 8px) var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
     border: none;
     border-radius: 4px;
     cursor: pointer;
@@ -174,16 +202,23 @@ textarea.form-control {
 /* === Error Message === */
 .error {
     color: red;
-    font-size: 0.875rem;
-    margin-block-start: 0.25rem;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
+    margin-block-start: var(
+        --spacers-dp4,
+        4px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* === Actions Row (for buttons) === */
 .actions-row {
     display: flex;
     justify-content: flex-end;
-    gap: 0.8rem;
-    margin-block-start: 1rem;
+    gap: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* === Modal Styles === */
@@ -194,12 +229,12 @@ textarea.form-control {
     display: flex;
     justify-content: center;
     align-items: center;
-    z-index: 999;
+    z-index: 3000; /* Blocking Layer - modals should block application */
 }
 
 .modal-content {
     background: white;
-    padding: 1.5rem;
+    padding: var(--spacers-dp24, 24px); /* Using DHIS2 spacers constant */
     border-radius: 10px;
     inline-size: 90%;
     max-inline-size: 800px;
@@ -207,21 +242,26 @@ textarea.form-control {
 }
 
 .modal-summary p {
-    margin: 0.3rem 0;
+    margin: var(--spacers-dp4, 4px) 0; /* Using DHIS2 spacers constant */
 }
 
 .modal-actions {
     display: flex;
     justify-content: flex-end;
-    gap: 10px;
-    margin-block-start: 1rem;
+    gap: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* === Fade-in animation === */
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(
+            var(--spacers-dp8, 8px)
+        ); /* Using DHIS2 spacers constant */
     }
     to {
         opacity: 1;
@@ -230,8 +270,11 @@ textarea.form-control {
 }
 
 .school-info-card {
-    margin-block-start: 1rem;
-    padding: 1rem 1.2rem;
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
+    padding: var(--spacers-dp16, 16px) var(--spacers-dp24, 24px); /* Using DHIS2 spacers constants */
     background: #fdfdfd;
     border: 1px solid #ddd;
     border-radius: 6px;
@@ -239,20 +282,27 @@ textarea.form-control {
 }
 
 .school-info-card h4 {
-    margin-block-end: 0.4rem;
+    margin-block-end: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
     color: #333;
 }
 
 .school-info-card p {
-    margin: 0.3rem 0;
+    margin: var(--spacers-dp4, 4px) 0; /* Using DHIS2 spacers constant */
     color: #555;
-    font-size: 0.9rem;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale (minimum for paragraph text) */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
 }
 
 .school-info-card .muted {
     font-style: italic;
     color: #777;
-    margin-block-start: 0.3rem;
+    margin-block-start: var(
+        --spacers-dp4,
+        4px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .popup-overlay {
@@ -262,12 +312,12 @@ textarea.form-control {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 2000;
+    z-index: 2000; /* Application Top Layer - correct for popovers */
 }
 
 .popup-card {
     background: #fff;
-    padding: 20px 30px;
+    padding: var(--spacers-dp24, 24px) var(--spacers-dp32, 32px); /* Using DHIS2 spacers constants */
     border-radius: 10px;
     box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
     max-inline-size: 600px;
@@ -275,22 +325,29 @@ textarea.form-control {
 }
 
 .popup-card p {
-    font-size: 1rem;
-    margin-block-end: 1rem;
+    font-size: 1rem; /* t16 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .popup-card .btn {
-    margin-block-start: 5px;
+    margin-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* === InspectionForm additions: textbooks breakdown & layout helpers === */
 .section-header {
-    margin: 8px 0 12px;
-    font-size: 1.1rem;
+    margin: var(--spacers-dp8, 8px) 0 var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
+    font-size: 1.125rem; /* t18 - DHIS2 type scale */
     font-weight: 600;
 }
 .sub-header {
-    margin: 16px 0 8px;
+    margin: var(--spacers-dp16, 16px) 0 var(--spacers-dp8, 8px); /* Using DHIS2 spacers constants */
     font-size: 1rem;
     font-weight: 600;
 }
@@ -298,12 +355,12 @@ textarea.form-control {
 .grid-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 12px;
+    gap: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
 }
 
 .total-banner {
-    margin: 8px 0 16px;
-    padding: 8px 10px;
+    margin: var(--spacers-dp8, 8px) 0 var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
+    padding: var(--spacers-dp8, 8px) var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
     background: #f5fbff; /* blue050 - backgrounds, tints */
     border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 4px;
@@ -313,22 +370,29 @@ textarea.form-control {
 .grade-card {
     border: 1px solid #e8edf2; /* grey300 - icons, states */
     border-radius: 6px;
-    padding: 12px;
-    margin-block-end: 10px;
+    padding: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
+    margin-block-end: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
     background: #f8f9fa; /* grey100 - backgrounds */
 }
 
 .grade-total {
     text-align: end;
     font-weight: 600;
-    margin-block-start: 6px;
+    margin-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Subtle helper text */
 .muted-help {
     color: #6c7787; /* grey600 - icons, states */
-    margin-block: -6px 8px;
-    font-size: 0.875rem;
+    margin-block: calc(var(--spacers-dp8, 8px) * -1) var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
 }
 
 /* Banner layout: label left, value right */
@@ -346,7 +410,10 @@ textarea.form-control {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-block-end: 8px;
+    margin-block-end: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Footer row for textbooks section: button aligned right at bottom */
@@ -354,7 +421,7 @@ textarea.form-control {
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    margin: 8px 0;
+    margin: var(--spacers-dp8, 8px) 0; /* Using DHIS2 spacers constant */
 }
 
 /* Blue container for the entire textbooks section */
@@ -362,14 +429,14 @@ textarea.form-control {
     background: #f5fbff; /* blue050 - backgrounds, tints */
     border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 6px;
-    padding: 12px;
+    padding: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
 }
 
 /* Three-column grid for toilets */
 .grid-3 {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr;
-    gap: 12px;
+    gap: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
 }
 
 /* Visual grouping for subjects within a grade */
@@ -377,35 +444,50 @@ textarea.form-control {
     background: #e3f2fd; /* blue100 - backgrounds, tints */
     border: 1px solid #c5e3fc; /* blue200 - backgrounds, tints */
     border-radius: 6px;
-    padding: 10px;
-    margin-block-start: 8px;
+    padding: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
+    margin-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
 }
 /* Scheduled visits list item */
 .scheduled-visits-list-item {
-    margin-block-end: 16px;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Analytics section */
 .analytics-section {
-    margin-block-start: 40px;
+    margin-block-start: var(
+        --spacers-dp48,
+        48px
+    ); /* Using DHIS2 spacers constant (was 40px) */
 }
 
 .analytics-divider {
-    margin-block-end: 32px;
+    margin-block-end: var(
+        --spacers-dp32,
+        32px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .analytics-header {
-    margin-block-end: 16px;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .tab-btn {
-    padding: 8px 16px;
+    padding: var(--spacers-dp8, 8px) var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
     border: none;
     background: #f3f5f7; /* grey200 - backgrounds */
     color: #4a5768; /* grey700 - text, information */
     border-radius: 4px;
     cursor: pointer;
-    font-size: 14px;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
 }
 
 .tab-btn.active {
@@ -414,60 +496,83 @@ textarea.form-control {
 }
 
 .analytics-card {
-    padding: 1rem;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
 }
 
 /* Action point comment display */
 .action-point-comment-box {
-    margin-block-start: 8px;
-    padding: 8px;
+    margin-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
+    padding: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
     background-color: #f3f4f6;
     border-radius: 4px;
-    font-size: 0.875rem;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
     color: #4b5563;
     font-style: italic;
 }
 
 /* Modal summary spacing */
 .modal-summary {
-    margin-block-start: 40px;
+    margin-block-start: var(
+        --spacers-dp48,
+        48px
+    ); /* Using DHIS2 spacers constant (was 40px) */
 }
 
 /* Section divider */
 .section-divider {
-    margin-block: 40px 32px;
+    margin-block: var(--spacers-dp48, 48px) var(--spacers-dp32, 32px); /* Using DHIS2 spacers constants (was 40px 32px) */
 }
 
 /* Muted help text */
 .muted-help {
-    margin-block-end: 16px;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Action points section header */
 .action-points-header {
-    margin-block: 40px 8px;
+    margin-block: var(--spacers-dp48, 48px) var(--spacers-dp8, 8px); /* Using DHIS2 spacers constants (was 40px 8px) */
 }
 
 /* Tab content spacing */
 .tab-content {
-    margin-block-start: 1rem;
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Actions row spacing */
 .actions-row {
-    margin-block-start: 1rem;
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Review and submitted headings */
 .review-heading,
 .submitted-heading {
     margin-block-start: 0;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Selected school info box */
 .selected-school-info {
-    padding: 12px;
-    margin-block-end: 12px;
+    padding: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
     background-color: #f0f9ff;
     border: 1px solid #0369a1;
     border-radius: 4px;
@@ -480,31 +585,40 @@ textarea.form-control {
 }
 
 .selected-school-container {
-    margin-block-start: 1rem;
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 /* Box container styles */
 .box-padding-16 {
-    padding: 16px;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
 }
 
 .box-margin-top-16 {
-    margin-block-start: 16px;
+    margin-block-start: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .box-flex-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    margin-block-end: 16px;
+    gap: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .modal-summary {
-    padding: 16px;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
 }
 
 .submitted-summary {
-    padding: 16px;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
 }
 
 /* Scrollable content wrapper */
@@ -512,7 +626,8 @@ textarea.form-control {
     flex: 1;
     overflow-y: auto;
     overflow-x: hidden;
-    padding: 0 1rem 2rem 1rem;
+    padding: 0 var(--spacers-dp16, 16px) var(--spacers-dp32, 32px)
+        var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
     display: flex;
     justify-content: center;
 }
@@ -526,12 +641,15 @@ textarea.form-control {
 /* === Scheduled Visits Styles === */
 .scheduled-visits-header {
     color: #212934; /* grey900 - text, information */
-    font-size: 1.5rem;
+    font-size: 1.5rem; /* t24 - DHIS2 type scale */
     font-weight: 600;
-    padding: 12px;
+    padding: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
     border-inline-start: 4px solid #147cd7; /* blue600 - primary actions */
     background-color: #f5fbff; /* blue050 - backgrounds, tints */
-    margin-block-end: 16px;
+    margin-block-end: var(
+        --spacers-dp16,
+        16px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .scheduled-visits-header-name {
@@ -540,13 +658,16 @@ textarea.form-control {
 }
 
 .scheduled-visit-notice {
-    margin-block-end: 8px;
+    margin-block-end: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .scheduled-visit-content {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
     align-items: flex-start;
 }
 
@@ -555,9 +676,13 @@ textarea.form-control {
 }
 
 .scheduled-visits-note {
-    margin-block-start: 12px;
-    padding: 8px;
-    font-size: 0.9rem;
+    margin-block-start: var(
+        --spacers-dp12,
+        12px
+    ); /* Using DHIS2 spacers constant */
+    padding: var(--spacers-dp8, 8px); /* Using DHIS2 spacers constant */
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
     color: #6c7787; /* grey600 - icons, states */
     border-block-start: 1px solid #d5dde5; /* grey400 - icons, states */
 }
@@ -565,9 +690,9 @@ textarea.form-control {
 /* === Status Badge Styles === */
 .status-badge {
     display: inline-block;
-    padding: 6px 14px;
+    padding: var(--spacers-dp8, 8px) var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants (was 6px 14px) */
     border-radius: 16px;
-    font-size: 0.75rem;
+    font-size: 0.75rem; /* t12 - DHIS2 type scale (acceptable for non-critical metadata like badges) */
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.4px;
@@ -603,8 +728,11 @@ textarea.form-control {
 .action-points-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 400px));
-    gap: 24px;
-    margin-block-start: 12px;
+    gap: var(--spacers-dp24, 24px); /* Using DHIS2 spacers constant */
+    margin-block-start: var(
+        --spacers-dp12,
+        12px
+    ); /* Using DHIS2 spacers constant */
 }
 
 .action-point-tile {
@@ -623,10 +751,10 @@ textarea.form-control {
 }
 
 .action-point-tile-content {
-    padding: 16px;
+    padding: var(--spacers-dp16, 16px); /* Using DHIS2 spacers constant */
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: var(--spacers-dp12, 12px); /* Using DHIS2 spacers constant */
 }
 
 .action-point-tile-header {
@@ -636,10 +764,10 @@ textarea.form-control {
 }
 
 .action-point-tile-description {
-    font-size: 0.9375rem;
+    font-size: 1rem; /* t16 - DHIS2 type scale */
     color: #212934;
     font-weight: 500;
-    line-height: 1.5;
+    line-height: 1.2; /* DHIS2 typography guideline for text blocks */
     word-wrap: break-word;
     flex: 1;
     min-block-size: 48px;
@@ -648,13 +776,16 @@ textarea.form-control {
 .action-point-tile-footer {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding-block-start: 8px;
+    gap: var(--spacers-dp4, 4px); /* Using DHIS2 spacers constant */
+    padding-block-start: var(
+        --spacers-dp8,
+        8px
+    ); /* Using DHIS2 spacers constant */
     border-block-start: 1px solid #f0f0f0;
 }
 
 .action-point-due-date-label {
-    font-size: 0.75rem;
+    font-size: 0.75rem; /* t12 - DHIS2 type scale (acceptable for non-critical metadata labels) */
     color: #6c757d;
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -662,7 +793,7 @@ textarea.form-control {
 }
 
 .action-point-due-date-value {
-    font-size: 0.875rem;
+    font-size: 0.875rem; /* t14 - DHIS2 type scale */
     color: #212934;
     font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
     font-weight: 500;
