@@ -3203,7 +3203,8 @@ className="datainput-field"
                                             {/* Action Points Summary (Read-only) */}
                                             <Box
                                                 style={{
-                                                    marginBottom: '40px',
+                                                    marginTop: '32px',
+                                                    marginBottom: '32px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
@@ -3392,8 +3393,8 @@ className="datainput-field"
                                             >
                                                 <h4
                                                     style={{
-                                                        marginTop: 0,
-                                                        marginBottom: '16px',
+                                                        marginTop: '32px',
+                                                        marginBottom: '0px',
                                                     }}
                                                 >
                                                     Signatures
