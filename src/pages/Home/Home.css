@@ -28,7 +28,7 @@
 
 .home-header h2 {
     font-size: clamp(1rem, 2vw, 1.25rem);
-    color: #6b7280;
+    color: #6c7787; /* grey600 - icons, states */
 }
 
 .home-grid {
@@ -86,17 +86,17 @@
 
 /* === Scheduled Visits Styles === */
 .scheduled-visits-header {
-    color: #2c3e50;
+    color: #212934; /* grey900 - text, information */
     font-size: 1.5rem;
     font-weight: 600;
     padding: 12px;
-    border-inline-start: 4px solid #1976d2;
-    background-color: #f5f9fc;
+    border-inline-start: 4px solid #147cd7; /* blue600 - primary actions */
+    background-color: #f5fbff; /* blue050 - backgrounds, tints */
     margin-block-end: 16px;
 }
 
 .scheduled-visits-header-name {
-    color: #1976d2;
+    color: #147cd7; /* blue600 - important neutral information */
     font-weight: 700;
 }
 
@@ -115,6 +115,19 @@
     flex: 1;
 }
 
+/* Scheduled visits card */
+.scheduled-visits-card {
+    margin-block-end: 2rem;
+}
+
+.scheduled-visits-card-content {
+    padding: 16px;
+}
+
+.scheduled-visits-list-item {
+    margin-block-end: 16px;
+}
+
 /* Calendar container on Home page */
 .home-calendar-container {
     inline-size: 100%;
@@ -125,3 +138,32 @@
     overflow-y: visible;
 }
 
+/* View mode card - matches InspectionForm section-card border radius */
+.home-view-card {
+    border-radius: 16px;
+}
+
+/* View mode container styles */
+.view-mode-container {
+    padding: 16px;
+}
+
+.view-mode-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-block-end: 16px;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.view-mode-title {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #212934; /* grey900 - text, information */
+}
+
+.view-mode-body {
+    inline-size: 100%;
+}

@@ -6,12 +6,9 @@ import {
     hasValue,
     number,
     composeValidators,
-    TabBar,
-    Tab,
     Button,
     ButtonStrip,
     InputField,
-    Checkbox,
     SingleSelectField,
     SingleSelectOption,
     Card,
@@ -22,7 +19,6 @@ import {
     DataTableBody,
     DataTableRow,
     DataTableCell,
-    DataTableColumnHeader,
     NoticeBox,
     IconAdd24,
     IconArrowRight24,
@@ -37,7 +33,6 @@ import './InspectionForm.css'
 import {
     userQuery,
     lastInspectionQuery,
-    todayScheduledVisitsQuery,
     orgUnitsByIdsQuery,
     inspectionProgramMetadataQuery,
     actionPointProgramMetadataQuery,
@@ -56,49 +51,26 @@ import {
     updateEvent as updateTrackerEvent,
     deleteTrackerEvent,
 } from '../../api/tracker.js'
+import ActionPointsEditor from '../../components/actionPoints/ActionPointsEditor.jsx'
 import ClusterComparison from '../../components/analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../../components/analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../../components/analytics/HistoricalTrends.jsx'
 import StandardsCompliance from '../../components/analytics/StandardsCompliance.jsx'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper.jsx'
 import { Stepper } from '../../components/common/Stepper.jsx'
-import SchoolSelector from '../../components/school/SchoolSelector.jsx'
-import ScheduledVisits from '../../components/visits/ScheduledVisits.jsx'
-import ActionPointsEditor from '../../components/actionPoints/ActionPointsEditor.jsx'
 import InspectionSummary from '../../components/inspection/InspectionSummary.jsx'
-
-const ACTION_POINT_DATA_ELEMENT_CODES = {
-    description: 'NOmjp5wWf38',
-    status: 'aQjcRk6rtKD',
-    dueDate: 'tCiyc157hqE',
-}
-
-const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
-const ACTION_POINT_PROGRAM_STAGE_UID = 'D1cPqszZB0d' // Program stage for action point events
-const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
-    linkage: 'Hi3IjyMXzeW',
-    description: 'pD1qgZajMVR',
-    dueDate: 'FhfpzhP2D3d',
-    status: 'DYMvOjT9kkt', // Legacy - kept for backward compatibility but no longer used
-    schoolName: 'l4F6FQVSDYA'
-}
-const ACTION_POINT_STATUS_DATA_ELEMENT = 'z5LD1HeHqyW' // Status is now a data value, not an attribute
-const ACTION_POINT_COMMENT_DATA_ELEMENT = 'NOmjp5wWf38' // Follow up comment data element
-const ACTION_POINT_LINKAGE_VALUE = 'j40igAlIHbG'
-
-const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'IN_PROGRESS', label: 'In progress' },
-    { value: 'COMPLETED', label: 'Completed' },
-]
-
-// eslint-disable-next-line no-unused-vars
-const ACTION_POINT_PRIORITY_OPTIONS = [
-    { value: 'LOW', label: 'Low' },
-    { value: 'MEDIUM', label: 'Medium' },
-    { value: 'HIGH', label: 'High' },
-    { value: 'CRITICAL', label: 'Critical' },
-]
+import { SchoolSelectionStep } from '../../components/inspection/SchoolSelectionStep.jsx'
+import {
+    ACTION_POINT_DATA_ELEMENT_CODES,
+    ACTION_POINT_PROGRAM_UID,
+    ACTION_POINT_PROGRAM_STAGE_UID,
+    ACTION_POINT_PROGRAM_DATA_ELEMENTS,
+    ACTION_POINT_STATUS_DATA_ELEMENT,
+    ACTION_POINT_COMMENT_DATA_ELEMENT,
+    ACTION_POINT_LINKAGE_VALUE,
+    FALLBACK_ACTION_POINT_STATUS_OPTIONS,
+} from '../../constants/actionPoints.js'
+import { normalizeDateValue } from '../../utils/validation.js'
 
 // Query to fetch users for assigned person dropdown
 const usersQuery = {
@@ -109,98 +81,6 @@ const usersQuery = {
             paging: false,
         },
     },
-}
-
-const normalizeDateValue = (value) => {
-    if (!value) {
-        return ''
-    }
-    if (value instanceof Date) {
-        return value.toISOString().split('T')[0]
-    }
-    if (typeof value === 'string') {
-        return value.includes('T') ? value.split('T')[0] : value
-    }
-    return String(value)
-}
-
-export const prepareConfirmedActionPoints = (
-    actionPoints = [],
-    {
-        descriptionDataElement = ACTION_POINT_DATA_ELEMENT_CODES.description,
-        statusDataElement = ACTION_POINT_DATA_ELEMENT_CODES.status,
-        dueDateDataElement = ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
-    } = {}
-) => {
-    if (!Array.isArray(actionPoints) || actionPoints.length === 0) {
-        return []
-    }
-
-    // Map status values to indices: 0 = Pending, 1 = In Progress, 2 = Completed
-    const statusToIndex = (status) => {
-        const statusUpper = String(status || '').toUpperCase()
-        if (statusUpper === 'PENDING' || statusUpper === '0') {
-            return '0'
-        }
-        if (
-            statusUpper === 'IN_PROGRESS' ||
-            statusUpper === 'IN PROGRESS' ||
-            statusUpper === '1'
-        ) {
-            return '1'
-        }
-        if (statusUpper === 'COMPLETED' || statusUpper === '2') {
-            return '2'
-        }
-        // Default to Pending (0) if status is not recognized
-        return '0'
-    }
-
-    const pushIfPresent = ({ target, dataElement, rawValue, normalizer }) => {
-        if (!dataElement) {
-            return
-        }
-        const value =
-            typeof normalizer === 'function' ? normalizer(rawValue) : rawValue
-        if (value === undefined || value === null || value === '') {
-            return
-        }
-        target.push({
-            dataElement,
-            value,
-        })
-    }
-
-    return actionPoints
-        .filter((ap) => ap && ap.confirmed)
-        .map((ap) => {
-            const dataValues = []
-            const description =
-                typeof ap.description === 'string'
-                    ? ap.description.trim()
-                    : ap.description !== undefined && ap.description !== null
-                    ? String(ap.description)
-                    : ''
-            pushIfPresent({
-                target: dataValues,
-                dataElement: descriptionDataElement,
-                rawValue: description,
-            })
-            pushIfPresent({
-                target: dataValues,
-                dataElement: statusDataElement,
-                rawValue: statusToIndex(ap.status || 'PENDING'),
-            })
-            pushIfPresent({
-                target: dataValues,
-                dataElement: dueDateDataElement,
-                rawValue: ap.dueDate,
-                normalizer: normalizeDateValue,
-            })
-
-            return dataValues.length > 0 ? { dataValues } : null
-        })
-        .filter(Boolean)
 }
 
 export function InspectionForm() {
@@ -230,7 +110,6 @@ export function InspectionForm() {
     const formApiRef = useRef(null)
     const preFillAlertShownRef = useRef(false)
     const [step, setStep] = useState(1)
-    const [activeTab, setActiveTab] = useState('school')
     const [submitted, setSubmitted] = useState(false)
 
     const [organisationUnit, setOrganisationUnit] = useState(null)
@@ -478,10 +357,6 @@ export function InspectionForm() {
     )
     const actionPointProgramMetadata = actionPointMetadataData?.program
 
-    const actionPointProgramStageId = useMemo(() => {
-        return actionPointProgramMetadata?.programStages?.[0]?.id
-    }, [actionPointProgramMetadata])
-
     const actionPointTrackedEntityTypeId = useMemo(() => {
         return actionPointProgramMetadata?.trackedEntityType?.id
     }, [actionPointProgramMetadata])
@@ -491,12 +366,16 @@ export function InspectionForm() {
         if (!actionPointProgramMetadata?.programTrackedEntityAttributes) {
             return []
         }
-        
-        const statusAttribute = actionPointProgramMetadata.programTrackedEntityAttributes.find(
-            ptea => ptea.trackedEntityAttribute?.id === ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
-        )
-        
-        const options = statusAttribute?.trackedEntityAttribute?.optionSet?.options || []
+
+        const statusAttribute =
+            actionPointProgramMetadata.programTrackedEntityAttributes.find(
+                (ptea) =>
+                    ptea.trackedEntityAttribute?.id ===
+                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
+            )
+
+        const options =
+            statusAttribute?.trackedEntityAttribute?.optionSet?.options || []
         return options.map((opt) => ({
             id: opt.id,
             code: opt.code || opt.id,
@@ -513,10 +392,9 @@ export function InspectionForm() {
             },
         },
     }
-    const {
-        data: actionPointStatusOptionSetData,
-        loading: actionPointStatusOptionSetLoading,
-    } = useDataQuery(actionPointStatusOptionSetQuery)
+    const { data: actionPointStatusOptionSetData } = useDataQuery(
+        actionPointStatusOptionSetQuery
+    )
     const [submitting, setSubmitting] = useState(false)
     // eslint-disable-next-line no-unused-vars
     const [showNewActionPointForm, setShowNewActionPointForm] = useState(false)
@@ -534,10 +412,6 @@ export function InspectionForm() {
     )
     const textbooksStageId = useMemo(
         () => resolveProgramStageId(programMetadata, 'textbooks'),
-        [programMetadata]
-    )
-    const actionPointsStageId = useMemo(
-        () => resolveProgramStageId(programMetadata, 'actionPoints'),
         [programMetadata]
     )
     const textbooksGradeDataElement = useMemo(
@@ -569,7 +443,8 @@ export function InspectionForm() {
     )
     const actionPointStatusOptions = useMemo(() => {
         // First try to use the directly fetched option set
-        const directOptions = actionPointStatusOptionSetData?.optionSet?.options || []
+        const directOptions =
+            actionPointStatusOptionSetData?.optionSet?.options || []
         if (directOptions.length > 0) {
             return directOptions.map((opt) => ({
                 value: opt.code || opt.id,
@@ -597,7 +472,6 @@ export function InspectionForm() {
         }
         return FALLBACK_ACTION_POINT_STATUS_OPTIONS
     }, [actionPointStatusDataElement, actionPointStatusOptionSetData])
-    // eslint-disable-next-line no-unused-vars
     const actionPointStatusLabels = useMemo(() => {
         const map = {}
         actionPointStatusOptions.forEach((opt) => {
@@ -605,33 +479,6 @@ export function InspectionForm() {
         })
         return map
     }, [actionPointStatusOptions])
-    const actionPointDescriptionElementId = useMemo(
-        () =>
-            resolveDataElementId(
-                programMetadata,
-                'actionPoints',
-                ACTION_POINT_DATA_ELEMENT_CODES.description
-            ) || ACTION_POINT_DATA_ELEMENT_CODES.description,
-        [programMetadata]
-    )
-    const actionPointStatusElementId = useMemo(
-        () =>
-            resolveDataElementId(
-                programMetadata,
-                'actionPoints',
-                ACTION_POINT_DATA_ELEMENT_CODES.status
-            ) || ACTION_POINT_DATA_ELEMENT_CODES.status,
-        [programMetadata]
-    )
-    const actionPointDueDateElementId = useMemo(
-        () =>
-            resolveDataElementId(
-                programMetadata,
-                'actionPoints',
-                ACTION_POINT_DATA_ELEMENT_CODES.dueDate
-            ) || ACTION_POINT_DATA_ELEMENT_CODES.dueDate,
-        [programMetadata]
-    )
     const textbooksGradeElementId = useMemo(
         () => resolveDataElementId(programMetadata, 'textbooks', 'Grade'),
         [programMetadata]
@@ -685,83 +532,16 @@ export function InspectionForm() {
         }
     )
 
-    // Lazy query to fetch today's scheduled visits for current user
-    const { refetch: fetchTodayVisits } = useDataQuery(
-        todayScheduledVisitsQuery,
-        {
-            lazy: true,
-        }
-    )
-
-    // Lazy query to fetch org unit details
+    // Lazy query to fetch org unit details (used in handleFormSubmit)
     const { refetch: fetchOrgUnits } = useDataQuery(orgUnitsByIdsQuery, {
         lazy: true,
     })
-
-    const [todayScheduledVisits, setTodayScheduledVisits] = useState([]) // Changed to array
 
     useEffect(() => {
         if (userData?.me?.displayName && formApiRef.current) {
             formApiRef.current.change('inspectorName', userData.me.displayName)
         }
     }, [userData])
-
-    // Check for today's scheduled visits when user data is loaded
-    useEffect(() => {
-        const checkTodayScheduledVisits = async () => {
-            if (userData?.me?.id) {
-                try {
-                    const result = await fetchTodayVisits({
-                        userId: userData.me.id,
-                    })
-                    const events = result?.events?.events || []
-
-                    // Filter to only include events scheduled for today (client-side filter as backup)
-                    const today = new Date().toISOString().split('T')[0]
-                    const todayEvents = events.filter((event) => {
-                        const eventDate = event.scheduledAt?.split('T')[0]
-                        return eventDate === today
-                    })
-
-                    if (todayEvents.length > 0) {
-                        // Get all org unit IDs
-                        const orgUnitIds = todayEvents.map((e) => e.orgUnit)
-
-                        // Fetch all school names
-                        const orgResult = await fetchOrgUnits({
-                            ids: orgUnitIds,
-                        })
-                        const orgUnits =
-                            orgResult?.orgs?.organisationUnits || []
-
-                        // Create a map of orgUnit ID to name
-                        const orgUnitMap = {}
-                        orgUnits.forEach((org) => {
-                            orgUnitMap[org.id] = org.name
-                        })
-
-                        // Map events with school names
-                        const visitsWithNames = todayEvents.map((visit) => ({
-                            ...visit,
-                            schoolName:
-                                orgUnitMap[visit.orgUnit] || visit.orgUnit,
-                        }))
-
-                        setTodayScheduledVisits(visitsWithNames)
-                    } else {
-                        setTodayScheduledVisits([])
-                    }
-                } catch (error) {
-                    console.error(
-                        "Error fetching today's scheduled visits:",
-                        error
-                    )
-                }
-            }
-        }
-
-        checkTodayScheduledVisits()
-    }, [userData, fetchTodayVisits, fetchOrgUnits])
 
     // Parse inspection event data into form values
     const parseInspectionData = (event) => {
@@ -1154,7 +934,7 @@ export function InspectionForm() {
                                     textbooksErr
                                 )
                                 // Fall back to parsing from comments if textbook events fetch fails
-                        if (parsedData.grades?.length > 0) {
+                                if (parsedData.grades?.length > 0) {
                                     setGrades(
                                         parsedData.grades.map((g) => {
                                             const gradeValue =
@@ -1419,8 +1199,7 @@ export function InspectionForm() {
                         const trackedEntities =
                             actionPointsResult?.trackedEntities
                                 ?.trackedEntities ||
-                            actionPointsResult?.trackedEntities
-                                ?.instances ||
+                            actionPointsResult?.trackedEntities?.instances ||
                             actionPointsResult?.trackedEntities ||
                             []
 
@@ -1431,8 +1210,7 @@ export function InspectionForm() {
                                     const attributes = tei.attributes || []
                                     const getAttributeValue = (attributeId) => {
                                         const attr = attributes.find(
-                                            (a) =>
-                                                a.attribute === attributeId
+                                            (a) => a.attribute === attributeId
                                         )
                                         return attr?.value || ''
                                     }
@@ -1443,7 +1221,7 @@ export function InspectionForm() {
                                     const dueDate = getAttributeValue(
                                         ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
                                     )
-                                    
+
                                     // Get status and comment from events (data values) instead of attributes
                                     let statusCode = ''
                                     let comment = ''
@@ -1453,17 +1231,27 @@ export function InspectionForm() {
                                         const events = enrollment.events || []
                                         if (events.length > 0) {
                                             // Get the most recent event
-                                            const latestEvent = events[events.length - 1]
-                                            const dataValues = latestEvent.dataValues || []
-                                            const statusDataValue = dataValues.find(
-                                                (dv) => dv.dataElement === ACTION_POINT_STATUS_DATA_ELEMENT
-                                            )
-                                            statusCode = statusDataValue?.value || ''
-                                            
-                                            const commentDataValue = dataValues.find(
-                                                (dv) => dv.dataElement === ACTION_POINT_COMMENT_DATA_ELEMENT
-                                            )
-                                            comment = commentDataValue?.value || ''
+                                            const latestEvent =
+                                                events[events.length - 1]
+                                            const dataValues =
+                                                latestEvent.dataValues || []
+                                            const statusDataValue =
+                                                dataValues.find(
+                                                    (dv) =>
+                                                        dv.dataElement ===
+                                                        ACTION_POINT_STATUS_DATA_ELEMENT
+                                                )
+                                            statusCode =
+                                                statusDataValue?.value || ''
+
+                                            const commentDataValue =
+                                                dataValues.find(
+                                                    (dv) =>
+                                                        dv.dataElement ===
+                                                        ACTION_POINT_COMMENT_DATA_ELEMENT
+                                                )
+                                            comment =
+                                                commentDataValue?.value || ''
                                         }
                                     }
 
@@ -1502,9 +1290,8 @@ export function InspectionForm() {
                                     }
 
                                     // Only include action points that are not completed
-                                    const statusLower = String(
-                                        statusValue
-                                    ).toLowerCase()
+                                    const statusLower =
+                                        String(statusValue).toLowerCase()
                                     const isCompleted =
                                         statusLower.includes('completed') ||
                                         statusCode === '2'
@@ -1514,14 +1301,20 @@ export function InspectionForm() {
                                     }
 
                                     return {
-                                        id: tei.trackedEntity || Date.now() + Math.random(),
+                                        id:
+                                            tei.trackedEntity ||
+                                            Date.now() + Math.random(),
                                         description: description,
                                         dueDate: dueDate
                                             ? dueDate.includes('T')
                                                 ? dueDate.split('T')[0]
                                                 : dueDate
                                             : '',
-                                        status: statusValue || actionPointStatusOptions[0]?.value || 'PENDING',
+                                        status:
+                                            statusValue ||
+                                            actionPointStatusOptions[0]
+                                                ?.value ||
+                                            'PENDING',
                                         comment: comment,
                                         confirmed: false,
                                         isFromPrevious: true, // Mark as from previous inspection
@@ -1531,7 +1324,10 @@ export function InspectionForm() {
 
                             if (preFilledActionPoints.length > 0) {
                                 // Pre-fill action points in the form
-                                formApi.change('actionPoints', preFilledActionPoints)
+                                formApi.change(
+                                    'actionPoints',
+                                    preFilledActionPoints
+                                )
                             }
                         }
                     } catch (actionPointsError) {
@@ -1672,29 +1468,6 @@ export function InspectionForm() {
         setStep(2)
     }
 
-    // Handler for clicking the today's scheduled visit notice
-    const handleTodayVisitClick = async (visit) => {
-        if (!visit || !formApiRef.current) {
-            return
-        }
-        // Set the organization unit
-        const school = {
-            id: visit.orgUnit,
-            name: visit.schoolName,
-            trackedEntityInstance: visit.trackedEntityInstance || null,
-        }
-        setOrganisationUnit(school)
-        // Set form values
-        formApiRef.current.change('orgUnit', school.id)
-        formApiRef.current.change('schoolName', school.name)
-        // Remember the scheduled event for later update
-        setSelectedScheduledEvent(visit)
-        // Go directly to step 2 immediately
-        setStep(2)
-        // Pre-fill form from last inspection (runs in background)
-        handleSchoolSelection(school, formApiRef.current)
-    }
-
     // Handle navigation state from Home page (jump to step 2 with pre-selected school)
     useEffect(() => {
         if (location.state?.selectedSchool && formApiRef.current) {
@@ -1712,8 +1485,8 @@ export function InspectionForm() {
                 setSelectedScheduledEvent(scheduledEvent)
             }
 
-        // Go directly to step 2
-        setStep(2)
+            // Go directly to step 2
+            setStep(2)
 
             // Pre-fill form from last inspection (runs in background)
             handleSchoolSelection(selectedSchool, formApiRef.current)
@@ -1912,9 +1685,12 @@ export function InspectionForm() {
                 if (!actionPointTrackedEntityTypeId) {
                     console.error('actionPointTrackedEntityTypeId is not set', {
                         actionPointProgramMetadata,
-                        trackedEntityType: actionPointProgramMetadata?.trackedEntityType,
+                        trackedEntityType:
+                            actionPointProgramMetadata?.trackedEntityType,
                     })
-                    throw new Error('Action point program TrackedEntityType is not available')
+                    throw new Error(
+                        'Action point program TrackedEntityType is not available'
+                    )
                 }
 
                 for (const ap of values.actionPoints) {
@@ -1926,71 +1702,133 @@ export function InspectionForm() {
                         // 1. Create a new TEI for this action point with the correct TrackedEntityType
                         // Set tracked entity attributes (linkage, description, dueDate, status, createdDate)
                         const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
-                        
+
                         // Map status value to option code
                         // Status can be: "0" (Pending), "1" (In Progress), "2" (Completed)
                         // or codes like "PENDING", "IN_PROGRESS", "COMPLETED"
                         const statusValue = ap.status || '0'
                         let statusOptionCode = statusValue
-                        
+
                         if (actionPointStatusAttributeOptions.length > 0) {
                             // If status is a numeric index, map it to the option code by index
                             const statusIndex = parseInt(statusValue, 10)
-                            if (!isNaN(statusIndex) && statusIndex >= 0 && statusIndex < actionPointStatusAttributeOptions.length) {
+                            if (
+                                !isNaN(statusIndex) &&
+                                statusIndex >= 0 &&
+                                statusIndex <
+                                    actionPointStatusAttributeOptions.length
+                            ) {
                                 // Use the option at the index position
-                                statusOptionCode = actionPointStatusAttributeOptions[statusIndex].code
+                                statusOptionCode =
+                                    actionPointStatusAttributeOptions[
+                                        statusIndex
+                                    ].code
                             } else {
                                 // Try to find by code or displayName
-                                const matchingOption = actionPointStatusAttributeOptions.find(
-                                    opt => opt.code?.toLowerCase() === String(statusValue).toLowerCase() ||
-                                           opt.displayName?.toLowerCase() === String(statusValue).toLowerCase()
-                                )
+                                const matchingOption =
+                                    actionPointStatusAttributeOptions.find(
+                                        (opt) =>
+                                            opt.code?.toLowerCase() ===
+                                                String(
+                                                    statusValue
+                                                ).toLowerCase() ||
+                                            opt.displayName?.toLowerCase() ===
+                                                String(
+                                                    statusValue
+                                                ).toLowerCase()
+                                    )
                                 if (matchingOption) {
                                     statusOptionCode = matchingOption.code
                                 } else {
                                     // Fallback: try to find by partial match
-                                    const statusUpper = String(statusValue).toUpperCase()
-                                    if (statusUpper.includes('PENDING') || statusUpper === '0') {
-                                        const pendingOption = actionPointStatusAttributeOptions.find(
-                                            opt => opt.displayName?.toLowerCase().includes('pending') ||
-                                                   opt.code?.toLowerCase().includes('pending')
-                                        )
-                                        statusOptionCode = pendingOption?.code || actionPointStatusAttributeOptions[0]?.code || statusValue
-                                    } else if (statusUpper.includes('PROGRESS') || statusUpper === '1') {
-                                        const inProgressOption = actionPointStatusAttributeOptions.find(
-                                            opt => opt.displayName?.toLowerCase().includes('progress') ||
-                                                   opt.code?.toLowerCase().includes('progress')
-                                        )
-                                        statusOptionCode = inProgressOption?.code || actionPointStatusAttributeOptions[1]?.code || statusValue
-                                    } else if (statusUpper.includes('COMPLETED') || statusUpper === '2') {
-                                        const completedOption = actionPointStatusAttributeOptions.find(
-                                            opt => opt.displayName?.toLowerCase().includes('completed') ||
-                                                   opt.code?.toLowerCase().includes('completed')
-                                        )
-                                        statusOptionCode = completedOption?.code || actionPointStatusAttributeOptions[2]?.code || statusValue
+                                    const statusUpper =
+                                        String(statusValue).toUpperCase()
+                                    if (
+                                        statusUpper.includes('PENDING') ||
+                                        statusUpper === '0'
+                                    ) {
+                                        const pendingOption =
+                                            actionPointStatusAttributeOptions.find(
+                                                (opt) =>
+                                                    opt.displayName
+                                                        ?.toLowerCase()
+                                                        .includes('pending') ||
+                                                    opt.code
+                                                        ?.toLowerCase()
+                                                        .includes('pending')
+                                            )
+                                        statusOptionCode =
+                                            pendingOption?.code ||
+                                            actionPointStatusAttributeOptions[0]
+                                                ?.code ||
+                                            statusValue
+                                    } else if (
+                                        statusUpper.includes('PROGRESS') ||
+                                        statusUpper === '1'
+                                    ) {
+                                        const inProgressOption =
+                                            actionPointStatusAttributeOptions.find(
+                                                (opt) =>
+                                                    opt.displayName
+                                                        ?.toLowerCase()
+                                                        .includes('progress') ||
+                                                    opt.code
+                                                        ?.toLowerCase()
+                                                        .includes('progress')
+                                            )
+                                        statusOptionCode =
+                                            inProgressOption?.code ||
+                                            actionPointStatusAttributeOptions[1]
+                                                ?.code ||
+                                            statusValue
+                                    } else if (
+                                        statusUpper.includes('COMPLETED') ||
+                                        statusUpper === '2'
+                                    ) {
+                                        const completedOption =
+                                            actionPointStatusAttributeOptions.find(
+                                                (opt) =>
+                                                    opt.displayName
+                                                        ?.toLowerCase()
+                                                        .includes(
+                                                            'completed'
+                                                        ) ||
+                                                    opt.code
+                                                        ?.toLowerCase()
+                                                        .includes('completed')
+                                            )
+                                        statusOptionCode =
+                                            completedOption?.code ||
+                                            actionPointStatusAttributeOptions[2]
+                                                ?.code ||
+                                            statusValue
                                     }
                                 }
                             }
                         }
-                        
+
                         const apAttributes = [
                             {
-                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
+                                attribute:
+                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
                                 value: ACTION_POINT_LINKAGE_VALUE,
                             },
                             {
-                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
+                                attribute:
+                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
                                 value: ap.description || '',
                             },
                             {
-                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
+                                attribute:
+                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
                                 value: ap.dueDate
                                     ? normalizeDateValue(ap.dueDate)
                                     : '',
                             },
                             // Status is no longer an attribute - it's now a data value in the event
                             {
-                                attribute: ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
+                                attribute:
+                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
                                 value: schoolName || '',
                             },
                             {
@@ -2027,7 +1865,7 @@ export function InspectionForm() {
                                 value: statusOptionCode,
                             },
                         ]
-                        
+
                         // Add comment if provided
                         if (ap.comment) {
                             eventDataValues.push({
@@ -2035,18 +1873,15 @@ export function InspectionForm() {
                                 value: ap.comment,
                             })
                         }
-                        
-                        await createTrackerEvent(
-                            dataEngine,
-                            {
-                                enrollment: apEnrollmentId,
-                                program: ACTION_POINT_PROGRAM_UID,
-                                programStage: ACTION_POINT_PROGRAM_STAGE_UID,
-                                orgUnit: values.orgUnit,
-                                eventDate: occurredAt,
-                                dataValues: eventDataValues,
-                            }
-                        )
+
+                        await createTrackerEvent(dataEngine, {
+                            enrollment: apEnrollmentId,
+                            program: ACTION_POINT_PROGRAM_UID,
+                            programStage: ACTION_POINT_PROGRAM_STAGE_UID,
+                            orgUnit: values.orgUnit,
+                            eventDate: occurredAt,
+                            dataValues: eventDataValues,
+                        })
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
@@ -2057,7 +1892,7 @@ export function InspectionForm() {
             }
 
             // Add linkage to baseValues for the Inspection Event
-           /* if (actionPointEnrollmentIds.length > 0) {
+            /* if (actionPointEnrollmentIds.length > 0) {
                 baseValues.push({
                     dataElement: INSPECTION_LINKAGE_DATA_ELEMENT,
                     value: actionPointEnrollmentIds.join(', '),
@@ -2081,19 +1916,19 @@ export function InspectionForm() {
                 }
 
                 try {
-                await updateTrackerEvent(dataEngine, {
-                    event: selectedScheduledEvent.event,
+                    await updateTrackerEvent(dataEngine, {
+                        event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
-                    programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
-                })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: inspectionStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues: baseValues,
+                    })
 
-                updateAlert.show()
+                    updateAlert.show()
                 } catch (err) {
                     console.error('Error updating inspection event:', err)
                     throw new Error(
@@ -2103,17 +1938,17 @@ export function InspectionForm() {
             } else {
                 try {
                     const createResult = await createTrackerEvent(dataEngine, {
-                    enrollment: enrollmentId,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
-                    programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
-                })
+                        enrollment: enrollmentId,
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: inspectionStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues: baseValues,
+                    })
 
                     console.log('Inspection event create result:', createResult)
-                successAlert.show()
+                    successAlert.show()
                 } catch (err) {
                     console.error('Error creating inspection event:', err)
                     throw new Error(
@@ -2215,15 +2050,15 @@ export function InspectionForm() {
                     }
 
                     try {
-                    await createTrackerEvent(dataEngine, {
+                        await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: textbooksStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues,
-                    })
+                            trackedEntity: trackedEntityInstanceId,
+                            orgUnit: values.orgUnit,
+                            programStage: textbooksStageId,
+                            eventDate: occurredAt,
+                            status: 'COMPLETED',
+                            dataValues,
+                        })
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -2234,7 +2069,6 @@ export function InspectionForm() {
                     }
                 }
             }
-
 
             setSubmitted(true)
             setSelectedScheduledEvent(null)
@@ -2366,198 +2200,20 @@ export function InspectionForm() {
                             {step === 1 && (
                                 <div className="step-container active">
                                     <div className="section-card">
-                                        {todayScheduledVisits.length > 0 && (
-                                            <h3 className="scheduled-visits-header">
-                                                Hello{' '}
-                                                <span className="scheduled-visits-header-name">
-                                                    {userData?.me
-                                                        ?.displayName ||
-                                                        'Inspector'}
-                                                </span>
-                                                , below you can find your
-                                                scheduled{' '}
-                                                {todayScheduledVisits.length ===
-                                                1
-                                                    ? 'visit'
-                                                    : 'visits'}{' '}
-                                                for today
-                                            </h3>
-                                        )}
-
-                                        {/* Today's Scheduled Visits Notices */}
-                                        {todayScheduledVisits.length > 0 && (
-                                            <div
-                                                style={{ marginBottom: '16px' }}
-                                            >
-                                                {todayScheduledVisits.map(
-                                                    (visit) => (
-                                                        <NoticeBox
-                                                            key={visit.event}
-                                                            title={
-                                                                visit.schoolName
-                                                            }
-                                                            info
-                                                            className="scheduled-visit-notice"
-                                                        >
-                                                            <div className="scheduled-visit-content">
-                                                                <span className="scheduled-visit-school-name">
-                                                                    Click the
-                                                                    button to
-                                                                    start the
-                                                                    inspection
-                                                                    for this
-                                                                    scheduled
-                                                                    visit.
-                                                                </span>
-                                                                <Button
-                                                                    primary
-                                                                    small
-                                                                    icon={
-                                                                        <IconArrowRight24 />
-                                                                    }
-                                                                    onClick={() =>
-                                                                        handleTodayVisitClick(
-                                                                            visit
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    Start
-                                                                    Inspection
-                                                                </Button>
-                                                            </div>
-                                                        </NoticeBox>
-                                                    )
-                                                )}
-                                                <p className="scheduled-visits-note">
-                                                    <strong>Note:</strong> You
-                                                    can also select a different
-                                                    school using the tabs below
-                                                    if you prefer to start an
-                                                    inspection for another
-                                                    school.
-                                                </p>
-                                            </div>
-                                        )}
-
-                                        {/* Tabs for switching between school selection and scheduled visits */}
-                                        <TabBar>
-                                            <Tab
-                                                selected={
-                                                    activeTab === 'school'
-                                                }
-                                                onClick={() =>
-                                                    setActiveTab('school')
-                                                }
-                                            >
-                                                Select School
-                                            </Tab>
-                                            <Tab
-                                                selected={
-                                                    activeTab === 'scheduled'
-                                                }
-                                                onClick={() =>
-                                                    setActiveTab('scheduled')
-                                                }
-                                            >
-                                                Scheduled Visits
-                                            </Tab>
-                                        </TabBar>
-
-                                        {/* --- TAB 1: School Selector --- */}
-                                        {activeTab === 'school' && (
-                                            <div className="tab-content">
-                                                <SchoolSelector
-                                                    selectedSchool={
-                                                        organisationUnit
-                                                    }
-                                                    onSelectSchool={(
-                                                        school
-                                                    ) => {
-                                                        form.change(
-                                                            'orgUnit',
-                                                            school.id
-                                                        )
-                                                        form.change(
-                                                            'schoolName',
-                                                            school.name
-                                                        )
-                                                        handleSchoolSelection(
-                                                            school,
-                                                            form
-                                                        )
-                                                    }}
-                                                />
-                                            </div>
-                                        )}
-
-                                        {/* --- TAB 2: Scheduled Visits --- */}
-                                        {activeTab === 'scheduled' && (
-                                            <div className="tab-content">
-                                                <ScheduledVisits
-                                                    onSelectScheduled={async (
-                                                        event
-                                                    ) => {
-                                                        // prefer name from mapping or fall back to ID
-                                                        const schoolName =
-                                                            event.orgUnitName ||
-                                                            event.orgUnit
-
-                                                        const school = {
-                                                            id: event.orgUnit,
-                                                            name: schoolName,
-                                                        }
-
-                                                        setOrganisationUnit(
-                                                            school
-                                                        )
-
-                                                        form.change(
-                                                            'orgUnit',
-                                                            event.orgUnit
-                                                        )
-                                                        form.change(
-                                                            'schoolName',
-                                                            schoolName
-                                                        )
-                                                        form.change(
-                                                            'visitDate',
-                                                            event.scheduledAt?.split(
-                                                                'T'
-                                                            )[0] || ''
-                                                        )
-                                                        // Remember which event was selected
-                                                        setSelectedScheduledEvent(
-                                                            event
-                                                        )
-
-                                                        // Pre-fill form from last inspection (this will set preFillStatus)
-                                                        await handleSchoolSelection(
-                                                            school,
-                                                            form
-                                                        )
-                                                    }}
-                                                />
-                                            </div>
-                                        )}
-
-                                        {/* --- Selected School and Continue Button --- */}
-                                        {organisationUnit && (
-                                            <Box className="selected-school-container">
-                                                <Box className="selected-school-info">
-                                                    <p>
-                                                        Selected School:{' '}
-                                                        {organisationUnit.name}
-                                                    </p>
-                                                </Box>
-                                                <Button
-                                                    primary
-                                                    icon={<IconArrowRight24 />}
-                                                    onClick={goNextFromStep1}
-                                                >
-                                                    Continue to Inspection
-                                                </Button>
-                                            </Box>
-                                        )}
+                                        <SchoolSelectionStep
+                                            organisationUnit={organisationUnit}
+                                            setOrganisationUnit={
+                                                setOrganisationUnit
+                                            }
+                                            setSelectedScheduledEvent={
+                                                setSelectedScheduledEvent
+                                            }
+                                            handleSchoolSelection={
+                                                handleSchoolSelection
+                                            }
+                                            goNextFromStep1={goNextFromStep1}
+                                            form={form}
+                                        />
                                     </div>
                                 </div>
                             )}
@@ -3058,9 +2714,12 @@ export function InspectionForm() {
 
                                                 const handleAdd = () => {
                                                     // Get the first available option value as default
-                                                    const defaultStatus = actionPointStatusOptions.length > 0
-                                                        ? actionPointStatusOptions[0].value
-                                                        : 'PENDING'
+                                                    const defaultStatus =
+                                                        actionPointStatusOptions.length >
+                                                        0
+                                                            ? actionPointStatusOptions[0]
+                                                                  .value
+                                                            : 'PENDING'
                                                     const newActionPoint = {
                                                         id:
                                                             Date.now() +
@@ -3109,12 +2768,16 @@ export function InspectionForm() {
 
                                                 return (
                                                     <ActionPointsEditor
-                                                        actionPoints={currentActionPoints}
+                                                        actionPoints={
+                                                            currentActionPoints
+                                                        }
                                                         onAdd={handleAdd}
                                                         onUpdate={handleUpdate}
                                                         onRemove={handleRemove}
-                                                        statusOptions={actionPointStatusOptions}
-                                                                                            />
+                                                        statusOptions={
+                                                            actionPointStatusOptions
+                                                        }
+                                                    />
                                                 )
                                             }}
                                         </ReactFinalForm.Field>
@@ -3155,25 +2818,16 @@ export function InspectionForm() {
                                 }`}
                             >
                                 <div className="section-card review-card">
-                                        <Box className="box-padding-16">
-                                            <h3 className="review-heading">
-                                                Review inspection
-                                            </h3>
+                                    <Box className="box-padding-16">
+                                        <h3 className="review-heading">
+                                            Review inspection
+                                        </h3>
 
                                         {/* Analytics Section */}
                                         {organisationUnit && (
-                                            <Box style={{ marginTop: '40px' }}>
-                                                <hr
-                                                        style={{
-                                                        marginBottom: '32px',
-                                                    }}
-                                                />
-                                                <h4
-                                                    className="sub-header"
-                                                                                style={{
-                                                        marginBottom: '16px',
-                                                        }}
-                                                    >
+                                            <Box className="analytics-section">
+                                                <hr className="analytics-divider" />
+                                                <h4 className="sub-header analytics-header">
                                                     Analytics
                                                 </h4>
 
@@ -3214,28 +2868,8 @@ export function InspectionForm() {
                                                                 setAnalyticsTab(
                                                                     tab.id
                                                                 )
-                                                                    }
-                                                                    style={{
-                                                                padding:
-                                                                    '8px 16px',
-                                                                border: 'none',
-                                                                background:
-                                                                    analyticsTab ===
-                                                                    tab.id
-                                                                        ? '#2563eb'
-                                                                        : '#f3f4f6',
-                                                                color:
-                                                                    analyticsTab ===
-                                                                    tab.id
-                                                                        ? 'white'
-                                                                        : '#374151',
-                                                                borderRadius:
-                                                                    '4px',
-                                                                cursor: 'pointer',
-                                                                fontSize:
-                                                                    '14px',
-                                                                    }}
-                                                                >
+                                                            }
+                                                        >
                                                             {tab.label}
                                                         </button>
                                                     ))}
@@ -3257,11 +2891,7 @@ export function InspectionForm() {
                                                     )}
                                                     {analyticsTab ===
                                                         'standards' && (
-                                                        <Card
-                                                                        style={{
-                                                                padding: '1rem',
-                                                                        }}
-                                                                    >
+                                                        <Card className="analytics-card">
                                                             <StandardsCompliance
                                                                 school={
                                                                     organisationUnit
@@ -3275,11 +2905,7 @@ export function InspectionForm() {
                                                     )}
                                                     {analyticsTab ===
                                                         'trends' && (
-                                                        <Card
-                                                                                    style={{
-                                                                padding: '1rem',
-                                                                                    }}
-                                                                                >
+                                                        <Card className="analytics-card">
                                                             <HistoricalTrends
                                                                 school={
                                                                     organisationUnit
@@ -3293,11 +2919,7 @@ export function InspectionForm() {
                                                     )}
                                                     {analyticsTab ===
                                                         'comparison' && (
-                                                        <Card
-                                                                                    style={{
-                                                                padding: '1rem',
-                                                            }}
-                                                        >
+                                                        <Card className="analytics-card">
                                                             <ClusterComparison
                                                                 school={
                                                                     organisationUnit
@@ -3311,39 +2933,49 @@ export function InspectionForm() {
                                                     )}
                                                 </Box>
                                             </Box>
-                                                )}
-                                        <Box className="modal-summary" style={{ marginTop: '40px' }}>
-                                                <InspectionSummary
-                                                    schoolName={organisationUnit?.displayName || organisationUnit?.name || ''}
-                                                    inspectorName={values.inspectorSignature || ''}
-                                                    visitDate={values.date}
-                                                    numberOfClassrooms={values.numberOfClassrooms}
-                                                    numberOfMaleStudents={values.numberOfMaleStudents}
-                                                    numberOfFemaleStudents={values.numberOfFemaleStudents}
-                                                    numberOfMaleTeachers={values.numberOfMaleTeachers}
-                                                    numberOfFemaleTeachers={values.numberOfFemaleTeachers}
-                                                    grades={grades}
-                                                    gradeOptions={gradeOptions}
-                                                    courseOptions={courseOptions}
-                                                    totalTextbooks={totalTextbooksAllGrades}
-                                                />
+                                        )}
+                                        <Box className="modal-summary">
+                                            <InspectionSummary
+                                                schoolName={
+                                                    organisationUnit?.displayName ||
+                                                    organisationUnit?.name ||
+                                                    ''
+                                                }
+                                                inspectorName={
+                                                    values.inspectorSignature ||
+                                                    ''
+                                                }
+                                                visitDate={values.date}
+                                                numberOfClassrooms={
+                                                    values.numberOfClassrooms
+                                                }
+                                                numberOfMaleStudents={
+                                                    values.numberOfMaleStudents
+                                                }
+                                                numberOfFemaleStudents={
+                                                    values.numberOfFemaleStudents
+                                                }
+                                                numberOfMaleTeachers={
+                                                    values.numberOfMaleTeachers
+                                                }
+                                                numberOfFemaleTeachers={
+                                                    values.numberOfFemaleTeachers
+                                                }
+                                                grades={grades}
+                                                gradeOptions={gradeOptions}
+                                                courseOptions={courseOptions}
+                                                totalTextbooks={
+                                                    totalTextbooksAllGrades
+                                                }
+                                            />
 
-                                                <hr style={{ marginTop: '40px', marginBottom: '32px' }} />
+                                            <hr className="section-divider" />
 
                                             {/* Action Points Section */}
-                                            <h4
-                                                className="sub-header"
-                                                        style={{
-                                                    marginTop: '40px',
-                                                    marginBottom: '8px',
-                                                }}
-                                            >
+                                            <h4 className="sub-header action-points-header">
                                                 Action Points
                                             </h4>
-                                            <p
-                                                className="muted-help"
-                                                style={{ marginBottom: '16px' }}
-                                            >
+                                            <p className="muted-help">
                                                 Capture follow-up actions agreed
                                                 with the school. Only action
                                                 points marked as confirmed will
@@ -3360,9 +2992,12 @@ export function InspectionForm() {
 
                                                     const handleAdd = () => {
                                                         // Get the first available option value as default
-                                                        const defaultStatus = actionPointStatusOptions.length > 0
-                                                            ? actionPointStatusOptions[0].value
-                                                            : 'PENDING'
+                                                        const defaultStatus =
+                                                            actionPointStatusOptions.length >
+                                                            0
+                                                                ? actionPointStatusOptions[0]
+                                                                      .value
+                                                                : 'PENDING'
                                                         const newActionPoint = {
                                                             id:
                                                                 Date.now() +
@@ -3410,18 +3045,26 @@ export function InspectionForm() {
 
                                                     return (
                                                         <ActionPointsEditor
-                                                            actionPoints={currentActionPoints}
+                                                            actionPoints={
+                                                                currentActionPoints
+                                                            }
                                                             onAdd={handleAdd}
-                                                            onUpdate={handleUpdate}
-                                                            onRemove={handleRemove}
-                                                            statusOptions={actionPointStatusOptions}
+                                                            onUpdate={
+                                                                handleUpdate
+                                                            }
+                                                            onRemove={
+                                                                handleRemove
+                                                            }
+                                                            statusOptions={
+                                                                actionPointStatusOptions
+                                                            }
                                                         />
-                                                )
-                                            }}
-                                        </ReactFinalForm.Field>
+                                                    )
+                                                }}
+                                            </ReactFinalForm.Field>
                                         </Box>
 
-                                        <Box style={{ marginTop: '40px' }}>
+                                        <Box className="modal-summary">
                                             <ButtonStrip>
                                                 <Button
                                                     icon={<IconArrowLeft24 />}
@@ -3441,8 +3084,8 @@ export function InspectionForm() {
                                             </ButtonStrip>
                                         </Box>
                                     </Box>
-                                                                </div>
-                                                    </div>
+                                </div>
+                            </div>
 
                             {/* ========== STEP 4: Action Points & Signatures ========== */}
                             <div
@@ -3459,38 +3102,53 @@ export function InspectionForm() {
 
                                             {/* Full Summary Section */}
                                             <Box
-                                                        style={{
+                                                style={{
                                                     marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
-                                                        }}
-                                                    >
+                                                }}
+                                            >
                                                 <InspectionSummary
-                                                    schoolName={values.schoolName}
-                                                    inspectorName={values.inspectorName}
+                                                    schoolName={
+                                                        values.schoolName
+                                                    }
+                                                    inspectorName={
+                                                        values.inspectorName
+                                                    }
                                                     visitDate={values.visitDate}
-                                                    numberOfClassrooms={values.numberOfClassrooms}
-                                                    numberOfMaleStudents={values.numberOfMaleStudents}
-                                                    numberOfFemaleStudents={values.numberOfFemaleStudents}
-                                                    numberOfMaleTeachers={values.numberOfMaleTeachers}
-                                                    numberOfFemaleTeachers={values.numberOfFemaleTeachers}
+                                                    numberOfClassrooms={
+                                                        values.numberOfClassrooms
+                                                    }
+                                                    numberOfMaleStudents={
+                                                        values.numberOfMaleStudents
+                                                    }
+                                                    numberOfFemaleStudents={
+                                                        values.numberOfFemaleStudents
+                                                    }
+                                                    numberOfMaleTeachers={
+                                                        values.numberOfMaleTeachers
+                                                    }
+                                                    numberOfFemaleTeachers={
+                                                        values.numberOfFemaleTeachers
+                                                    }
                                                     grades={grades}
                                                     gradeOptions={gradeOptions}
-                                                    courseOptions={courseOptions}
+                                                    courseOptions={
+                                                        courseOptions
+                                                    }
                                                 />
                                             </Box>
 
                                             {/* Action Points Summary (Read-only) */}
                                             <Box
-                                                                    style={{
+                                                style={{
                                                     marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
-                                                                    }}
-                                                                >
-                                               
+                                                }}
+                                            >
                                                 {actionPoints.length === 0 ? (
                                                     <p
                                                         style={{
@@ -3502,15 +3160,13 @@ export function InspectionForm() {
                                                     </p>
                                                 ) : (
                                                     <>
-                                                       
-                                                                  
                                                         {actionPoints.filter(
                                                             (ap) =>
                                                                 ap &&
                                                                 ap.confirmed
                                                         ).length > 0 && (
-                                                    <div
-                                                        style={{
+                                                            <div
+                                                                style={{
                                                                     marginTop:
                                                                         '16px',
                                                                 }}
@@ -3581,14 +3237,15 @@ export function InspectionForm() {
 
                                                                                 const statusLabel =
                                                                                     actionPointStatusLabels[
-                                                                                        ap.status
+                                                                                        ap
+                                                                                            .status
                                                                                     ] ||
                                                                                     actionPointStatusLabels[
                                                                                         String(
                                                                                             ap.status
                                                                                         )
-                                                                        ] ||
-                                                                            ap.status ||
+                                                                                    ] ||
+                                                                                    ap.status ||
                                                                                     '—'
 
                                                                                 return (
@@ -3604,7 +3261,9 @@ export function InspectionForm() {
                                                                                                 <span
                                                                                                     className={`status-badge ${statusBadgeClass}`}
                                                                                                 >
-                                                                                                    {statusLabel}
+                                                                                                    {
+                                                                                                        statusLabel
+                                                                                                    }
                                                                                                 </span>
                                                                                             </Box>
                                                                                             <Box className="action-point-tile-description">
@@ -3612,38 +3271,52 @@ export function InspectionForm() {
                                                                                                     'No description'}
                                                                                             </Box>
                                                                                             {ap.comment && (
-                                                                                                <Box style={{ 
-                                                                                                    marginTop: '8px', 
-                                                                                                    padding: '8px', 
-                                                                                                    backgroundColor: '#f3f4f6', 
-                                                                                                    borderRadius: '4px',
-                                                                                                    fontSize: '0.875rem',
-                                                                                                    color: '#4b5563',
-                                                                                                    fontStyle: 'italic'
-                                                                                                }}>
-                                                                                                    <strong>Comment:</strong> {ap.comment}
+                                                                                                <Box
+                                                                                                    style={{
+                                                                                                        marginTop:
+                                                                                                            '8px',
+                                                                                                        padding:
+                                                                                                            '8px',
+                                                                                                        backgroundColor:
+                                                                                                            '#f3f4f6',
+                                                                                                        borderRadius:
+                                                                                                            '4px',
+                                                                                                        fontSize:
+                                                                                                            '0.875rem',
+                                                                                                        color: '#4b5563',
+                                                                                                        fontStyle:
+                                                                                                            'italic',
+                                                                                                    }}
+                                                                                                >
+                                                                                                    <strong>
+                                                                                                        Comment:
+                                                                                                    </strong>{' '}
+                                                                                                    {
+                                                                                                        ap.comment
+                                                                                                    }
                                                                                                 </Box>
                                                                                             )}
                                                                                             {ap.dueDate && (
                                                                                                 <Box className="action-point-tile-footer">
                                                                                                     <span className="action-point-due-date-label">
-                                                                                                        Due Date:
+                                                                                                        Due
+                                                                                                        Date:
                                                                                                     </span>
                                                                                                     <span className="action-point-due-date-value">
-                                                                        {normalizeDateValue(
-                                                                            ap.dueDate
+                                                                                                        {normalizeDateValue(
+                                                                                                            ap.dueDate
                                                                                                         )}
                                                                                                     </span>
                                                                                                 </Box>
                                                                                             )}
                                                                                         </Box>
                                                                                     </Card>
-                                                                            )
-                                                                        }
+                                                                                )
+                                                                            }
                                                                         )}
                                                                 </Box>
-                                                    </div>
-                                                )}
+                                                            </div>
+                                                        )}
                                                     </>
                                                 )}
                                             </Box>
@@ -3675,7 +3348,9 @@ export function InspectionForm() {
                                                         <ReactFinalForm.Field
                                                             name="inspectorSignature"
                                                             label="Inspector Signature"
-                                                            component={InputFieldFF}
+                                                            component={
+                                                                InputFieldFF
+                                                            }
                                                             placeholder="Enter inspector name"
                                                             validate={hasValue}
                                                         />
@@ -3684,7 +3359,9 @@ export function InspectionForm() {
                                                         <ReactFinalForm.Field
                                                             name="facilityRepresentativeSignature"
                                                             label="Facility Representative Signature"
-                                                            component={InputFieldFF}
+                                                            component={
+                                                                InputFieldFF
+                                                            }
                                                             placeholder="Enter facility representative name"
                                                             validate={hasValue}
                                                         />

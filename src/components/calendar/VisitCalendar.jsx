@@ -13,6 +13,7 @@ import {
     ModalTitle,
     NoticeBox,
 } from '@dhis2/ui'
+import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     INSPECTION_PROGRAM_UID,
@@ -26,32 +27,12 @@ import {
     scheduleTrackerVisit,
     userQuery,
 } from '../../api/tracker.js'
+import { normalizeEvents } from '../../utils/validation.js'
 import SchoolSelector from '../school/SchoolSelector.jsx'
 import './VisitCalendar.css'
 
 const TRACKER_SCHEDULED_EVENT_FIELDS =
     'event,orgUnit,scheduledAt,status,enrollment,trackedEntity,assignedUser[uid,displayName]'
-
-const normalizeEvents = (raw) => {
-    if (!raw) {
-        return []
-    }
-
-    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
-    if (Array.isArray(candidates)) {
-        return candidates
-    }
-    if (Array.isArray(candidates?.events)) {
-        return candidates.events
-    }
-    if (Array.isArray(candidates?.instances)) {
-        return candidates.instances
-    }
-    if (Array.isArray(candidates?.items)) {
-        return candidates.items
-    }
-    return []
-}
 
 const allScheduledVisitsQuery = {
     events: {
@@ -490,25 +471,14 @@ export function VisitCalendar({ onAddVisit, isEmbedded }) {
 
     const content = (
         <>
-            <Box
-                style={{
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: isEmbedded ? 0 : 'clamp(0.25rem, 1vw, 1rem)',
-                }}
-            >
-            {!isEmbedded && (
-                <h2
-                    style={{
-                        fontSize: 'clamp(1rem, 2.5vw, 1.5rem)',
-                        marginBottom: 'clamp(8px, 1.5vw, 16px)',
-                    }}
-                >
-                    Scheduled Visits Calendar
-                </h2>
-            )}
+            <Box className={`calendar-header ${isEmbedded ? 'embedded' : ''}`}>
+                {!isEmbedded && (
+                    <h2 className="calendar-title">
+                        Scheduled Visits Calendar
+                    </h2>
+                )}
 
-            <div className="calendar-wrapper">
+                <div className="calendar-wrapper">
                     <div className="planner-calendar-controls">
                         <strong className="pc-month-label">
                             {(() => {
@@ -889,20 +859,10 @@ export function VisitCalendar({ onAddVisit, isEmbedded }) {
         return content
     }
 
-    return (
-        <Card
-            style={{
-                width: '100%',
-                maxWidth: '100%',
-                boxSizing: 'border-box',
-                overflow: 'visible',
-                margin: 0,
-                padding: 'clamp(1rem, 2vw, 2rem)',
-                borderRadius: '12px',
-                background: '#ffffff',
-            }}
-        >
-            {content}
-        </Card>
-    )
+    return <Card className="calendar-card">{content}</Card>
+}
+
+VisitCalendar.propTypes = {
+    isEmbedded: PropTypes.bool,
+    onAddVisit: PropTypes.func,
 }

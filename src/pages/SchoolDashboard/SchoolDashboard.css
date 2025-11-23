@@ -32,7 +32,7 @@
     flex: 2;
     max-block-size: 70vh;
     overflow-y: auto;
-    border: 1px solid #e0e0e0;
+    border: 1px solid #d5dde5; /* grey400 - icons, states */
     border-radius: 6px;
     background: #fff;
     transition: box-shadow 0.2s ease;
@@ -47,8 +47,8 @@
 .details-panel {
     flex: 1;
     min-inline-size: 300px;
-    background: #fafbfc;
-    border-inline-start: 1px solid #ddd;
+    background: #fbfcfd; /* grey050 - backgrounds */
+    border-inline-start: 1px solid #d5dde5; /* grey400 - icons, states */
     border-radius: 6px;
     transition: all 0.3s ease;
     padding: 12px;
@@ -56,7 +56,7 @@
     max-block-size: 70vh; /* ✅ same as table-card height */
     overflow-y: auto; /* ✅ make scrollable */
     scrollbar-width: thin; /* modern browsers */
-    scrollbar-color: #ccc #f4f4f4;
+    scrollbar-color: #a0adba #f3f5f7; /* grey500 grey200 */
 }
 
 .details-panel::-webkit-scrollbar {
@@ -64,7 +64,7 @@
 }
 
 .details-panel::-webkit-scrollbar-thumb {
-    background-color: #bbb;
+    background-color: #a0adba; /* grey500 - icons, states */
     border-radius: 4px;
 }
 
@@ -75,17 +75,17 @@
 }
 
 .clickable-row:hover {
-    background: #f4f6fa;
+    background: #f3f5f7; /* grey200 - backgrounds */
 }
 
 .clickable-row.active {
-    background: #e8f0fe;
-    border-inline-start: 3px solid #1976d2;
+    background: #e3f2fd; /* blue100 - backgrounds, selected/active */
+    border-inline-start: 3px solid #147cd7; /* blue600 - primary actions */
 }
 
 /* === TEXT HELPERS === */
 .muted {
-    color: #666;
+    color: #6c7787; /* grey600 - icons, states */
     font-size: 14px;
 }
 
@@ -94,7 +94,7 @@
     font-size: 1rem !important; /* slightly larger (default ~0.875rem) */
     font-weight: 600 !important; /* bold for better hierarchy */
     margin-block-end: 0.5rem !important; /* extra space below label */
-    color: #333 !important; /* DHIS2-compatible dark gray */
+    color: #212934 !important; /* grey900 - text, information */
 }
 .cluster-container {
     margin-inline-start: 10px !important;
@@ -125,10 +125,10 @@
     position: sticky;
     inset-block-start: 0;
     z-index: 5;
-    background-color: #f1f5f9; /* soft gray background */
-    color: #111827; /* dark readable text */
+    background-color: #f3f5f7; /* grey200 - backgrounds */
+    color: #212934; /* grey900 - text, information */
     font-weight: 600;
-    border-block-end: 2px solid #d1d5db; /* subtle divider line */
+    border-block-end: 2px solid #d5dde5; /* grey400 - icons, states */
 }
 
 /* Dashboard page title */

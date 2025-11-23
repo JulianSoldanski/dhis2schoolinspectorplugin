@@ -102,3 +102,30 @@ export function normalizeDateValue(value) {
     }
     return String(value)
 }
+
+/**
+ * Normalizes events from Tracker API responses
+ * Handles various response formats from DHIS2 Tracker API
+ * @param {any} raw - Raw API response
+ * @returns {Array} - Normalized array of events
+ */
+export function normalizeEvents(raw) {
+    if (!raw) {
+        return []
+    }
+
+    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
+    if (Array.isArray(candidates)) {
+        return candidates
+    }
+    if (Array.isArray(candidates?.events)) {
+        return candidates.events
+    }
+    if (Array.isArray(candidates?.instances)) {
+        return candidates.instances
+    }
+    if (Array.isArray(candidates?.items)) {
+        return candidates.items
+    }
+    return []
+}

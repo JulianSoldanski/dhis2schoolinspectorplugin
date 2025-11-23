@@ -8,6 +8,7 @@ import {
     SingleSelectField,
     SingleSelectOption,
 } from '@dhis2/ui'
+import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
     PERFORMANCE_ELEMENT_UID,
@@ -23,30 +24,14 @@ import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper
 import { ClusterTable } from '../../components/school/ClusterTable.jsx'
 import { SchoolDetails } from '../../components/school/SchoolDetails.jsx'
 import { calculatePerformanceScore } from '../../utils/performance.js'
+import { normalizeEvents } from '../../utils/validation.js'
 import './SchoolDashboard.css'
 
-const normalizeEvents = (raw) => {
-    if (!raw) {
-        return []
-    }
-
-    const candidates = raw.events ?? raw.instances ?? raw.items ?? raw
-    if (Array.isArray(candidates)) {
-        return candidates
-    }
-    if (Array.isArray(candidates?.events)) {
-        return candidates.events
-    }
-    if (Array.isArray(candidates?.instances)) {
-        return candidates.instances
-    }
-    if (Array.isArray(candidates?.items)) {
-        return candidates.items
-    }
-    return []
-}
-
-export function SchoolDashboard({ preSelectedDate, onSchoolSelected, isEmbedded }) {
+export function SchoolDashboard({
+    isEmbedded = false,
+    onSchoolSelected,
+    preSelectedDate,
+}) {
     const dataEngine = useDataEngine()
 
     const {
@@ -398,80 +383,76 @@ export function SchoolDashboard({ preSelectedDate, onSchoolSelected, isEmbedded 
                 <h2 className="dashboard-page-title">School Dashboard</h2>
             )}
             <div className="dashboard-toolbar">
-                            <div className="search-field">
-                                <InputField
-                                    label="Search Schools"
-                                    placeholder="Type school name to search..."
-                                    dense
-                                    value={searchQuery}
-                                    onChange={({ value }) =>
-                                        setSearchQuery(value)
-                                    }
-                                    clearable
-                                />
-                            </div>
-                            <div className="cluster-field">
-                                <SingleSelectField
-                                    label="Select Cluster from Region 1"
-                                    dense
-                                    selected={selectedCluster}
-                                    onChange={({ selected }) => {
-                                        setSelectedCluster(selected)
-                                        setSelectedSchool(null)
-                                    }}
-                                >
-                                    <SingleSelectOption
-                                        key="all"
-                                        value="all"
-                                        label="All Clusters"
-                                    />
-                                    {clusters.map((cluster) => (
-                                        <SingleSelectOption
-                                            key={cluster.id}
-                                            value={cluster.id}
-                                            label={cluster.name}
-                                        />
-                                    ))}
-                                </SingleSelectField>
-                            </div>
-                        </div>
+                <div className="search-field">
+                    <InputField
+                        label="Search Schools"
+                        placeholder="Type school name to search..."
+                        dense
+                        value={searchQuery}
+                        onChange={({ value }) => setSearchQuery(value)}
+                        clearable
+                    />
+                </div>
+                <div className="cluster-field">
+                    <SingleSelectField
+                        label="Select Cluster from Region 1"
+                        dense
+                        selected={selectedCluster}
+                        onChange={({ selected }) => {
+                            setSelectedCluster(selected)
+                            setSelectedSchool(null)
+                        }}
+                    >
+                        <SingleSelectOption
+                            key="all"
+                            value="all"
+                            label="All Clusters"
+                        />
+                        {clusters.map((cluster) => (
+                            <SingleSelectOption
+                                key={cluster.id}
+                                value={cluster.id}
+                                label={cluster.name}
+                            />
+                        ))}
+                    </SingleSelectField>
+                </div>
+            </div>
 
-                        <Divider className="divider-margin" />
+            <Divider className="divider-margin" />
 
-                        {!selectedCluster ? (
-                            <NoticeBox>
-                                Please select a cluster to view schools.
-                            </NoticeBox>
-                        ) : (
-                            <Box className="dashboard-content">
-                                <ClusterTable
-                                    filteredSchools={schoolsWithVisits}
-                                    selectedSchool={selectedSchool}
-                                    setSelectedSchool={setSelectedSchool}
-                                />
+            {!selectedCluster ? (
+                <NoticeBox>Please select a cluster to view schools.</NoticeBox>
+            ) : (
+                <Box className="dashboard-content">
+                    <ClusterTable
+                        filteredSchools={schoolsWithVisits}
+                        selectedSchool={selectedSchool}
+                        setSelectedSchool={setSelectedSchool}
+                    />
 
-                                {selectedSchool && (
-                                    <SchoolDetails
-                                        key={`${selectedSchool.id}-${scheduledEvents.length}`}
-                                        selectedSchool={selectedSchool}
-                                        setSelectedSchool={(school) => {
-                                            setSelectedSchool(school)
-                                            if (onSchoolSelected && school) {
-                                                onSchoolSelected()
-                                            }
-                                        }}
-                                        scheduleVisit={scheduleVisit}
-                                        scheduling={scheduling}
-                                        scheduleError={scheduleError}
-                                        refetch={refreshScheduledData}
-                                        scheduledEvents={scheduledEvents}
-                                        currentUserId={currentUserId}
-                                        preSelectedDate={preSelectedDate}
-                                    />
-                                )}
-                            </Box>
-                        )}
-                    </Box>
+                    {selectedSchool && (
+                        <SchoolDetails
+                            key={`${selectedSchool.id}-${scheduledEvents.length}`}
+                            selectedSchool={selectedSchool}
+                            setSelectedSchool={(school) => {
+                                setSelectedSchool(school)
+                                if (onSchoolSelected && school) {
+                                    onSchoolSelected()
+                                }
+                            }}
+                            scheduleVisit={scheduleVisit}
+                            scheduling={scheduling}
+                            scheduleError={scheduleError}
+                            refetch={refreshScheduledData}
+                            scheduledEvents={scheduledEvents}
+                            currentUserId={currentUserId}
+                            preSelectedDate={preSelectedDate}
+                        />
+                    )}
+                </Box>
+            )}
+        </Box>
     )
 
     return (
@@ -482,14 +463,14 @@ export function SchoolDashboard({ preSelectedDate, onSchoolSelected, isEmbedded 
             errorTitle="Error loading dashboard data"
         >
             <Box className="content-panel">
-                {isEmbedded ? (
-                    content
-                ) : (
-                    <Card>
-                        {content}
-                    </Card>
-                )}
+                {isEmbedded ? content : <Card>{content}</Card>}
             </Box>
         </LoadingErrorWrapper>
     )
+}
+
+SchoolDashboard.propTypes = {
+    isEmbedded: PropTypes.bool,
+    preSelectedDate: PropTypes.string,
+    onSchoolSelected: PropTypes.func,
 }

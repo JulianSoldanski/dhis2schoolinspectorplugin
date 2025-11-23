@@ -214,7 +214,13 @@ export async function createTrackedEntityInstance(
  */
 export const createEnrollment = async (
     engine,
-    { trackedEntity, orgUnit, enrollmentDate, incidentDate, program = INSPECTION_PROGRAM_UID }
+    {
+        trackedEntity,
+        orgUnit,
+        enrollmentDate,
+        incidentDate,
+        program = INSPECTION_PROGRAM_UID,
+    }
 ) => {
     if (!trackedEntity) {
         throw new Error('Missing trackedEntity for enrollment creation')
@@ -502,7 +508,7 @@ export const ensureTrackerContext = async (
     let trackedEntityInstanceId = existingTrackedEntityInstance || null
     let existingTei = null
 
-    // 1️⃣ Find existing TEI by school identifier
+    // Find existing TEI by school identifier
     if (!trackedEntityInstanceId && schoolIdentifier) {
         existingTei = await findTrackedEntityInstance(engine, {
             attributeId: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
@@ -511,7 +517,7 @@ export const ensureTrackerContext = async (
         trackedEntityInstanceId = existingTei?.trackedEntity
     }
 
-    // 2️⃣ Create TEI if not found
+    // Create TEI if not found
     if (!trackedEntityInstanceId) {
         const attributes = buildTrackedEntityAttributes({
             schoolId: schoolIdentifier,
@@ -524,7 +530,7 @@ export const ensureTrackerContext = async (
         })
     }
 
-    // 3️⃣ Complete any active enrollments for this TEI in this program
+    // Complete any active enrollments for this TEI in this program
     if (trackedEntityInstanceId) {
         try {
             const enrollmentsRes = await engine.query({
@@ -598,7 +604,7 @@ export const ensureTrackerContext = async (
         }
     }
 
-    // 4️⃣ Always create a new enrollment
+    // Always create a new enrollment
     const enrollmentId = await createEnrollment(engine, {
         trackedEntity: trackedEntityInstanceId,
         orgUnit,

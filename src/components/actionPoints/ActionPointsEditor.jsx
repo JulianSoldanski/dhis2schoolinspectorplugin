@@ -1,4 +1,3 @@
-import React from 'react'
 import {
     InputField,
     TextAreaField,
@@ -10,17 +9,20 @@ import {
     IconDelete24,
     IconAdd24,
 } from '@dhis2/ui'
+import PropTypes from 'prop-types'
+import React from 'react'
 import { normalizeDateValue } from '../../utils/validation.js'
+import './ActionPointsEditor.css'
+
+const EMPTY_ARRAY = []
 
 export default function ActionPointsEditor({
-    actionPoints = [],
+    actionPoints = EMPTY_ARRAY,
     onAdd,
     onUpdate,
     onRemove,
-    statusOptions = [],
+    statusOptions = EMPTY_ARRAY,
 }) {
-    const defaultStatus = statusOptions.length > 0 ? statusOptions[0].value : 'PENDING'
-
     return (
         <div className="action-points-box">
             {actionPoints.length === 0 ? (
@@ -32,16 +34,7 @@ export default function ActionPointsEditor({
                     const inputDate = normalizeDateValue(ap.dueDate)
                     const key = ap.id || `${index}-${ap.description || ''}`
                     return (
-                        <div
-                            key={key}
-                            style={{
-                                border: '1px solid #e5e7eb',
-                                borderRadius: 8,
-                                padding: 16,
-                                marginBottom: 16,
-                                background: '#f9fafb',
-                            }}
-                        >
+                        <div key={key} className="action-point-item">
                             <InputField
                                 label="Description"
                                 value={ap.description || ''}
@@ -50,7 +43,7 @@ export default function ActionPointsEditor({
                                 }
                                 placeholder="Describe the action to take"
                             />
-                            <div style={{ marginTop: 12 }}>
+                            <div className="action-point-comment-field">
                                 <TextAreaField
                                     label="Comment"
                                     value={ap.comment || ''}
@@ -61,50 +54,36 @@ export default function ActionPointsEditor({
                                     rows={3}
                                 />
                             </div>
-                            <div
-                                style={{
-                                    marginTop: 12,
-                                    marginBottom: 12,
-                                    display: 'flex',
-                                    gap: '16px',
-                                    alignItems: 'flex-start',
-                                }}
-                            >
-                                <div style={{ flex: 1 }}>
-                                    <label
-                                        style={{
-                                            display: 'block',
-                                            marginBottom: '4px',
-                                            fontSize: '14px',
-                                            fontWeight: 500,
-                                        }}
-                                    >
+                            <div className="action-point-fields-row">
+                                <div className="action-point-field">
+                                    <label className="action-point-date-label">
                                         Due Date
                                     </label>
                                     <input
                                         type="date"
                                         value={inputDate || ''}
                                         onChange={(e) =>
-                                            onUpdate(index, 'dueDate', e.target.value)
+                                            onUpdate(
+                                                index,
+                                                'dueDate',
+                                                e.target.value
+                                            )
                                         }
-                                        style={{
-                                            width: '100%',
-                                            padding: '8px',
-                                            fontSize: '14px',
-                                            border: '1px solid #ccc',
-                                            borderRadius: '4px',
-                                        }}
+                                        className="action-point-date-input"
                                     />
                                 </div>
-                                <div style={{ flex: 1 }}>
+                                <div className="action-point-field">
                                     <SingleSelectField
                                         label="Status"
                                         selected={(() => {
                                             // If status exists and matches an option, use it
                                             if (ap.status) {
-                                                const matchingOption = statusOptions.find(
-                                                    (opt) => opt.value === ap.status
-                                                )
+                                                const matchingOption =
+                                                    statusOptions.find(
+                                                        (opt) =>
+                                                            opt.value ===
+                                                            ap.status
+                                                    )
                                                 if (matchingOption) {
                                                     return ap.status
                                                 }
@@ -128,15 +107,7 @@ export default function ActionPointsEditor({
                                     </SingleSelectField>
                                 </div>
                             </div>
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    justifyContent: 'flex-end',
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                    gap: 12,
-                                }}
-                            >
+                            <div className="action-point-actions">
                                 <Checkbox
                                     label="Confirmed with school"
                                     checked={Boolean(ap.confirmed)}
@@ -157,12 +128,8 @@ export default function ActionPointsEditor({
                     )
                 })
             )}
-            <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
-                <Button
-                    small
-                    icon={<IconAdd24 />}
-                    onClick={onAdd}
-                >
+            <div className="action-points-add-button">
+                <Button small icon={<IconAdd24 />} onClick={onAdd}>
                     Add Action Point
                 </Button>
             </div>
@@ -170,3 +137,10 @@ export default function ActionPointsEditor({
     )
 }
 
+ActionPointsEditor.propTypes = {
+    onAdd: PropTypes.func.isRequired,
+    onRemove: PropTypes.func.isRequired,
+    onUpdate: PropTypes.func.isRequired,
+    actionPoints: PropTypes.array,
+    statusOptions: PropTypes.array,
+}

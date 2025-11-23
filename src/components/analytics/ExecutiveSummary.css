@@ -3,7 +3,7 @@
     flex-direction: column;
     gap: 1.5rem; /*  add space between sections */
     padding: 1.5rem; /*  add margin inside the container */
-    background: #f9f9f9; /* optional: light background for contrast */
+    background: #fbfcfd; /* grey050 - backgrounds */
     border-radius: 8px; /* optional: smooth outer edges */
 }
 
@@ -81,12 +81,12 @@
 }
 
 .icon.success {
-    color: green;
+    color: #43a047; /* green500 - positive feedback, success */
 }
 
 .icon.warning {
-    color: orange;
+    color: #ff9302; /* yellow500 - warning */
 }
 .icon.danger {
-    color: red;
+    color: #d32f2f; /* red500 - danger, error */
 }
