@@ -1873,15 +1873,20 @@ export function InspectionForm() {
                                 value: ap.comment,
                             })
                         }
+                        
+                        await createTrackerEvent(
+                            dataEngine,
+                            {
+                                enrollment: apEnrollmentId,
+                                program: ACTION_POINT_PROGRAM_UID,
+                                programStage: ACTION_POINT_PROGRAM_STAGE_UID,
+                                orgUnit: values.orgUnit,
+                                eventDate: occurredAt,
+                                status: 'ACTIVE',
+                                dataValues: eventDataValues,
+                            }
+                        )
 
-                        await createTrackerEvent(dataEngine, {
-                            enrollment: apEnrollmentId,
-                            program: ACTION_POINT_PROGRAM_UID,
-                            programStage: ACTION_POINT_PROGRAM_STAGE_UID,
-                            orgUnit: values.orgUnit,
-                            eventDate: occurredAt,
-                            dataValues: eventDataValues,
-                        })
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
@@ -1930,10 +1935,40 @@ export function InspectionForm() {
 
                     updateAlert.show()
                 } catch (err) {
-                    console.error('Error updating inspection event:', err)
-                    throw new Error(
-                        `Failed to update inspection event: ${err.message}`
-                    )
+                    // If event is already deleted (E1082), try to create a new one instead
+                    if (
+                        err.message?.includes('already deleted') ||
+                        err.message?.includes('E1082')
+                    ) {
+                        console.warn(
+                            'Scheduled event was deleted, creating new event instead.'
+                        )
+                        try {
+                            await createTrackerEvent(dataEngine, {
+                                enrollment: enrollmentId,
+                                trackedEntity: trackedEntityInstanceId,
+                                orgUnit: values.orgUnit,
+                                programStage: inspectionStageId,
+                                eventDate: occurredAt,
+                                status: 'COMPLETED',
+                                dataValues: baseValues,
+                            })
+                            successAlert.show()
+                        } catch (createErr) {
+                            console.error(
+                                'Error creating fallback inspection event:',
+                                createErr
+                            )
+                            throw new Error(
+                                `Failed to create inspection event: ${createErr.message}`
+                            )
+                        }
+                    } else {
+                        console.error('Error updating inspection event:', err)
+                        throw new Error(
+                            `Failed to update inspection event: ${err.message}`
+                        )
+                    }
                 }
             } else {
                 try {

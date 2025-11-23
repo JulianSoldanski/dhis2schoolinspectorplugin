@@ -84,7 +84,7 @@ const ACTION_POINT_COMMENT_DATA_ELEMENT = 'NOmjp5wWf38' // Follow up comment dat
 // === Legacy Action Point Data Element Codes (for backward compatibility) ===
 const ACTION_POINT_DATA_ELEMENT_CODES = {
     description: 'NOmjp5wWf38',
-    status: 'aQjcRk6rtKD',
+    status: 'z5LD1HeHqyW',
     dueDate: 'tCiyc157hqE',
 }
 
@@ -185,7 +185,31 @@ export function SchoolDetails({
 
     // Extract status options from action point program metadata
     const actionPointStatusOptions = useMemo(() => {
-        // First try to get from action point program metadata
+        // 1. Try to get from action point program STAGE data element
+        if (actionPointProgramMetadata?.programStages) {
+            const stage = actionPointProgramMetadata.programStages.find((s) =>
+                s.programStageDataElements?.some(
+                    (pde) =>
+                        pde.dataElement?.id === ACTION_POINT_STATUS_DATA_ELEMENT
+                )
+            )
+            const pde = stage?.programStageDataElements?.find(
+                (pde) =>
+                    pde.dataElement?.id === ACTION_POINT_STATUS_DATA_ELEMENT
+            )
+            const options = pde?.dataElement?.optionSet?.options
+
+            if (options && options.length > 0) {
+                return options.map((opt) => ({
+                    value: opt.code || opt.id,
+                    label: opt.displayName || opt.name || opt.code || opt.id,
+                    id: opt.id,
+                    code: opt.code,
+                }))
+            }
+        }
+
+        // 2. Fallback to program tracked entity attributes (Legacy)
         if (actionPointProgramMetadata?.programTrackedEntityAttributes) {
             const statusAttribute =
                 actionPointProgramMetadata.programTrackedEntityAttributes.find(

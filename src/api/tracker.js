@@ -852,7 +852,7 @@ export const actionPointProgramMetadataQuery = {
     program: {
         resource: 'programs/GrG8mVORNbt',
         params: {
-            fields: 'id,displayName,trackedEntityType[id],programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName,optionSet[id,options[id,code,displayName]]]],programStages[id,displayName,programStageDataElements[dataElement[id,code,displayName]]]',
+            fields: 'id,displayName,trackedEntityType[id],programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName,optionSet[id,options[id,code,displayName]]]],programStages[id,displayName,programStageDataElements[dataElement[id,code,displayName,optionSet[id,options[id,code,displayName]]]]]',
         },
     },
 }
