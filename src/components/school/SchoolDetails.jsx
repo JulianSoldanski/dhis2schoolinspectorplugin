@@ -166,6 +166,7 @@ export function SchoolDetails({
     refetch,
     scheduledEvents,
     currentUserId,
+    preSelectedDate,
 }) {
     // Fetch program metadata to get action point status options
     const { data: programMetadataData } = useDataQuery(
@@ -525,6 +526,13 @@ export function SchoolDetails({
     const [analyticsModalOpen, setAnalyticsModalOpen] = useState(false)
     const [activeTab, setActiveTab] = useState('summary')
     const [parsedInspectionData, setParsedInspectionData] = useState(null)
+
+    // Set pre-selected date when available and school is selected
+    useEffect(() => {
+        if (preSelectedDate && selectedSchool && !nextVisitDate) {
+            setNextVisitDate(preSelectedDate)
+        }
+    }, [preSelectedDate, selectedSchool, nextVisitDate])
 
     // Fetch analytics data when modal opens
     const {

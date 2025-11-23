@@ -67,7 +67,7 @@ const allScheduledVisitsQuery = {
     },
 }
 
-export function VisitCalendar() {
+export function VisitCalendar({ onAddVisit }) {
     const dataEngine = useDataEngine()
 
     // Setup alerts (all auto-dismiss after 5 seconds)
@@ -496,13 +496,15 @@ export function VisitCalendar() {
                 boxSizing: 'border-box',
                 overflow: 'visible',
                 margin: 0,
+                padding: 'clamp(1rem, 2vw, 2rem)',
+                borderRadius: '12px',
+                background: '#ffffff',
             }}
         >
             <Box
                 style={{
                     width: '100%',
                     boxSizing: 'border-box',
-                    padding: 'clamp(0.25rem, 1vw, 1rem)',
                 }}
             >
                 <h2
@@ -701,7 +703,11 @@ export function VisitCalendar() {
                                 primary
                                 onClick={() => {
                                     setDayVisitsModalOpen(false)
-                                    setScheduleModalOpen(true)
+                                    if (onAddVisit && selectedDate) {
+                                        onAddVisit(selectedDate)
+                                    } else {
+                                        setScheduleModalOpen(true)
+                                    }
                                 }}
                             >
                                 Add Visit

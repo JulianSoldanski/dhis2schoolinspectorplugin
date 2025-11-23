@@ -14,9 +14,9 @@
     justify-content: space-between;
     align-items: center;
     margin-block-end: clamp(8px, 1.5vw, 20px);
-    padding: clamp(6px, 1.2vw, 16px);
+    padding: clamp(12px, 1.5vw, 20px);
     background: #f8f9fa;
-    border-radius: clamp(4px, 0.8vw, 8px);
+    border-radius: clamp(8px, 1.2vw, 12px);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
     inline-size: 100%;
     box-sizing: border-box;
@@ -49,7 +49,7 @@
     gap: clamp(0.5px, 0.15vw, 2px);
     background: #e5e7eb;
     border: 1px solid #d1d5db;
-    border-radius: clamp(6px, 1vw, 12px);
+    border-radius: clamp(8px, 1.2vw, 16px);
     overflow: visible;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
     padding: clamp(0.5px, 0.15vw, 2px);
@@ -84,11 +84,11 @@
 .pc-weekday {
     text-align: center;
     font-weight: 600;
-    padding: clamp(6px, 1vw, 12px) 0;
+    padding: clamp(8px, 1.2vw, 14px) 0;
     color: #374151;
     background: #f9fafb;
     border: none;
-    border-radius: clamp(4px, 0.5vw, 6px);
+    border-radius: clamp(6px, 0.8vw, 10px);
     font-size: clamp(8px, 1vw, 12px);
     text-transform: uppercase;
     letter-spacing: 0.5px;
@@ -97,7 +97,7 @@
 .pc-cell {
     background: #ffffff;
     border: none;
-    border-radius: 6px;
+    border-radius: clamp(4px, 0.6vw, 8px);
     min-inline-size: 0;
     overflow: visible;
 }

@@ -1,5 +1,5 @@
 import { useDataQuery } from '@dhis2/app-runtime'
-import { Box, Button, Card, NoticeBox, IconArrowRight24 } from '@dhis2/ui'
+import { Box, Button, Card, NoticeBox, IconArrowRight24, SegmentedControl } from '@dhis2/ui'
 import React, { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -9,6 +9,7 @@ import {
 } from '../../api/tracker.js'
 import { VisitCalendar } from '../../components/calendar/VisitCalendar.jsx'
 import DashboardCard from '../../components/layout/DashboardCard.jsx'
+import { SchoolDashboard } from '../SchoolDashboard/SchoolDashboard.jsx'
 import './Home.css'
 
 export function Home() {
@@ -30,6 +31,8 @@ export function Home() {
     })
 
     const [todayScheduledVisits, setTodayScheduledVisits] = useState([])
+    const [viewMode, setViewMode] = useState('calendar') // 'calendar' or 'dashboard'
+    const [preSelectedDate, setPreSelectedDate] = useState(null) // Date pre-selected from calendar
 
     // Check for today's scheduled visits when user data is loaded
     useEffect(() => {
@@ -102,6 +105,12 @@ export function Home() {
         })
     }
 
+    const handleAddVisitFromCalendar = (date) => {
+        // Switch to dashboard view and set the pre-selected date
+        setPreSelectedDate(date)
+        setViewMode('dashboard')
+    }
+
     return (
         <Box className="home-outer-box">
             <Box className="home-inner-box">
@@ -161,31 +170,56 @@ export function Home() {
                     </Card>
                 )}
 
-                <div className="home-grid">
-                    <DashboardCard
-                        title="Inspection Form"
-                        description="Register school inspection data with DHIS2 event program"
-                        buttonLabel="Start Collection"
-                        onButtonClick={() => navigate('/inspection')}
-                    />
-
-                    <DashboardCard
-                        title="Plan School Visits"
-                        description="View schools needing inspection and plan your visits"
-                        buttonLabel="Plan Visits"
-                        onButtonClick={() => navigate('/planner')}
-                    />
-
-                    <DashboardCard
-                        title="Reviewing Analytics"
-                        description="View school analytics and performance metrics in the School Dashboard"
-                        buttonLabel="Open Dashboard"
-                        onButtonClick={() => navigate('/planner')}
-                    />
-                </div>
-
+               
                 <Box marginTop="2rem" className="home-calendar-container">
-                    <VisitCalendar />
+                    {viewMode === 'calendar' ? (
+                        <Card>
+                            <Box style={{ padding: '16px' }}>
+                                <div style={{ 
+                                    display: 'flex', 
+                                    justifyContent: 'space-between', 
+                                    alignItems: 'center',
+                                    marginBottom: '16px'
+                                }}>
+                                    <h3 style={{ margin: 0 }}>
+                                        Scheduled Visits Calendar
+                                    </h3>
+                                    <SegmentedControl
+                                        options={[
+                                            { label: 'Calendar', value: 'calendar' },
+                                            { label: 'Dashboard', value: 'dashboard' }
+                                        ]}
+                                        selected={viewMode}
+                                        onChange={({ value }) => setViewMode(value)}
+                                    />
+                                </div>
+                                <VisitCalendar onAddVisit={handleAddVisitFromCalendar} />
+                            </Box>
+                        </Card>
+                    ) : (
+                        <Box>
+                            <div style={{ 
+                                display: 'flex', 
+                                justifyContent: 'space-between', 
+                                alignItems: 'center',
+                                marginBottom: '16px',
+                                padding: '0 16px'
+                            }}>
+                                <h3 style={{ margin: 0 }}>
+                                    School Dashboard
+                                </h3>
+                                <SegmentedControl
+                                    options={[
+                                        { label: 'Calendar', value: 'calendar' },
+                                        { label: 'Dashboard', value: 'dashboard' }
+                                    ]}
+                                    selected={viewMode}
+                                    onChange={({ value }) => setViewMode(value)}
+                                />
+                            </div>
+                            <SchoolDashboard preSelectedDate={preSelectedDate} onSchoolSelected={() => setPreSelectedDate(null)} />
+                        </Box>
+                    )}
                 </Box>
             </Box>
         </Box>

@@ -46,7 +46,7 @@ const normalizeEvents = (raw) => {
     return []
 }
 
-export function SchoolDashboard() {
+export function SchoolDashboard({ preSelectedDate, onSchoolSelected }) {
     const dataEngine = useDataEngine()
 
     const {
@@ -462,13 +462,19 @@ export function SchoolDashboard() {
                                     <SchoolDetails
                                         key={`${selectedSchool.id}-${scheduledEvents.length}`}
                                         selectedSchool={selectedSchool}
-                                        setSelectedSchool={setSelectedSchool}
+                                        setSelectedSchool={(school) => {
+                                            setSelectedSchool(school)
+                                            if (onSchoolSelected && school) {
+                                                onSchoolSelected()
+                                            }
+                                        }}
                                         scheduleVisit={scheduleVisit}
                                         scheduling={scheduling}
                                         scheduleError={scheduleError}
                                         refetch={refreshScheduledData}
                                         scheduledEvents={scheduledEvents}
                                         currentUserId={currentUserId}
+                                        preSelectedDate={preSelectedDate}
                                     />
                                 )}
                             </Box>
