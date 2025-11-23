@@ -3028,7 +3028,6 @@ className="datainput-field"
                                                 }
                                             />
 
-                                            <hr className="section-divider" />
 
                                             {/* Action Points Section */}
                                             <h4 className="sub-header action-points-header">

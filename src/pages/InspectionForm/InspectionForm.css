@@ -428,6 +428,16 @@ textarea.form-control {
     margin: var(--spacers-dp8, 8px) 0; /* Using DHIS2 spacers constant */
 }
 
+/* Footer row for subjects section: Add Course button */
+.subjects-footer-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-block-start: var(--spacers-dp16, 16px);
+    margin-block-end: var(--spacers-dp8, 8px);
+    width: 100%;
+}
+
 /* Blue container for the entire textbooks section */
 .textbooks-box {
     background: #f5fbff; /* blue050 - backgrounds, tints */
