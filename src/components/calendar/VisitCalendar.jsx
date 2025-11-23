@@ -67,7 +67,7 @@ const allScheduledVisitsQuery = {
     },
 }
 
-export function VisitCalendar({ onAddVisit }) {
+export function VisitCalendar({ onAddVisit, isEmbedded }) {
     const dataEngine = useDataEngine()
 
     // Setup alerts (all auto-dismiss after 5 seconds)
@@ -488,25 +488,16 @@ export function VisitCalendar({ onAddVisit }) {
         return <NoticeBox error>Error loading calendar data</NoticeBox>
     }
 
-    return (
-        <Card
-            style={{
-                width: '100%',
-                maxWidth: '100%',
-                boxSizing: 'border-box',
-                overflow: 'visible',
-                margin: 0,
-                padding: 'clamp(1rem, 2vw, 2rem)',
-                borderRadius: '12px',
-                background: '#ffffff',
-            }}
-        >
+    const content = (
+        <>
             <Box
                 style={{
                     width: '100%',
                     boxSizing: 'border-box',
+                    padding: isEmbedded ? 0 : 'clamp(0.25rem, 1vw, 1rem)',
                 }}
             >
+            {!isEmbedded && (
                 <h2
                     style={{
                         fontSize: 'clamp(1rem, 2.5vw, 1.5rem)',
@@ -515,8 +506,9 @@ export function VisitCalendar({ onAddVisit }) {
                 >
                     Scheduled Visits Calendar
                 </h2>
+            )}
 
-                <div className="calendar-wrapper">
+            <div className="calendar-wrapper">
                     <div className="planner-calendar-controls">
                         <strong className="pc-month-label">
                             {(() => {
@@ -890,6 +882,27 @@ export function VisitCalendar({ onAddVisit }) {
                     </ModalActions>
                 </Modal>
             )}
+        </>
+    )
+
+    if (isEmbedded) {
+        return content
+    }
+
+    return (
+        <Card
+            style={{
+                width: '100%',
+                maxWidth: '100%',
+                boxSizing: 'border-box',
+                overflow: 'visible',
+                margin: 0,
+                padding: 'clamp(1rem, 2vw, 2rem)',
+                borderRadius: '12px',
+                background: '#ffffff',
+            }}
+        >
+            {content}
         </Card>
     )
 }

@@ -119,7 +119,9 @@
 .home-calendar-container {
     inline-size: 100%;
     max-inline-size: 100%;
+
     box-sizing: border-box;
     overflow-x: hidden;
     overflow-y: visible;
 }
+

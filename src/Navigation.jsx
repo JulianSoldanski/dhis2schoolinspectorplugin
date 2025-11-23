@@ -21,7 +21,7 @@ export function Navigation() {
         <div className="navigation-wrapper">
             <Menu>
                 <MenuItem
-                    label="School Dashboard"
+                    label="Plan Visits"
                     icon={<IconCalendar24 />}
                     active={isActive('/')}
                     onClick={() => navigate('/')}

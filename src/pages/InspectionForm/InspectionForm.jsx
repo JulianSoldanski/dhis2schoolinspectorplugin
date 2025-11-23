@@ -2365,7 +2365,7 @@ export function InspectionForm() {
                             {/* === Step 1: School Selection === */}
                             {step === 1 && (
                                 <div className="step-container active">
-                                    <Card className="section-card">
+                                    <div className="section-card">
                                         {todayScheduledVisits.length > 0 && (
                                             <h3 className="scheduled-visits-header">
                                                 Hello{' '}
@@ -2558,7 +2558,7 @@ export function InspectionForm() {
                                                 </Button>
                                             </Box>
                                         )}
-                                    </Card>
+                                    </div>
                                 </div>
                             )}
 
@@ -2568,7 +2568,7 @@ export function InspectionForm() {
                                     step === 2 ? 'active' : ''
                                 }`}
                             >
-                                <Card className="section-card">
+                                <div className="section-card">
                                     <Box className="box-padding-16">
                                         <Box className="box-flex-row">
                                             <Chip>
@@ -3114,7 +3114,7 @@ export function InspectionForm() {
                                                         onUpdate={handleUpdate}
                                                         onRemove={handleRemove}
                                                         statusOptions={actionPointStatusOptions}
-                                                    />
+                                                                                            />
                                                 )
                                             }}
                                         </ReactFinalForm.Field>
@@ -3145,7 +3145,7 @@ export function InspectionForm() {
                                             </ButtonStrip>
                                         </div>
                                     </Box>
-                                </Card>
+                                </div>
                             </div>
 
                             {/* ========== STEP 3: Review ========== */}
@@ -3154,7 +3154,7 @@ export function InspectionForm() {
                                     step === 3 ? 'active' : ''
                                 }`}
                             >
-                                <Card className="section-card review-card">
+                                <div className="section-card review-card">
                                         <Box className="box-padding-16">
                                             <h3 className="review-heading">
                                                 Review inspection
@@ -3172,8 +3172,8 @@ export function InspectionForm() {
                                                     className="sub-header"
                                                                                 style={{
                                                         marginBottom: '16px',
-                                                    }}
-                                                >
+                                                        }}
+                                                    >
                                                     Analytics
                                                 </h4>
 
@@ -3234,8 +3234,8 @@ export function InspectionForm() {
                                                                 cursor: 'pointer',
                                                                 fontSize:
                                                                     '14px',
-                                                            }}
-                                                        >
+                                                                    }}
+                                                                >
                                                             {tab.label}
                                                         </button>
                                                     ))}
@@ -3260,8 +3260,8 @@ export function InspectionForm() {
                                                         <Card
                                                                         style={{
                                                                 padding: '1rem',
-                                                            }}
-                                                        >
+                                                                        }}
+                                                                    >
                                                             <StandardsCompliance
                                                                 school={
                                                                     organisationUnit
@@ -3278,8 +3278,8 @@ export function InspectionForm() {
                                                         <Card
                                                                                     style={{
                                                                 padding: '1rem',
-                                                            }}
-                                                        >
+                                                                                    }}
+                                                                                >
                                                             <HistoricalTrends
                                                                 school={
                                                                     organisationUnit
@@ -3294,7 +3294,7 @@ export function InspectionForm() {
                                                     {analyticsTab ===
                                                         'comparison' && (
                                                         <Card
-                                                                        style={{
+                                                                                    style={{
                                                                 padding: '1rem',
                                                             }}
                                                         >
@@ -3311,7 +3311,7 @@ export function InspectionForm() {
                                                     )}
                                                 </Box>
                                             </Box>
-                                        )}
+                                                )}
                                         <Box className="modal-summary" style={{ marginTop: '40px' }}>
                                                 <InspectionSummary
                                                     schoolName={organisationUnit?.displayName || organisationUnit?.name || ''}
@@ -3441,8 +3441,8 @@ export function InspectionForm() {
                                             </ButtonStrip>
                                         </Box>
                                     </Box>
-                                </Card>
-                            </div>
+                                                                </div>
+                                                    </div>
 
                             {/* ========== STEP 4: Action Points & Signatures ========== */}
                             <div
@@ -3451,7 +3451,7 @@ export function InspectionForm() {
                                 }`}
                             >
                                 {!submitted ? (
-                                    <Card className="section-card">
+                                    <div className="section-card">
                                         <Box className="box-padding-16">
                                             <h3 className="review-heading">
                                                 Final Confirmation
@@ -3464,8 +3464,8 @@ export function InspectionForm() {
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
-                                                }}
-                                            >
+                                                        }}
+                                                    >
                                                 <InspectionSummary
                                                     schoolName={values.schoolName}
                                                     inspectorName={values.inspectorName}
@@ -3488,12 +3488,12 @@ export function InspectionForm() {
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
-                                                }}
-                                            >
+                                                                    }}
+                                                                >
                                                
                                                 {actionPoints.length === 0 ? (
-                                                                    <p
-                                                                        style={{
+                                                    <p
+                                                        style={{
                                                             color: '#666',
                                                             margin: 0,
                                                         }}
@@ -3509,14 +3509,14 @@ export function InspectionForm() {
                                                                 ap &&
                                                                 ap.confirmed
                                                         ).length > 0 && (
-                                                            <div
-                                                                        style={{
+                                                    <div
+                                                        style={{
                                                                     marginTop:
                                                                         '16px',
                                                                 }}
                                                             >
                                                                 <strong
-                                                        style={{
+                                                                    style={{
                                                                         marginBottom:
                                                                             '12px',
                                                                         display:
@@ -3630,16 +3630,16 @@ export function InspectionForm() {
                                                                                                         Due Date:
                                                                                                     </span>
                                                                                                     <span className="action-point-due-date-value">
-                                                                                                        {normalizeDateValue(
-                                                                                                            ap.dueDate
+                                                                        {normalizeDateValue(
+                                                                            ap.dueDate
                                                                                                         )}
                                                                                                     </span>
                                                                                                 </Box>
                                                                                             )}
                                                                                         </Box>
                                                                                     </Card>
-                                                                                )
-                                                                            }
+                                                                            )
+                                                                        }
                                                                         )}
                                                                 </Box>
                                                     </div>
@@ -3733,10 +3733,10 @@ export function InspectionForm() {
                                                 </ButtonStrip>
                                             </Box>
                                         </Box>
-                                    </Card>
+                                    </div>
                                 ) : (
                                     // Success view
-                                    <Card className="section-card success-card">
+                                    <div className="section-card success-card">
                                         <Box className="box-padding-16">
                                             <h3 className="submitted-heading">
                                                 Submitted Successfully!
@@ -3766,7 +3766,7 @@ export function InspectionForm() {
                                                 </Button>
                                             </Box>
                                         </Box>
-                                    </Card>
+                                    </div>
                                 )}
                             </div>
                         </div>

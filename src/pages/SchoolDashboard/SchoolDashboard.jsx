@@ -46,7 +46,7 @@ const normalizeEvents = (raw) => {
     return []
 }
 
-export function SchoolDashboard({ preSelectedDate, onSchoolSelected }) {
+export function SchoolDashboard({ preSelectedDate, onSchoolSelected, isEmbedded }) {
     const dataEngine = useDataEngine()
 
     const {
@@ -392,20 +392,12 @@ export function SchoolDashboard({ preSelectedDate, onSchoolSelected }) {
         ? 'Loading program metadata...'
         : 'Loading Region 1 data...'
 
-    return (
-        <LoadingErrorWrapper
-            loading={combinedLoading}
-            error={combinedError}
-            loadingMessage={combinedLoadingMessage}
-            errorTitle="Error loading dashboard data"
-        >
-            <Box className="content-panel">
-                <Card>
-                    <Box className="box-padding-16">
-                        <h2 className="dashboard-page-title">
-                            School Dashboard
-                        </h2>
-                        <div className="dashboard-toolbar">
+    const content = (
+        <Box className={isEmbedded ? '' : 'box-padding-16'}>
+            {!isEmbedded && (
+                <h2 className="dashboard-page-title">School Dashboard</h2>
+            )}
+            <div className="dashboard-toolbar">
                             <div className="search-field">
                                 <InputField
                                     label="Search Schools"
@@ -480,7 +472,23 @@ export function SchoolDashboard({ preSelectedDate, onSchoolSelected }) {
                             </Box>
                         )}
                     </Box>
-                </Card>
+    )
+
+    return (
+        <LoadingErrorWrapper
+            loading={combinedLoading}
+            error={combinedError}
+            loadingMessage={combinedLoadingMessage}
+            errorTitle="Error loading dashboard data"
+        >
+            <Box className="content-panel">
+                {isEmbedded ? (
+                    content
+                ) : (
+                    <Card>
+                        {content}
+                    </Card>
+                )}
             </Box>
         </LoadingErrorWrapper>
     )

@@ -124,7 +124,17 @@ export function Home() {
 
                 {/* Today's Scheduled Visits Section */}
                 {todayScheduledVisits.length > 0 && (
-                    <Card style={{ marginBottom: '2rem' }}>
+                    <div
+                        style={{
+                            marginBottom: '2rem',
+                            width: '100%',
+                            boxSizing: 'border-box',
+                            borderRadius: '16px',
+                            background: '#ffffff',
+                            boxShadow: '0 0 1px 0 rgba(67,90,111,0.3), 0 2px 4px -2px rgba(67,90,111,0.4)',
+                            overflow: 'hidden',
+                        }}
+                    >
                         <Box style={{ padding: '16px' }}>
                             <h3 className="scheduled-visits-header">
                                 Hello{' '}
@@ -167,59 +177,65 @@ export function Home() {
                                 ))}
                             </div>
                         </Box>
-                    </Card>
+                    </div>
                 )}
 
                
                 <Box marginTop="2rem" className="home-calendar-container">
-                    {viewMode === 'calendar' ? (
-                        <Card>
-                            <Box style={{ padding: '16px' }}>
-                                <div style={{ 
-                                    display: 'flex', 
-                                    justifyContent: 'space-between', 
+                    <div
+                        style={{
+                            width: '100%',
+                            boxSizing: 'border-box',
+                            borderRadius: '16px',
+                            background: '#ffffff',
+                            boxShadow: '0 0 1px 0 rgba(67,90,111,0.3), 0 2px 4px -2px rgba(67,90,111,0.4)', // Replicate Card shadow
+                            overflow: 'hidden',
+                        }}
+                    >
+                        <div
+                            style={{
+                                padding: 'clamp(24px, 3vw, 32px) clamp(24px, 3vw, 32px) 0', // Top, Right/Left, Bottom
+                            }}
+                        >
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
                                     alignItems: 'center',
-                                    marginBottom: '16px'
-                                }}>
-                                    <h3 style={{ margin: 0 }}>
-                                        Scheduled Visits Calendar
-                                    </h3>
-                                    <SegmentedControl
-                                        options={[
-                                            { label: 'Calendar', value: 'calendar' },
-                                            { label: 'Dashboard', value: 'dashboard' }
-                                        ]}
-                                        selected={viewMode}
-                                        onChange={({ value }) => setViewMode(value)}
-                                    />
-                                </div>
-                                <VisitCalendar onAddVisit={handleAddVisitFromCalendar} />
-                            </Box>
-                        </Card>
-                    ) : (
-                        <Box>
-                            <div style={{ 
-                                display: 'flex', 
-                                justifyContent: 'space-between', 
-                                alignItems: 'center',
-                                marginBottom: '16px',
-                                padding: '0 16px'
-                            }}>
-                                <h3 style={{ margin: 0 }}>
-                                    School Dashboard
+                                    marginBottom: '24px',
+                                }}
+                            >
+                                <h3 style={{ margin: 0, fontSize: 'clamp(1rem, 2.5vw, 1.5rem)' }}>
+                                    {viewMode === 'calendar'
+                                        ? 'Scheduled Visits Calendar'
+                                        : 'Plan Visits'}
                                 </h3>
                                 <SegmentedControl
                                     options={[
                                         { label: 'Calendar', value: 'calendar' },
-                                        { label: 'Dashboard', value: 'dashboard' }
+                                        { label: 'Plan Visits', value: 'dashboard' },
                                     ]}
                                     selected={viewMode}
                                     onChange={({ value }) => setViewMode(value)}
                                 />
                             </div>
-                            <SchoolDashboard preSelectedDate={preSelectedDate} onSchoolSelected={() => setPreSelectedDate(null)} />
-                        </Box>
-                    )}
+                        </div>
+                        
+                        <div style={{ padding: '0 clamp(24px, 3vw, 32px) clamp(24px, 3vw, 32px)' }}>
+                            {viewMode === 'calendar' ? (
+                                <VisitCalendar
+                                    onAddVisit={handleAddVisitFromCalendar}
+                                    isEmbedded={true}
+                                />
+                            ) : (
+                                <SchoolDashboard
+                                    preSelectedDate={preSelectedDate}
+                                    onSchoolSelected={() => setPreSelectedDate(null)}
+                                    isEmbedded={true}
+                                />
+                            )}
+                        </div>
+                    </div>
                 </Box>
             </Box>
         </Box>
