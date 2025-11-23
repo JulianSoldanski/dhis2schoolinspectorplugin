@@ -87,10 +87,20 @@ export default function ScheduledVisits({ onSelectScheduled }) {
         return <NoticeBox>Loading scheduled visits...</NoticeBox>
     }
     if (error) {
-        return <NoticeBox error>{error.message}</NoticeBox>
+        return (
+            <NoticeBox error>
+                Unable to load scheduled visits. Please refresh the page or
+                contact your administrator if the problem persists.
+            </NoticeBox>
+        )
     }
     if (orgError) {
-        return <NoticeBox error>{orgError.message}</NoticeBox>
+        return (
+            <NoticeBox error>
+                Unable to load school information. Please refresh the page or
+                contact your administrator if the problem persists.
+            </NoticeBox>
+        )
     }
 
     return (

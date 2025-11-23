@@ -300,10 +300,20 @@ export default function ClusterComparison({ school }) {
         return <CircularLoader small />
     }
     if (metaError) {
-        return <NoticeBox error>{metaError.message}</NoticeBox>
+        return (
+            <NoticeBox error>
+                Unable to load school information. Please refresh the page or
+                contact your administrator if the problem persists.
+            </NoticeBox>
+        )
     }
     if (analyticsError) {
-        return <NoticeBox error>{analyticsError.message}</NoticeBox>
+        return (
+            <NoticeBox error>
+                Unable to load inspection data. Please refresh the page or
+                contact your administrator if the problem persists.
+            </NoticeBox>
+        )
     }
     if (!clusterSchools.length) {
         return <NoticeBox>No cluster schools found for this school.</NoticeBox>

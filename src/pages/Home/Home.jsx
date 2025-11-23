@@ -125,11 +125,7 @@ export function Home() {
                     <div className="scheduled-visits-card">
                         <Box className="scheduled-visits-card-content">
                             <h3 className="scheduled-visits-header">
-                                Hello{' '}
-                                <span className="scheduled-visits-header-name">
-                                    {userData?.me?.displayName || 'Inspector'}
-                                </span>
-                                , below you can find your scheduled{' '}
+                                Scheduled{' '}
                                 {todayScheduledVisits.length === 1
                                     ? 'visit'
                                     : 'visits'}{' '}

@@ -34,7 +34,8 @@ export function LoadingErrorWrapper({
         return (
             <CenteredContent>
                 <NoticeBox error title={errorTitle}>
-                    {error.message || 'An unexpected error occurred'}
+                    {error.message ||
+                        'Something went wrong while loading data. Please refresh the page or contact your administrator if the problem persists.'}
                 </NoticeBox>
             </CenteredContent>
         )

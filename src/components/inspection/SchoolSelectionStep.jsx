@@ -109,11 +109,7 @@ export const SchoolSelectionStep = ({
         <div className="school-selection-step-container">
             {todayScheduledVisits.length > 0 && (
                 <h3 className="scheduled-visits-header">
-                    Hello{' '}
-                    <span className="scheduled-visits-header-name">
-                        {userData?.me?.displayName || 'Inspector'}
-                    </span>
-                    , below you can find your scheduled{' '}
+                    Scheduled{' '}
                     {todayScheduledVisits.length === 1 ? 'visit' : 'visits'} for
                     today
                 </h3>
@@ -145,9 +141,9 @@ export const SchoolSelectionStep = ({
                         </NoticeBox>
                     ))}
                     <p className="scheduled-visits-note">
-                        <strong>Note:</strong> You can also select a different
-                        school using the tabs below if you prefer to start an
-                        inspection for another school.
+                        <strong>Note:</strong> A different school can be
+                        selected using the tabs below to start an inspection for
+                        another school.
                     </p>
                 </div>
             )}

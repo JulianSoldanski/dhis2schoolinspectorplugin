@@ -96,11 +96,12 @@ export function InspectionForm() {
         'Please fill in all required fields before continuing.',
         { warning: true }
     )
-    const errorAlert = useAlert('Error loading previous inspection data', {
-        warning: true,
-    })
+    const errorAlert = useAlert(
+        'Unable to load previous inspection data. The form will start empty.',
+        { warning: true }
+    )
     const submissionErrorAlert = useAlert(
-        'Submission failed. Please try again.',
+        'Unable to submit the inspection. Please check that all required fields are filled and try again. If the problem continues, contact your administrator.',
         { critical: true }
     )
     const preFillAlert = useAlert('Form pre-filled with last inspection data')

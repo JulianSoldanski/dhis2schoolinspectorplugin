@@ -53,15 +53,15 @@ export function VisitCalendar({ onAddVisit, isEmbedded }) {
 
     // Setup alerts (all auto-dismiss after 5 seconds)
     const deleteErrorAlert = useAlert(
-        'Failed to delete visit. Please try again.',
+        'Unable to delete the scheduled visit. Please check your connection and try again. If the problem continues, contact your administrator.',
         { critical: true, duration: 5000 }
     )
     const metadataWarningAlert = useAlert(
-        'Program stage metadata is not available yet.',
+        'Loading calendar information. Please wait a moment.',
         { warning: true, duration: 5000 }
     )
     const rescheduleErrorAlert = useAlert(
-        'Failed to reschedule visit. Please try again.',
+        'Unable to reschedule the visit. Please check that the date is valid and try again. If the problem continues, contact your administrator.',
         { critical: true, duration: 5000 }
     )
     const scheduleSuccessAlert = useAlert('Visit scheduled successfully!', {
@@ -69,11 +69,11 @@ export function VisitCalendar({ onAddVisit, isEmbedded }) {
         duration: 5000,
     })
     const scheduleErrorAlert = useAlert(
-        'Failed to schedule visit. Please try again.',
+        'Unable to schedule the visit. Please check that all required information is provided and try again. If the problem continues, contact your administrator.',
         { critical: true, duration: 5000 }
     )
     const scheduleConflictAlert = useAlert(
-        'A visit is already scheduled for this school on this date.',
+        'A visit is already scheduled for this school on this date. Please select a different date or school.',
         { warning: true, duration: 5000 }
     )
 

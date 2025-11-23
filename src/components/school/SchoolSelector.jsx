@@ -68,7 +68,12 @@ export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
         return <p>Loading schools...</p>
     }
     if (error) {
-        return <p>Error loading schools.</p>
+        return (
+            <p>
+                Unable to load schools. Please refresh the page or contact your
+                administrator if the problem persists.
+            </p>
+        )
     }
 
     return (
