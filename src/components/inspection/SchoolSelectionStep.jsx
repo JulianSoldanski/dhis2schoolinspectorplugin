@@ -1,12 +1,5 @@
 import { useDataQuery } from '@dhis2/app-runtime'
-import {
-    Button,
-    Box,
-    NoticeBox,
-    IconArrowRight24,
-    TabBar,
-    Tab,
-} from '@dhis2/ui'
+import { Button, Box, NoticeBox, IconArrowRight24 } from '@dhis2/ui'
 import PropTypes from 'prop-types'
 import React, { useState, useEffect } from 'react'
 import {
@@ -15,7 +8,6 @@ import {
     orgUnitsByIdsQuery,
 } from '../../api/tracker.js'
 import SchoolSelector from '../school/SchoolSelector.jsx'
-import ScheduledVisits from '../visits/ScheduledVisits.jsx'
 import './SchoolSelectionStep.css'
 
 export const SchoolSelectionStep = ({
@@ -26,7 +18,6 @@ export const SchoolSelectionStep = ({
     goNextFromStep1,
     form,
 }) => {
-    const [activeTab, setActiveTab] = useState('school')
     const [todayScheduledVisits, setTodayScheduledVisits] = useState([])
 
     const { data: userData } = useDataQuery(userQuery)
@@ -142,63 +133,20 @@ export const SchoolSelectionStep = ({
                     ))}
                     <p className="scheduled-visits-note">
                         <strong>Note:</strong> A different school can be
-                        selected using the tabs below to start an inspection for
-                        another school.
+                        selected below to start an inspection for another
+                        school.
                     </p>
                 </div>
             )}
 
-            <TabBar>
-                <Tab
-                    selected={activeTab === 'school'}
-                    onClick={() => setActiveTab('school')}
-                >
-                    Choose School
-                </Tab>
-                <Tab
-                    selected={activeTab === 'scheduled'}
-                    onClick={() => setActiveTab('scheduled')}
-                >
-                    Scheduled Visits
-                </Tab>
-            </TabBar>
-
-            {activeTab === 'school' && (
-                <div className="tab-content">
-                    <SchoolSelector
-                        selectedSchool={organisationUnit}
-                        onSelectSchool={(school) => {
-                            form.change('orgUnit', school.id)
-                            form.change('schoolName', school.name)
-                            handleSchoolSelection(school, form)
-                        }}
-                    />
-                </div>
-            )}
-
-            {activeTab === 'scheduled' && (
-                <div className="tab-content">
-                    <ScheduledVisits
-                        onSelectScheduled={async (event) => {
-                            const schoolName =
-                                event.orgUnitName || event.orgUnit
-                            const school = {
-                                id: event.orgUnit,
-                                name: schoolName,
-                            }
-                            setOrganisationUnit(school)
-                            form.change('orgUnit', event.orgUnit)
-                            form.change('schoolName', schoolName)
-                            form.change(
-                                'visitDate',
-                                event.scheduledAt?.split('T')[0] || ''
-                            )
-                            setSelectedScheduledEvent(event)
-                            await handleSchoolSelection(school, form)
-                        }}
-                    />
-                </div>
-            )}
+            <SchoolSelector
+                selectedSchool={organisationUnit}
+                onSelectSchool={(school) => {
+                    form.change('orgUnit', school.id)
+                    form.change('schoolName', school.name)
+                    handleSchoolSelection(school, form)
+                }}
+            />
 
             {organisationUnit && (
                 <Box className="selected-school-container">

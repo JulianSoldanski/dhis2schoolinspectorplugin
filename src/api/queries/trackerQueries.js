@@ -107,24 +107,6 @@ export const regionQuery = {
 // ========== TRACKER EVENT QUERIES ==========
 
 /**
- * Query to get scheduled inspection visits
- * Status: SCHEDULE (not yet completed)
- */
-export const scheduledEventsQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: {
-            program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_FINDINGS_STAGE_UID,
-            status: 'SCHEDULE',
-            order: 'scheduledAt:asc',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
-            skipPaging: true,
-        },
-    },
-}
-
-/**
  * Query to get scheduled visits for a specific user (all dates)
  * Used in Planner calendar to show user's assigned visits
  */
