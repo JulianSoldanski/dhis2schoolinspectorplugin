@@ -324,7 +324,8 @@ export const ensureTrackerContext = async (
         schoolIdentifier,
         schoolName,
         districtName,
-        visitDate,
+        // eslint-disable-next-line no-unused-vars
+        visitDate, // Not used for enrollment dates (DHIS2 doesn't allow future enrollment dates)
         existingTrackedEntityInstance,
     }
 ) => {
@@ -407,12 +408,9 @@ export const ensureTrackerContext = async (
                                 trackedEntity: trackedEntityInstanceId,
                                 orgUnit: enrollment?.orgUnit || orgUnit,
                                 status: 'COMPLETED',
-                                enrolledAt:
-                                    enrollment?.enrolledAt ||
-                                    normalizeToIso(visitDate),
-                                occurredAt:
-                                    enrollment?.occurredAt ||
-                                    normalizeToIso(visitDate),
+                                // Preserve original enrollment dates when completing
+                                enrolledAt: enrollment?.enrolledAt,
+                                occurredAt: enrollment?.occurredAt,
                             }
                         })
                         .filter(Boolean),
@@ -433,11 +431,14 @@ export const ensureTrackerContext = async (
     }
 
     // Always create a new enrollment
+    // For scheduled visits, use today's date for enrollment (not the scheduled date)
+    // DHIS2 doesn't allow future enrollment dates
+    const enrollmentDate = new Date().toISOString().split('T')[0]
     const enrollmentId = await createEnrollment(engine, {
         trackedEntity: trackedEntityInstanceId,
         orgUnit,
-        enrollmentDate: visitDate,
-        incidentDate: visitDate,
+        enrollmentDate: enrollmentDate,
+        incidentDate: enrollmentDate,
     })
 
     return { trackedEntityInstanceId, enrollmentId }
