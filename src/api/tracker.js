@@ -4,7 +4,6 @@ export const INSPECTION_PROGRAM_UID = 'YvsAUSlNNSL'
 export const TRACKED_ENTITY_TYPE_UID = 'tKEZhFfAd8S'
 export const INSPECTION_FINDINGS_STAGE_UID = 'Fz2XnfFM1Zd'
 export const TEXTBOOKS_STAGE_UID = 'EeTW0XJOcvd'
-export const ACTION_POINTS_STAGE_UID = 'qo8gghpSpnZ'
 export const INSPECTION_STAGE_UID = INSPECTION_FINDINGS_STAGE_UID
 export const REGION1_UID = 'yXVS0fePf7b'
 
@@ -26,17 +25,9 @@ export const PROGRAM_STAGE_CONFIG = {
         name: 'Textbooks',
         fallbackUid: TEXTBOOKS_STAGE_UID,
         repeatable: true,
-    },
-    actionPoints: {
-        key: 'actionPoints',
-        name: 'Action Points',
-        fallbackUid: ACTION_POINTS_STAGE_UID,
-        repeatable: true,
-    },
-}
+    }
 
-// Legacy fallback constants still used in parts of the app.
-export const PERFORMANCE_ELEMENT_UID = 'uH2ofT86Sbd'
+}
 
 /**
  * Extracts the reference (UID) from any Tracker v2 API response.

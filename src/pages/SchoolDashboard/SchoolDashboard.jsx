@@ -11,10 +11,8 @@ import {
 import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-    PERFORMANCE_ELEMENT_UID,
     inspectionProgramMetadataQuery,
     plannerQuery,
-    resolveDataElementId,
     resolveProgramStageId,
     userScheduledVisitsQuery,
     scheduleTrackerVisit,
@@ -70,24 +68,6 @@ export function SchoolDashboard({
         () => resolveProgramStageId(programMetadata, 'actionPoints'),
         [programMetadata]
     )
-
-    const performanceElementId = useMemo(() => {
-        const fromName = resolveDataElementId(
-            programMetadata,
-            'inspectionFindings',
-            'Resource Condition'
-        )
-        if (fromName) {
-            return fromName
-        }
-        return (
-            resolveDataElementId(
-                programMetadata,
-                'inspectionFindings',
-                PERFORMANCE_ELEMENT_UID
-            ) || PERFORMANCE_ELEMENT_UID
-        )
-    }, [programMetadata])
 
     const completedEvents = useMemo(
         () => normalizeEvents(data?.events),
@@ -246,19 +226,13 @@ export function SchoolDashboard({
                 return null
             }
 
-            const perfValue =
-                inspectionEvent.dataValues?.find(
-                    (value) => value.dataElement === performanceElementId
-                )?.value ?? 'No data'
-
             return {
                 date: inspectionEvent.occurredAt,
-                performance: perfValue,
                 dataValues: inspectionEvent.dataValues ?? [],
                 event: inspectionEvent,
             }
         },
-        [getLatestEventForStage, inspectionStageId, performanceElementId]
+        [getLatestEventForStage, inspectionStageId]
     )
 
     const filteredSchools = useMemo(() => {
