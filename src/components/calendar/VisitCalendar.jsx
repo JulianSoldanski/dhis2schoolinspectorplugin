@@ -16,6 +16,10 @@ import {
 import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
+    INSPECTION_PROGRAM_UID,
+    INSPECTION_FINDINGS_STAGE_UID,
+} from '../../api/constants/dataElements.js'
+import {
     inspectionProgramMetadataQuery,
     orgUnitsByIdsQuery,
     plannerQuery,
@@ -25,10 +29,6 @@ import {
     scheduleTrackerVisit,
     userQuery,
 } from '../../api/tracker.js'
-import {
-    INSPECTION_PROGRAM_UID,
-    INSPECTION_FINDINGS_STAGE_UID,
-} from '../../constants/dataElements.js'
 import { normalizeEvents } from '../../utils/validation.js'
 import SchoolSelector from '../school/SchoolSelector.jsx'
 import './VisitCalendar.css'

@@ -1,4 +1,4 @@
-import { ACTION_POINT_DATA_ELEMENT_CODES } from '../constants/actionPoints.js'
+import { ACTION_POINT_DATA_ELEMENT_CODES } from '../api/constants/actionPoints.js'
 import { normalizeDateValue } from './validation.js'
 
 export const prepareConfirmedActionPoints = (

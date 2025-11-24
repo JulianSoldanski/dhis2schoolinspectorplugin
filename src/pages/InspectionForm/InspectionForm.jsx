@@ -31,6 +31,21 @@ import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import './InspectionForm.css'
 import {
+    ACTION_POINT_DATA_ELEMENT_CODES,
+    ACTION_POINT_PROGRAM_UID,
+    ACTION_POINT_PROGRAM_STAGE_UID,
+    ACTION_POINT_PROGRAM_DATA_ELEMENTS,
+    ACTION_POINT_STATUS_DATA_ELEMENT,
+    ACTION_POINT_COMMENT_DATA_ELEMENT,
+    ACTION_POINT_LINKAGE_VALUE,
+    FALLBACK_ACTION_POINT_STATUS_OPTIONS,
+} from '../../api/constants/actionPoints.js'
+import {
+    TRACKER_ATTRIBUTE_IDS,
+    INSPECTION_PROGRAM_UID,
+    TEXTBOOKS_STAGE_UID,
+} from '../../api/constants/dataElements.js'
+import {
     userQuery,
     lastInspectionQuery,
     orgUnitsByIdsQuery,
@@ -57,21 +72,6 @@ import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper
 import { Stepper } from '../../components/common/Stepper.jsx'
 import InspectionSummary from '../../components/inspection/InspectionSummary.jsx'
 import { SchoolSelectionStep } from '../../components/inspection/SchoolSelectionStep.jsx'
-import {
-    ACTION_POINT_DATA_ELEMENT_CODES,
-    ACTION_POINT_PROGRAM_UID,
-    ACTION_POINT_PROGRAM_STAGE_UID,
-    ACTION_POINT_PROGRAM_DATA_ELEMENTS,
-    ACTION_POINT_STATUS_DATA_ELEMENT,
-    ACTION_POINT_COMMENT_DATA_ELEMENT,
-    ACTION_POINT_LINKAGE_VALUE,
-    FALLBACK_ACTION_POINT_STATUS_OPTIONS,
-} from '../../constants/actionPoints.js'
-import {
-    TRACKER_ATTRIBUTE_IDS,
-    INSPECTION_PROGRAM_UID,
-    TEXTBOOKS_STAGE_UID,
-} from '../../constants/dataElements.js'
 import { normalizeDateValue } from '../../utils/validation.js'
 
 // Query to fetch users for assigned person dropdown

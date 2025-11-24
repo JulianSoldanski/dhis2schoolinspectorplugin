@@ -1,124 +1,16 @@
 // ========== DHIS2 TRACKER API FUNCTIONS ==========
-// Note: Program/stage UIDs and configuration constants are now in:
-// - src/constants/dataElements.js (for inspection program constants)
-// - src/constants/actionPoints.js (for action point program constants)
 
-import { ACTION_POINTS_STAGE_UID } from '../constants/actionPoints.js'
 import {
     INSPECTION_PROGRAM_UID,
     TRACKED_ENTITY_TYPE_UID,
-    INSPECTION_FINDINGS_STAGE_UID,
-    TEXTBOOKS_STAGE_UID,
-    REGION1_UID,
     TRACKER_ATTRIBUTE_IDS,
-    PROGRAM_STAGE_CONFIG,
-} from '../constants/dataElements.js'
+} from './constants/dataElements.js'
+import { buildTrackedEntityAttributes } from './utils/trackerAttributes.js'
+import { extractImportReference, normalizeToIso } from './utils/trackerUtils.js'
 
-// Re-export constants for backward compatibility
-export { ACTION_POINTS_STAGE_UID }
-export {
-    INSPECTION_PROGRAM_UID,
-    TRACKED_ENTITY_TYPE_UID,
-    INSPECTION_FINDINGS_STAGE_UID,
-    TEXTBOOKS_STAGE_UID,
-    REGION1_UID,
-    TRACKER_ATTRIBUTE_IDS,
-    PROGRAM_STAGE_CONFIG,
-}
-
-/**
- * Extracts the reference (UID) from any Tracker v2 API response.
- */
-const extractImportReference = (response) => {
-    if (!response) {
-        return undefined
-    }
-
-    // New DHIS2 Tracker v2 structure
-    const bundleReport =
-        response?.bundleReport || response?.response?.bundleReport
-    if (bundleReport?.typeReportMap) {
-        for (const typeReports of Object.values(bundleReport.typeReportMap)) {
-            if (
-                typeReports?.objectReports &&
-                typeReports.objectReports.length > 0
-            ) {
-                const obj = typeReports.objectReports[0]
-                return obj?.uid || obj?.object || obj?.reference
-            }
-        }
-    }
-
-    // Fallback for older importSummaries format
-    const importSummaries =
-        response?.response?.importSummaries ||
-        response?.importSummaries ||
-        response?.response?.response?.importSummaries
-    if (Array.isArray(importSummaries) && importSummaries.length > 0) {
-        return importSummaries[0]?.reference
-    }
-
-    return response?.uid || response?.reference || response?.id
-}
-
-/**
- * Normalize a tracker date string (YYYY-MM-DD or ISO) so that it never points to the future.
- */
-const clampToTodayIso = (dateString) => {
-    const now = new Date()
-    const fallback = now.toISOString()
-
-    if (!dateString) {
-        return fallback
-    }
-
-    const isoString = dateString.includes('T')
-        ? dateString
-        : `${dateString}T00:00:00.000Z`
-
-    const parsed = new Date(isoString)
-    if (Number.isNaN(parsed.getTime())) {
-        return fallback
-    }
-
-    if (parsed.getTime() > now.getTime()) {
-        return fallback
-    }
-
-    return isoString
-}
-
-/**
- * Build tracked entity attributes for the School TEI.
- */
-export const buildTrackedEntityAttributes = ({
-    schoolId,
-    schoolName,
-    district,
-}) => {
-    const attributes = []
-
-    if (schoolId) {
-        attributes.push({
-            attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_ID,
-            value: schoolId,
-        })
-    }
-    if (schoolName) {
-        attributes.push({
-            attribute: TRACKER_ATTRIBUTE_IDS.SCHOOL_NAME,
-            value: schoolName,
-        })
-    }
-    if (district) {
-        attributes.push({
-            attribute: TRACKER_ATTRIBUTE_IDS.DISTRICT,
-            value: district,
-        })
-    }
-
-    return attributes
-}
+// Re-export queries and resolvers for backward compatibility
+export * from './queries/trackerQueries.js'
+export * from './resolvers/metadataResolvers.js'
 
 /**
  * Find an existing Tracked Entity by attribute (e.g., School ID)
@@ -179,12 +71,10 @@ export async function createTrackedEntityInstance(
         data: { trackedEntities: [entity] },
     })
 
+    const objectReport =
+        res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]
     const id =
-        res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]
-            ?.uid ||
-        res?.bundleReport?.typeReportMap?.TRACKED_ENTITY?.objectReports?.[0]
-            ?.object ||
-        extractImportReference(res)
+        objectReport?.uid || objectReport?.object || extractImportReference(res)
 
     if (!id) {
         console.error('Full TEI creation response:', res)
@@ -214,8 +104,8 @@ export const createEnrollment = async (
         throw new Error('Missing trackedEntity for enrollment creation')
     }
 
-    const enrolledAt = clampToTodayIso(enrollmentDate)
-    const occurredAt = clampToTodayIso(incidentDate || enrollmentDate)
+    const enrolledAt = normalizeToIso(enrollmentDate)
+    const occurredAt = normalizeToIso(incidentDate || enrollmentDate)
 
     const payload = {
         enrollments: [
@@ -285,15 +175,11 @@ export const createEvent = async (
         data: payload,
     })
 
-    // Check for validation errors in the response - check multiple possible response structures
-    const responseStatus =
-        res?.response?.status || res?.status || res?.bundleReport?.status
+    // Check for validation errors in the response
+    const responseStatus = res?.bundleReport?.status
     const errorReports =
-        res?.response?.validationReport?.errorReports ||
-        res?.validationReport?.errorReports ||
         res?.bundleReport?.typeReportMap?.EVENT?.objectReports?.[0]
-            ?.errorReports ||
-        []
+            ?.errorReports || []
 
     if (responseStatus === 'ERROR' || errorReports.length > 0) {
         const errorMessages = errorReports
@@ -310,7 +196,7 @@ export const createEvent = async (
     }
 
     // Check if any events were ignored
-    const stats = res?.response?.stats || res?.stats || res?.bundleReport?.stats
+    const stats = res?.bundleReport?.stats
     if (stats?.ignored > 0) {
         console.warn('Some events were ignored:', stats)
     }
@@ -326,10 +212,7 @@ export const createEvent = async (
         const objectReports =
             res?.bundleReport?.typeReportMap?.EVENT?.objectReports || []
         if (objectReports.length > 0) {
-            const firstReport = objectReports[0]
-            return (
-                firstReport.uid || firstReport.object || firstReport.reference
-            )
+            return objectReports[0]?.uid
         }
         throw new Error('Could not determine event ID after creation')
     }
@@ -381,15 +264,11 @@ export const updateEvent = async (
         data: payload,
     })
 
-    // Check for validation errors in the response - check multiple possible response structures
-    const responseStatus =
-        res?.response?.status || res?.status || res?.bundleReport?.status
+    // Check for validation errors in the response
+    const responseStatus = res?.bundleReport?.status
     const errorReports =
-        res?.response?.validationReport?.errorReports ||
-        res?.validationReport?.errorReports ||
         res?.bundleReport?.typeReportMap?.EVENT?.objectReports?.[0]
-            ?.errorReports ||
-        []
+            ?.errorReports || []
 
     if (responseStatus === 'ERROR' || errorReports.length > 0) {
         const errorMessages = errorReports
@@ -406,7 +285,7 @@ export const updateEvent = async (
     }
 
     // Check if any events were ignored
-    const stats = res?.response?.stats || res?.stats || res?.bundleReport?.stats
+    const stats = res?.bundleReport?.stats
     if (stats?.ignored > 0) {
         console.warn('Some events were ignored:', stats)
     }
@@ -422,14 +301,7 @@ export const updateEvent = async (
         const objectReports =
             res?.bundleReport?.typeReportMap?.EVENT?.objectReports || []
         if (objectReports.length > 0) {
-            const firstReport = objectReports[0]
-            console.log('Found object report:', firstReport)
-            return (
-                firstReport.uid ||
-                firstReport.object ||
-                firstReport.reference ||
-                event
-            )
+            return objectReports[0]?.uid
         }
         // If updating, we can return the original event ID
         return event
@@ -533,10 +405,10 @@ export const ensureTrackerContext = async (
                                 status: 'COMPLETED',
                                 enrolledAt:
                                     enrollment?.enrolledAt ||
-                                    clampToTodayIso(visitDate),
+                                    normalizeToIso(visitDate),
                                 occurredAt:
                                     enrollment?.occurredAt ||
-                                    clampToTodayIso(visitDate),
+                                    normalizeToIso(visitDate),
                             }
                         })
                         .filter(Boolean),
@@ -780,393 +652,4 @@ export const scheduleTrackerVisit = async (
     }
 
     return id
-}
-
-// ========== PROGRAM METADATA QUERIES ==========
-
-/**
- * Query to get program metadata including stages and data elements
- */
-export const inspectionProgramMetadataQuery = {
-    program: {
-        resource: `programs/${INSPECTION_PROGRAM_UID}`,
-        params: {
-            fields: [
-                'id,displayName,trackedEntityType[id]',
-                'programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName]]',
-                'programStages[id,displayName,repeatable,programStageDataElements[dataElement[id,code,displayName,formName,optionSet[id,displayName,code,options[id,code,displayName]]]]]',
-            ].join(','),
-        },
-    },
-}
-
-export const actionPointProgramMetadataQuery = {
-    program: {
-        resource: 'programs/GrG8mVORNbt',
-        params: {
-            fields: 'id,displayName,trackedEntityType[id],programTrackedEntityAttributes[trackedEntityAttribute[id,code,displayName,optionSet[id,options[id,code,displayName]]]],programStages[id,displayName,programStageDataElements[dataElement[id,code,displayName,optionSet[id,options[id,code,displayName]]]]]',
-        },
-    },
-}
-
-/**
- * Build an index of program stages and data elements for quick lookup
- */
-export const buildProgramMetadataIndex = (programMetadata) => {
-    if (!programMetadata) {
-        return { stagesByName: {}, dataElementsByStage: {} }
-    }
-
-    const stagesByName = {}
-    const dataElementsByStage = {}
-
-    ;(programMetadata.programStages || []).forEach((stage) => {
-        const key = stage.displayName?.toLowerCase()
-        if (key) {
-            stagesByName[key] = stage
-        }
-
-        const ded = {}
-        ;(stage.programStageDataElements || []).forEach((pde) => {
-            const { dataElement } = pde
-            if (!dataElement) {
-                return
-            }
-            const identifiers = [
-                dataElement.id,
-                dataElement.code,
-                dataElement.displayName,
-                dataElement.formName,
-            ]
-                .filter(Boolean)
-                .map((val) => val.toLowerCase())
-
-            identifiers.forEach((identifier) => {
-                if (!ded[identifier]) {
-                    ded[identifier] = dataElement
-                }
-            })
-        })
-
-        dataElementsByStage[stage.id] = ded
-    })
-
-    return { stagesByName, dataElementsByStage }
-}
-
-/**
- * Resolve a program stage ID from metadata using key, name, or UID
- */
-export const resolveProgramStageId = (programMetadata, stageKeyOrName) => {
-    if (!stageKeyOrName) {
-        return undefined
-    }
-    const config =
-        PROGRAM_STAGE_CONFIG[stageKeyOrName] ||
-        Object.values(PROGRAM_STAGE_CONFIG).find(
-            (stage) =>
-                stage.name?.toLowerCase() === stageKeyOrName.toLowerCase() ||
-                stage.fallbackUid === stageKeyOrName
-        )
-
-    const desiredName = config?.name || stageKeyOrName
-    const desiredUid = config?.fallbackUid || stageKeyOrName
-
-    const stages = programMetadata?.programStages || []
-
-    const byId = stages.find((stage) => stage.id === desiredUid)
-    if (byId) {
-        return byId.id
-    }
-
-    const byName = stages.find(
-        (stage) =>
-            stage.displayName?.toLowerCase() === desiredName.toLowerCase()
-    )
-    if (byName) {
-        return byName.id
-    }
-
-    const idx = buildProgramMetadataIndex(programMetadata)
-    const byIndex = idx.stagesByName[desiredName.toLowerCase()]
-    if (byIndex) {
-        return byIndex.id
-    }
-
-    return desiredUid
-}
-
-/**
- * Resolve a data element ID from metadata
- */
-export const resolveDataElementId = (
-    programMetadata,
-    stageKeyOrId,
-    dataElementIdentifier
-) => {
-    if (!dataElementIdentifier) {
-        return undefined
-    }
-
-    const stageId =
-        resolveProgramStageId(programMetadata, stageKeyOrId) || stageKeyOrId
-    const stages = programMetadata?.programStages || []
-    const stage = stages.find((s) => s.id === stageId)
-    if (!stage) {
-        return undefined
-    }
-
-    const index = buildProgramMetadataIndex(programMetadata)
-    const ded = index.dataElementsByStage[stage.id] || {}
-    const identifier = dataElementIdentifier.toLowerCase()
-
-    if (ded[identifier]) {
-        return ded[identifier].id
-    }
-
-    // Fallback to matching id directly if identifier is already the UID
-    const fallback = stage.programStageDataElements?.find(
-        (pde) => pde.dataElement?.id === dataElementIdentifier
-    )
-    return fallback?.dataElement?.id
-}
-
-/**
- * Resolve a program stage data element object from metadata
- */
-export const resolveProgramStageDataElement = (
-    programMetadata,
-    stageKeyOrId,
-    dataElementIdentifier
-) => {
-    if (!dataElementIdentifier) {
-        return undefined
-    }
-
-    const stageId =
-        resolveProgramStageId(programMetadata, stageKeyOrId) || stageKeyOrId
-    const stages = programMetadata?.programStages || []
-    const stage = stages.find((s) => s.id === stageId)
-    if (!stage) {
-        return undefined
-    }
-
-    const index = buildProgramMetadataIndex(programMetadata)
-    const ded = index.dataElementsByStage[stage.id] || {}
-    const identifier = dataElementIdentifier.toLowerCase()
-
-    if (ded[identifier]) {
-        return ded[identifier]
-    }
-
-    return stage.programStageDataElements?.find(
-        (pde) => pde.dataElement?.id === dataElementIdentifier
-    )?.dataElement
-}
-
-// ========== USER QUERIES ==========
-
-/**
- * Query to get current user information
- */
-export const userQuery = {
-    me: {
-        resource: 'me',
-    },
-}
-
-// ========== ORGANIZATION UNIT QUERIES ==========
-
-/**
- * Query to get organization units hierarchy
- */
-export const orgUnitsQuery = {
-    orgUnit: {
-        resource: 'organisationUnits',
-        id: ({ id }) => id,
-        params: {
-            fields: 'id,displayName,code,path,children::size,ancestors[id,displayName,level]',
-        },
-    },
-}
-
-/**
- * Query to get organization units by IDs
- * Used to map org unit IDs to names
- */
-export const orgUnitsByIdsQuery = {
-    orgs: {
-        resource: 'organisationUnits',
-        params: ({ ids }) => ({
-            filter: `id:in:[${ids.join(',')}]`,
-            fields: 'id,name,code,parent[id,name],ancestors[id,name,level]',
-            skipPaging: true,
-        }),
-    },
-}
-
-/**
- * Query to get Region 1 with nested organization units for school selector
- * Used in SchoolSelector component
- */
-export const region1ForSelectorQuery = {
-    region1: {
-        resource: `organisationUnits/${REGION1_UID}`,
-        params: {
-            fields: 'id,name,children[id,name,children[id,name,children[id,name,children[id,name,children[id,name]]]]]',
-            skipPaging: true,
-        },
-    },
-}
-
-/**
- * Query to get a specific region with nested organization units
- * Used in School Dashboard for Region 1 data
- */
-export const regionQuery = {
-    region1: {
-        resource: `organisationUnits/${REGION1_UID}`,
-        params: {
-            fields: 'id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]',
-            skipPaging: true,
-        },
-    },
-}
-
-// ========== TRACKER EVENT QUERIES ==========
-
-/**
- * Query to get scheduled inspection visits
- * Status: SCHEDULE (not yet completed)
- */
-export const scheduledEventsQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: {
-            program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_FINDINGS_STAGE_UID,
-            status: 'SCHEDULE',
-            order: 'scheduledAt:asc',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
-            skipPaging: true,
-        },
-    },
-}
-
-/**
- * Query to get scheduled visits for a specific user (all dates)
- * Used in Planner calendar to show user's assigned visits
- */
-export const userScheduledVisitsQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: ({ userId }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_FINDINGS_STAGE_UID,
-            status: 'SCHEDULE',
-            assignedUser: userId,
-            order: 'scheduledAt:asc',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
-            skipPaging: true,
-        }),
-    },
-}
-
-/**
- * Query to get scheduled visits for the current day for a specific user
- * Used in InspectionForm to show today's visits
- */
-export const todayScheduledVisitsQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: ({ userId }) => {
-            const today = new Date()
-            const dateStr = today.toISOString().split('T')[0]
-
-            return {
-                program: INSPECTION_PROGRAM_UID,
-                programStage: INSPECTION_FINDINGS_STAGE_UID,
-                status: 'SCHEDULE',
-                assignedUser: userId,
-                scheduledAt: dateStr,
-                fields: 'event,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
-                skipPaging: true,
-            }
-        },
-    },
-}
-
-/**
- * Query to get dashboard data: org units, program enrollment, and completed events
- * Note: scheduledEvents are fetched separately using userScheduledVisitsQuery
- */
-export const plannerQuery = {
-    me: {
-        resource: 'me',
-        params: {
-            fields: 'id,displayName',
-        },
-    },
-    region1: {
-        resource: `organisationUnits/${REGION1_UID}`,
-        params: {
-            fields: 'id,name,children[id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]',
-            skipPaging: true,
-        },
-    },
-    // Get program metadata to see which org units are enrolled
-    programOrgUnits: {
-        resource: `programs/${INSPECTION_PROGRAM_UID}`,
-        params: {
-            fields: 'organisationUnits[id]',
-        },
-    },
-    events: {
-        resource: 'tracker/events',
-        params: {
-            program: INSPECTION_PROGRAM_UID,
-            order: 'occurredAt:desc',
-            status: 'COMPLETED',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            skipPaging: true,
-        },
-    },
-}
-
-/**
- * Query to get the last completed inspection for a specific school
- * Used to pre-fill inspection form with previous data
- * Updated to use Tracker API: changed from 'events' to 'tracker/events'
- * and 'trackedEntityInstance' to 'trackedEntity'
- */
-export const lastInspectionQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: ({ trackedEntity }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_FINDINGS_STAGE_UID,
-            trackedEntity,
-            order: 'occurredAt:desc',
-            status: 'COMPLETED',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            pageSize: 1,
-        }),
-    },
-}
-
-/**
- * Query to fetch action points for a school by school name
- * Action points are stored as tracked entities in the action point program
- * Status is stored as a data value in events, not as an attribute
- */
-export const actionPointsQuery = {
-    trackedEntities: {
-        resource: 'tracker/trackedEntities',
-        params: ({ schoolName, program }) => ({
-            program: program || 'GrG8mVORNbt',
-            filter: `l4F6FQVSDYA:eq:${schoolName}`, // Filter by school name attribute
-            fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status,events[event,programStage,occurredAt,dataValues[dataElement,value]]]',
-            skipPaging: true,
-        }),
-    },
 }

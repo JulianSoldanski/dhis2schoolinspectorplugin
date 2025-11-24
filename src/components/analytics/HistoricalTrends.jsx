@@ -12,11 +12,11 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
+import { INSPECTION_PROGRAM_UID } from '../../api/constants/dataElements.js'
 import {
     inspectionProgramMetadataQuery,
     resolveProgramStageId,
 } from '../../api/tracker.js'
-import { INSPECTION_PROGRAM_UID } from '../../constants/dataElements.js'
 import './HistoricalTrends.css'
 
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
