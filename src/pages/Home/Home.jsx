@@ -15,7 +15,7 @@ import {
     userQuery,
 } from '../../api/tracker.js'
 import { VisitCalendar } from '../../components/calendar/VisitCalendar.jsx'
-import { SchoolDashboard } from '../SchoolDashboard/SchoolDashboard.jsx'
+import { SchoolDashboard } from '../../components/school/SchoolDashboard.jsx'
 import './Home.css'
 
 export function Home() {
