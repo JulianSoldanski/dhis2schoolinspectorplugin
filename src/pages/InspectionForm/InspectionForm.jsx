@@ -691,7 +691,7 @@ export function InspectionForm() {
                                     textbooksErr
                                 )
                                 // Fall back to parsing from comments if textbook events fetch fails
-                                if (parsedData.grades?.length > 0) {
+                        if (parsedData.grades?.length > 0) {
                                     setGrades(
                                         parsedData.grades.map((g) => {
                                             const gradeValue =
@@ -1126,20 +1126,20 @@ export function InspectionForm() {
         if (location.state?.selectedSchool && formApiRef.current) {
             const { selectedSchool, scheduledEvent } = location.state
 
-            // Set the organization unit
+        // Set the organization unit
             setOrganisationUnit(selectedSchool)
 
-            // Set form values
+        // Set form values
             formApiRef.current.change('orgUnit', selectedSchool.id)
             formApiRef.current.change('schoolName', selectedSchool.name)
 
-            // Remember the scheduled event for later update
+        // Remember the scheduled event for later update
             if (scheduledEvent) {
                 setSelectedScheduledEvent(scheduledEvent)
             }
 
-            // Go directly to step 2
-            setStep(2)
+        // Go directly to step 2
+        setStep(2)
 
             // Pre-fill form from last inspection (runs in background)
             handleSchoolSelection(selectedSchool, formApiRef.current)
@@ -1586,19 +1586,19 @@ export function InspectionForm() {
                 }
 
                 try {
-                    await updateTrackerEvent(dataEngine, {
-                        event: selectedScheduledEvent.event,
+                await updateTrackerEvent(dataEngine, {
+                    event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: inspectionStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues: baseValues,
-                    })
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
 
-                    updateAlert.show()
+                updateAlert.show()
                 } catch (err) {
                     // If event is already deleted (E1082), try to create a new one instead
                     if (
@@ -1609,16 +1609,16 @@ export function InspectionForm() {
                             'Scheduled event was deleted, creating new event instead.'
                         )
                         try {
-                            await createTrackerEvent(dataEngine, {
-                                enrollment: enrollmentId,
-                                trackedEntity: trackedEntityInstanceId,
-                                orgUnit: values.orgUnit,
-                                programStage: inspectionStageId,
-                                eventDate: occurredAt,
-                                status: 'COMPLETED',
-                                dataValues: baseValues,
-                            })
-                            successAlert.show()
+                await createTrackerEvent(dataEngine, {
+                    enrollment: enrollmentId,
+                    trackedEntity: trackedEntityInstanceId,
+                    orgUnit: values.orgUnit,
+                    programStage: inspectionStageId,
+                    eventDate: occurredAt,
+                    status: 'COMPLETED',
+                    dataValues: baseValues,
+                })
+                successAlert.show()
                         } catch (createErr) {
                             console.error(
                                 'Error creating fallback inspection event:',
@@ -1748,15 +1748,15 @@ export function InspectionForm() {
                     }
 
                     try {
-                        await createTrackerEvent(dataEngine, {
+                    await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                            trackedEntity: trackedEntityInstanceId,
-                            orgUnit: values.orgUnit,
-                            programStage: textbooksStageId,
-                            eventDate: occurredAt,
-                            status: 'COMPLETED',
-                            dataValues,
-                        })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: textbooksStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues,
+                    })
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -1911,8 +1911,8 @@ export function InspectionForm() {
                                             }
                                             goNextFromStep1={goNextFromStep1}
                                             form={form}
-                                        />
-                                    </div>
+                                                />
+                                            </div>
                                 </div>
                             )}
 
@@ -1963,9 +1963,9 @@ export function InspectionForm() {
                                     <ReviewStep
                                         organisationUnit={organisationUnit}
                                         values={values}
-                                        grades={grades}
-                                        gradeOptions={gradeOptions}
-                                        courseOptions={courseOptions}
+                                                grades={grades}
+                                                gradeOptions={gradeOptions}
+                                                courseOptions={courseOptions}
                                         totalTextbooksAllGrades={totalTextbooks}
                                         convertFormValuesToInspectionData={
                                             convertFormValuesToInspectionData
@@ -1973,12 +1973,12 @@ export function InspectionForm() {
                                         analyticsTab={analyticsTab}
                                         setAnalyticsTab={setAnalyticsTab}
                                         actionPointStatusOptions={
-                                            actionPointStatusOptions
-                                        }
+                                                                actionPointStatusOptions
+                                                            }
                                         onBack={() => setStep(2)}
                                         onContinue={
-                                            handleContinueToActionPoints
-                                        }
+                                                        handleContinueToActionPoints
+                                                    }
                                     />
                                 </div>
                             </div>
@@ -1989,13 +1989,13 @@ export function InspectionForm() {
                                     step === 4 ? 'active' : ''
                                 }`}
                             >
-                                <div className="section-card">
+                                    <div className="section-card">
                                     <SignaturesStep
                                         submitted={submitted}
                                         submitting={submitting}
                                         values={values}
-                                        grades={grades}
-                                        gradeOptions={gradeOptions}
+                                                    grades={grades}
+                                                    gradeOptions={gradeOptions}
                                         courseOptions={courseOptions}
                                         actionPoints={actionPoints}
                                         actionPointStatusLabels={
@@ -2006,8 +2006,8 @@ export function InspectionForm() {
                                             handleFormSubmit(values)
                                         }
                                         onReset={resetAll}
-                                    />
-                                </div>
+                                                        />
+                                                    </div>
                             </div>
                         </div>
                     )
