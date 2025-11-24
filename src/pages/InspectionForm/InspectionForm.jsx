@@ -1,32 +1,5 @@
 import { useDataQuery, useAlert, useDataEngine } from '@dhis2/app-runtime'
-import {
-    ReactFinalForm,
-    InputFieldFF,
-    TextAreaFieldFF,
-    hasValue,
-    number,
-    composeValidators,
-    Button,
-    ButtonStrip,
-    InputField,
-    SingleSelectField,
-    SingleSelectOption,
-    Card,
-    Chip,
-    Box,
-    DataTable,
-    DataTableHead,
-    DataTableBody,
-    DataTableRow,
-    DataTableCell,
-    NoticeBox,
-    IconAdd24,
-    IconArrowRight24,
-    IconArrowLeft24,
-    IconCheckmark24,
-    IconSync24,
-    IconDelete24,
-} from '@dhis2/ui'
+import { ReactFinalForm } from '@dhis2/ui'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { useLocation } from 'react-router-dom'
 import './InspectionForm.css'
@@ -44,14 +17,19 @@ import {
     TRACKER_ATTRIBUTE_IDS,
     INSPECTION_PROGRAM_UID,
     TEXTBOOKS_STAGE_UID,
+    INSPECTION_FINDINGS_DATA_ELEMENTS,
 } from '../../api/constants/dataElements.js'
 import {
     userQuery,
+    usersQuery,
     lastInspectionQuery,
     orgUnitsByIdsQuery,
     inspectionProgramMetadataQuery,
     actionPointProgramMetadataQuery,
     actionPointsQuery,
+    actionPointStatusOptionSetQuery,
+    textbooksEventsQuery,
+    oldTextbooksQuery,
     resolveProgramStageId,
     resolveProgramStageDataElement,
     resolveDataElementId,
@@ -63,28 +41,21 @@ import {
     updateEvent as updateTrackerEvent,
     deleteTrackerEvent,
 } from '../../api/tracker.js'
-import ActionPointsEditor from '../../components/actionPoints/ActionPointsEditor.jsx'
-import ActionPointsList from '../../components/actionPoints/ActionPointsList.jsx'
-import ClusterComparison from '../../components/analytics/ClusterComparison.jsx'
-import ExecutiveSummary from '../../components/analytics/ExecutiveSummary.jsx'
-import HistoricalTrends from '../../components/analytics/HistoricalTrends.jsx'
-import StandardsCompliance from '../../components/analytics/StandardsCompliance.jsx'
 import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper.jsx'
 import { Stepper } from '../../components/common/Stepper.jsx'
-import InspectionSummary from '../../components/inspection/InspectionSummary.jsx'
+import { InspectionDetailsStep } from '../../components/inspection/InspectionDetailsStep.jsx'
+import { ReviewStep } from '../../components/inspection/ReviewStep.jsx'
 import { SchoolSelectionStep } from '../../components/inspection/SchoolSelectionStep.jsx'
+import { SignaturesStep } from '../../components/inspection/SignaturesStep.jsx'
+import {
+    parseIntOrZero,
+    gradeTotal,
+    totalTextbooksAllGrades,
+    computeTotals,
+    convertFormValuesToInspectionData,
+} from '../../utils/inspectionFormUtils.js'
+import { useGrades } from '../../utils/useGrades.js'
 import { normalizeDateValue } from '../../utils/validation.js'
-
-// Query to fetch users for assigned person dropdown
-const usersQuery = {
-    users: {
-        resource: 'users',
-        params: {
-            fields: 'id,displayName,userCredentials[username]',
-            paging: false,
-        },
-    },
-}
 
 export function InspectionForm() {
     // Setup alerts
@@ -124,222 +95,17 @@ export function InspectionForm() {
     // use `step` state (declared above) to control the wizard; remove redundant currentStep
 
     // === Textbooks by Grade: grades -> subjects -> textbooks ===
-    const [grades, setGrades] = useState([])
-
-    // Helpers for textbooks breakdown
-    const parseIntOrZero = (value) => Number.parseInt(value ?? '', 10) || 0
-
-    // Custom number validator that handles empty strings and edge cases
-    // eslint-disable-next-line no-unused-vars
-    const validateNumberField = (value) => {
-        if (value === '' || value === null || value === undefined) {
-            return 'This field is required'
-        }
-        const num = Number(value)
-        if (isNaN(num) || !isFinite(num)) {
-            return 'Please enter a valid number'
-        }
-        if (num < 0) {
-            return 'Please enter a number greater than or equal to 0'
-        }
-        return undefined
-    }
-
-    // Convert form values to inspectionData format for analytics
-    const convertFormValuesToInspectionData = (formValues, totalTextbooks) => {
-        // Data element IDs in the order expected by ExecutiveSummary
-        const dataElementIds = [
-            'CwCO0onUS3i', // Seats (chairs + tables)
-            'USYxhF6H5FR', // Textbooks
-            'ya5SyA5hej4', // Classrooms
-            'I13NTyLrHBm', // Toilets (unisex)
-            'QXcKg7GSr4e', // Toilets (male)
-            'OGmIo4kFUYr', // Toilets (female)
-            'I6aqhOJ2rDV', // Female students
-            'cHMygNmoXlN', // Male students
-            'GeTJ7TuFmKX', // Female teachers
-            'L5oQRCt1xPF', // Male teachers
-        ]
-
-        const totalSeats =
-            parseIntOrZero(formValues.numberOfChairs) +
-            parseIntOrZero(formValues.numberOfTables)
-
-        // Format date as "YYYY-MM-DD HH:mm:ss" for compatibility with analytics
-        const visitDate =
-            formValues.visitDate || new Date().toISOString().split('T')[0]
-        const formattedDate = `${visitDate} 00:00:00`
-
-        // Create headers array - ExecutiveSummary looks for data element IDs in headers
-        // The structure should match what the analytics API returns
-        const headers = ['ou', 'eventdate', ...dataElementIds]
-
-        // Create row array with values matching header order
-        // ExecutiveSummary expects row[2] to be the date (based on its code)
-        // But it also maps by header name, so we'll include both
-        const row = [
-            formValues.orgUnit || '', // ou (index 0)
-            '', // placeholder (index 1) - ExecutiveSummary uses row[2] for date
-            formattedDate, // eventdate (index 2) - this is what ExecutiveSummary reads
-            totalSeats, // CwCO0onUS3i (index 3)
-            totalTextbooks, // USYxhF6H5FR (index 4)
-            parseIntOrZero(formValues.numberOfClassrooms), // ya5SyA5hej4 (index 5)
-            parseIntOrZero(formValues.toiletsUnisex), // I13NTyLrHBm (index 6)
-            parseIntOrZero(formValues.toiletsMale), // QXcKg7GSr4e (index 7)
-            parseIntOrZero(formValues.toiletsFemale), // OGmIo4kFUYr (index 8)
-            parseIntOrZero(formValues.numberOfFemaleStudents), // I6aqhOJ2rDV (index 9)
-            parseIntOrZero(formValues.numberOfMaleStudents), // cHMygNmoXlN (index 10)
-            parseIntOrZero(formValues.numberOfFemaleTeachers), // GeTJ7TuFmKX (index 11)
-            parseIntOrZero(formValues.numberOfMaleTeachers), // L5oQRCt1xPF (index 12)
-        ]
-
-        return {
-            headers,
-            row,
-            parsed: {},
-        }
-    }
-    const gradeTotal = (grade) =>
-        (grade?.subjects || []).reduce(
-            (sum, subject) => sum + parseIntOrZero(subject.textbooks),
-            0
-        )
-    const totalTextbooksAllGrades = grades.reduce(
-        (sum, g) => sum + gradeTotal(g),
-        0
-    )
-
-    const addGrade = () =>
-        setGrades((prev) => [
-            ...prev,
-            {
-                id: Date.now() + Math.random(),
-                levelOptionId: '',
-                levelOptionCode: '',
-                levelLabel: '',
-                subjects: [],
-            },
-        ])
-
-    const setGradeOption = (gradeIndex, optionId, optionMeta) =>
-        setGrades((prev) =>
-            prev.map((g, i) =>
-                i === gradeIndex
-                    ? {
-                          ...g,
-                          levelOptionId: optionId || '',
-                          levelOptionCode: optionMeta?.code || optionId || '',
-                          levelLabel:
-                              optionMeta?.displayName ||
-                              optionMeta?.name ||
-                              optionMeta?.code ||
-                              optionId ||
-                              '',
-                      }
-                    : g
-            )
-        )
-
-    const addSubject = (gradeIndex) =>
-        setGrades((prev) =>
-            prev.map((g, i) =>
-                i === gradeIndex
-                    ? {
-                          ...g,
-                          subjects: [
-                              ...g.subjects,
-                              {
-                                  id: Date.now() + Math.random(),
-                                  courseOptionId: '',
-                                  courseOptionCode: '',
-                                  courseLabel: '',
-                                  textbooks: '',
-                              },
-                          ],
-                      }
-                    : g
-            )
-        )
-
-    const setSubjectCourseOption = ({
-        gradeIndex,
-        subjectIndex,
-        optionId,
-        optionMeta,
-    }) =>
-        setGrades((prev) =>
-            prev.map((g, i) =>
-                i === gradeIndex
-                    ? {
-                          ...g,
-                          subjects: g.subjects.map((s, j) =>
-                              j === subjectIndex
-                                  ? {
-                                        ...s,
-                                        courseOptionId: optionId || '',
-                                        courseOptionCode:
-                                            optionMeta?.code || optionId || '',
-                                        courseLabel:
-                                            optionMeta?.displayName ||
-                                            optionMeta?.name ||
-                                            optionMeta?.code ||
-                                            optionId ||
-                                            '',
-                                    }
-                                  : s
-                          ),
-                      }
-                    : g
-            )
-        )
-
-    const updateSubject = ({ gradeIndex, subjectIndex, field, value }) =>
-        setGrades((prev) =>
-            prev.map((g, i) =>
-                i === gradeIndex
-                    ? {
-                          ...g,
-                          subjects: g.subjects.map((s, j) =>
-                              j === subjectIndex ? { ...s, [field]: value } : s
-                          ),
-                      }
-                    : g
-            )
-        )
-
-    const removeSubject = (gradeIndex, subjectIndex) =>
-        setGrades((prev) =>
-            prev.map((g, i) =>
-                i === gradeIndex
-                    ? {
-                          ...g,
-                          subjects: g.subjects.filter(
-                              (_, j) => j !== subjectIndex
-                          ),
-                      }
-                    : g
-            )
-        )
-
-    const removeGrade = (gradeIndex) =>
-        setGrades((prev) => prev.filter((_, i) => i !== gradeIndex))
-
-    // Totals for learners/teachers/toilets - computed from form values
-    const computeTotals = (values) => ({
-        totalLearners:
-            parseIntOrZero(values.numberOfMaleStudents) +
-            parseIntOrZero(values.numberOfFemaleStudents),
-        totalTeachers:
-            parseIntOrZero(values.numberOfMaleTeachers) +
-            parseIntOrZero(values.numberOfFemaleTeachers),
-        totalToilets:
-            parseIntOrZero(values.toiletsMale) +
-            parseIntOrZero(values.toiletsFemale) +
-            parseIntOrZero(values.toiletsUnisex),
-        totalSeatsDesks:
-            parseIntOrZero(values.numberOfChairs) +
-            parseIntOrZero(values.numberOfTables),
-    })
+    const {
+        grades,
+        setGrades,
+        addGrade,
+        setGradeOption,
+        addSubject,
+        setSubjectCourseOption,
+        updateSubject,
+        removeSubject,
+        removeGrade,
+    } = useGrades()
 
     const dataEngine = useDataEngine()
     const {
@@ -388,14 +154,6 @@ export function InspectionForm() {
     }, [actionPointProgramMetadata])
 
     // Fetch action point status option set directly
-    const actionPointStatusOptionSetQuery = {
-        optionSet: {
-            resource: 'optionSets/tlBBrtz9yiQ',
-            params: {
-                fields: 'id,name,options[id,code,name,displayName]',
-            },
-        },
-    }
     const { data: actionPointStatusOptionSetData } = useDataQuery(
         actionPointStatusOptionSetQuery
     )
@@ -515,20 +273,6 @@ export function InspectionForm() {
     })
 
     // Lazy query to fetch textbook events for pre-filling
-    const textbooksEventsQuery = {
-        events: {
-            resource: 'tracker/events',
-            params: ({ enrollment, occurredAt }) => ({
-                program: INSPECTION_PROGRAM_UID,
-                programStage: TEXTBOOKS_STAGE_UID,
-                enrollment,
-                occurredAt,
-                status: 'COMPLETED',
-                fields: 'event,enrollment,occurredAt,dataValues[dataElement,value]',
-                skipPaging: true,
-            }),
-        },
-    }
     const { refetch: fetchTextbooksEvents } = useDataQuery(
         textbooksEventsQuery,
         {
@@ -562,23 +306,41 @@ export function InspectionForm() {
         // Textbooks are now stored in separate events, not in comments
         // No need to parse from comments anymore
 
-        // CwCO0onUS3i contains total seats/desks, split evenly
-        const totalSeatsDesks = getValue('CwCO0onUS3i')
+        // SEATS contains total seats/desks, split evenly
+        const totalSeatsDesks = getValue(
+            INSPECTION_FINDINGS_DATA_ELEMENTS.SEATS
+        )
         const seatsDesks = totalSeatsDesks ? Number(totalSeatsDesks) : 0
 
         return {
-            numberOfClassrooms: getValue('ya5SyA5hej4'),
+            numberOfClassrooms: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.CLASSROOMS
+            ),
             numberOfChairs: seatsDesks
                 ? String(Math.floor(seatsDesks / 2))
                 : '',
             numberOfTables: seatsDesks ? String(Math.ceil(seatsDesks / 2)) : '',
-            toiletsMale: getValue('QXcKg7GSr4e'),
-            toiletsFemale: getValue('OGmIo4kFUYr'),
-            toiletsUnisex: getValue('I13NTyLrHBm'),
-            numberOfFemaleStudents: getValue('I6aqhOJ2rDV'),
-            numberOfMaleStudents: getValue('cHMygNmoXlN'),
-            numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
-            numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
+            toiletsMale: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_MALE
+            ),
+            toiletsFemale: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_FEMALE
+            ),
+            toiletsUnisex: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_UNISEX
+            ),
+            numberOfFemaleStudents: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.FEMALE_STUDENTS
+            ),
+            numberOfMaleStudents: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.MALE_STUDENTS
+            ),
+            numberOfFemaleTeachers: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.FEMALE_TEACHERS
+            ),
+            numberOfMaleTeachers: getValue(
+                INSPECTION_FINDINGS_DATA_ELEMENTS.MALE_TEACHERS
+            ),
             // grades are now fetched from separate textbook events, not from comments
         }
     }
@@ -745,6 +507,8 @@ export function InspectionForm() {
                                     await fetchTextbooksEvents({
                                         enrollment: enrollmentId,
                                         occurredAt: lastInspectionDate,
+                                        program: INSPECTION_PROGRAM_UID,
+                                        programStage: TEXTBOOKS_STAGE_UID,
                                     })
                                 const textbooksEvents =
                                     textbooksResult?.events?.events ||
@@ -1238,30 +1002,39 @@ export function InspectionForm() {
         // Filter out undefined, null, or empty string values
         const baseValues = [
             {
-                dataElement: 'CwCO0onUS3i',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.SEATS,
                 value: String(totalSeatsDesks || '0'),
             },
             {
-                dataElement: 'ya5SyA5hej4',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.CLASSROOMS,
                 value: data.numberOfClassrooms || '0',
             },
-            { dataElement: 'QXcKg7GSr4e', value: data.toiletsMale || '0' },
-            { dataElement: 'OGmIo4kFUYr', value: data.toiletsFemale || '0' },
-            { dataElement: 'I13NTyLrHBm', value: data.toiletsUnisex || '0' },
             {
-                dataElement: 'I6aqhOJ2rDV',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_MALE,
+                value: data.toiletsMale || '0',
+            },
+            {
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_FEMALE,
+                value: data.toiletsFemale || '0',
+            },
+            {
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.TOILETS_UNISEX,
+                value: data.toiletsUnisex || '0',
+            },
+            {
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.FEMALE_STUDENTS,
                 value: data.numberOfFemaleStudents || '0',
             },
             {
-                dataElement: 'cHMygNmoXlN',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.MALE_STUDENTS,
                 value: data.numberOfMaleStudents || '0',
             },
             {
-                dataElement: 'GeTJ7TuFmKX',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.FEMALE_TEACHERS,
                 value: data.numberOfFemaleTeachers || '0',
             },
             {
-                dataElement: 'L5oQRCt1xPF',
+                dataElement: INSPECTION_FINDINGS_DATA_ELEMENTS.MALE_TEACHERS,
                 value: data.numberOfMaleTeachers || '0',
             },
         ].filter(
@@ -1888,22 +1661,20 @@ export function InspectionForm() {
             // This ensures that if grades/subjects are removed, they are also removed from DHIS2
             if (enrollmentToUse && textbooksStageId) {
                 try {
-                    const oldTextbooksQuery = {
+                    // Evaluate params for engine.query() usage
+                    const oldTextbooksQueryResolved = {
                         events: {
-                            resource: 'tracker/events',
-                            params: {
+                            resource: oldTextbooksQuery.events.resource,
+                            params: oldTextbooksQuery.events.params({
                                 program: INSPECTION_PROGRAM_UID,
                                 programStage: textbooksStageId,
                                 enrollment: enrollmentToUse,
                                 occurredAt: occurredAt.split('T')[0],
-                                status: 'COMPLETED',
-                                fields: 'event,occurredAt',
-                                skipPaging: true,
-                            },
+                            }),
                         },
                     }
                     const oldTextbooksData = await dataEngine.query(
-                        oldTextbooksQuery
+                        oldTextbooksQueryResolved
                     )
                     const oldTextbooksEvents =
                         oldTextbooksData?.events?.events ||
@@ -2076,12 +1847,12 @@ export function InspectionForm() {
                     }
 
                     // Compute totals from current form values
-                    // eslint-disable-next-line no-unused-vars
-                    const { totalLearners, totalTeachers, totalSeatsDesks } =
+                    const { totalLearners, totalTeachers } =
                         computeTotals(values)
                     const actionPoints = Array.isArray(values.actionPoints)
                         ? values.actionPoints
                         : []
+                    const totalTextbooks = totalTextbooksAllGrades(grades)
 
                     const updateActionPointField = (index, field, newValue) => {
                         const updated = actionPoints.map((ap, i) =>
@@ -2152,604 +1923,33 @@ export function InspectionForm() {
                                 }`}
                             >
                                 <div className="section-card">
-                                    <Box className="box-padding-16">
-                                        <Box className="box-flex-row">
-                                            <Chip>
-                                                {values.schoolName ||
-                                                    'No school selected'}
-                                            </Chip>
-                                        </Box>
-
-                                        {/* Top meta */}
-                                        <ReactFinalForm.Field
-                                            className="datainput-field"
-                                            name="inspectorName"
-                                            label="Inspector Name"
-                                            component={InputFieldFF}
-                                            disabled
-                                            validate={hasValue}
-                                        />
-                                        <ReactFinalForm.Field
-                                            className="datainput-field"
-                                            name="visitDate"
-                                            label="Visit Date"
-                                            component={InputFieldFF}
-                                            type="date"
-                                            validate={hasValue}
-                                        />
-
-                                        {/* Student Enrollment */}
-                                        <h4 className="sub-header">
-                                            Student Enrollment
-                                        </h4>
-                                        <p className="muted-help">
-                                            Current number of learners at the
-                                            school
-                                        </p>
-                                        <div className="grid-2">
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfMaleStudents"
-                                                label="Male Students"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfFemaleStudents"
-                                                label="Female Students"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="total-banner banner-row">
-                                            <span>
-                                                Total Number of Learners:
-                                            </span>
-                                            <span className="banner-count-right">
-                                                {totalLearners}
-                                            </span>
-                                        </div>
-
-                                        {/* Teaching Staff */}
-                                        <h4 className="sub-header">
-                                            Teaching Staff
-                                        </h4>
-                                        <p className="muted-help">
-                                            Number of active teachers at the
-                                            school
-                                        </p>
-                                        <div className="grid-2">
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfMaleTeachers"
-                                                label="Male Teachers"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfFemaleTeachers"
-                                                label="Female Teachers"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="total-banner banner-row">
-                                            <span>
-                                                Total Number of Teachers:
-                                            </span>
-                                            <span className="banner-count-right">
-                                                {totalTeachers}
-                                            </span>
-                                        </div>
-
-                                        {/* School Resources */}
-                                        <h4 className="sub-header">
-                                            School Resources
-                                        </h4>
-                                        <p className="muted-help">
-                                            Current physical resources available
-                                        </p>
-                                        <div className="grid-2">
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfClassrooms"
-                                                label="Number of Classrooms"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfChairs"
-                                                label="Number of Chairs"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="grid-2">
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="numberOfTables"
-                                                label="Number of Tables"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                        </div>
-                                        <div className="grid-3">
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="toiletsMale"
-                                                label="Toilets (Male)"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="toiletsFemale"
-                                                label="Toilets (Female)"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="toiletsUnisex"
-                                                label="Toilets (Unisex)"
-                                                component={InputFieldFF}
-                                                type="number"
-                                                min="0"
-                                                validate={composeValidators(
-                                                    hasValue,
-                                                    number
-                                                )}
-                                            />
-                                        </div>
-
-                                        {/* === Textbooks by School Level & Course === */}
-                                        <h4 className="sub-header">
-                                            Textbooks by School Level & Course
-                                        </h4>
-                                        <p className="muted-help">
-                                            Select a school level and course
-                                            from the defined option sets, then
-                                            enter the number of textbooks
-                                        </p>
-
-                                        <>
-                                            {grades.map((g, gi) => {
-                                                return (
-                                                    <div
-                                                        key={g.id}
-                                                        className="grade-card"
-                                                    >
-                                                        {/* School Level select */}
-                                                        <SingleSelectField
-                                                            label="School Level"
-                                                            selected={
-                                                                g.levelOptionId
-                                                            }
-                                                            onChange={({
-                                                                selected,
-                                                            }) => {
-                                                                const meta =
-                                                                    gradeOptions.find(
-                                                                        (opt) =>
-                                                                            opt.id ===
-                                                                            selected
-                                                                    )
-                                                                setGradeOption(
-                                                                    gi,
-                                                                    selected,
-                                                                    meta
-                                                                )
-                                                            }}
-                                                            placeholder={
-                                                                gradeOptions.length >
-                                                                0
-                                                                    ? 'Choose school level...'
-                                                                    : 'No options available'
-                                                            }
-                                                            disabled={
-                                                                gradeOptions.length ===
-                                                                0
-                                                            }
-                                                        >
-                                                            {gradeOptions.map(
-                                                                (opt) => (
-                                                                    <SingleSelectOption
-                                                                        key={
-                                                                            opt.id
-                                                                        }
-                                                                        value={
-                                                                            opt.id
-                                                                        }
-                                                                        label={
-                                                                            opt.displayName ||
-                                                                            opt.name ||
-                                                                            opt.code ||
-                                                                            opt.id
-                                                                        }
-                                                                    />
-                                                                )
-                                                            )}
-                                                        </SingleSelectField>
-
-                                                        {/* Courses Table */}
-                                                        <div className="subjects-box">
-                                                            <DataTable>
-                                                                <DataTableHead>
-                                                                    <DataTableRow>
-                                                                        <DataTableCell>
-                                                                            Course
-                                                                        </DataTableCell>
-                                                                        <DataTableCell>
-                                                                            Textbooks
-                                                                        </DataTableCell>
-                                                                        <DataTableCell>
-                                                                            Actions
-                                                                        </DataTableCell>
-                                                                    </DataTableRow>
-                                                                </DataTableHead>
-                                                                <DataTableBody>
-                                                                    {(
-                                                                        g.subjects ||
-                                                                        []
-                                                                    ).map(
-                                                                        (
-                                                                            s,
-                                                                            si
-                                                                        ) => (
-                                                                            <DataTableRow
-                                                                                key={
-                                                                                    s.id
-                                                                                }
-                                                                            >
-                                                                                <DataTableCell>
-                                                                                    {/* Course select */}
-                                                                                    <SingleSelectField
-                                                                                        label="Course"
-                                                                                        selected={
-                                                                                            s.courseOptionId
-                                                                                        }
-                                                                                        onChange={({
-                                                                                            selected,
-                                                                                        }) => {
-                                                                                            const meta =
-                                                                                                courseOptions.find(
-                                                                                                    (
-                                                                                                        opt
-                                                                                                    ) =>
-                                                                                                        opt.id ===
-                                                                                                        selected
-                                                                                                )
-                                                                                            setSubjectCourseOption(
-                                                                                                {
-                                                                                                    gradeIndex:
-                                                                                                        gi,
-                                                                                                    subjectIndex:
-                                                                                                        si,
-                                                                                                    optionId:
-                                                                                                        selected,
-                                                                                                    optionMeta:
-                                                                                                        meta,
-                                                                                                }
-                                                                                            )
-                                                                                        }}
-                                                                                        placeholder={
-                                                                                            courseOptions.length >
-                                                                                            0
-                                                                                                ? 'Choose course...'
-                                                                                                : 'No options available'
-                                                                                        }
-                                                                                        disabled={
-                                                                                            courseOptions.length ===
-                                                                                            0
-                                                                                        }
-                                                                                    >
-                                                                                        {courseOptions.map(
-                                                                                            (
-                                                                                                opt
-                                                                                            ) => (
-                                                                                                <SingleSelectOption
-                                                                                                    key={
-                                                                                                        opt.id
-                                                                                                    }
-                                                                                                    value={
-                                                                                                        opt.id
-                                                                                                    }
-                                                                                                    label={
-                                                                                                        opt.displayName ||
-                                                                                                        opt.name ||
-                                                                                                        opt.code ||
-                                                                                                        opt.id
-                                                                                                    }
-                                                                                                />
-                                                                                            )
-                                                                                        )}
-                                                                                    </SingleSelectField>
-                                                                                </DataTableCell>
-                                                                                <DataTableCell>
-                                                                                    {/* Textbooks count input */}
-                                                                                    <InputField
-                                                                                        label="Textbooks"
-                                                                                        type="number"
-                                                                                        min="0"
-                                                                                        value={
-                                                                                            s.textbooks
-                                                                                        }
-                                                                                        onChange={({
-                                                                                            value,
-                                                                                        }) =>
-                                                                                            updateSubject(
-                                                                                                {
-                                                                                                    gradeIndex:
-                                                                                                        gi,
-                                                                                                    subjectIndex:
-                                                                                                        si,
-                                                                                                    field: 'textbooks',
-                                                                                                    value,
-                                                                                                }
-                                                                                            )
-                                                                                        }
-                                                                                    />
-                                                                                </DataTableCell>
-                                                                                <DataTableCell>
-                                                                                    <Button
-                                                                                        small
-                                                                                        secondary
-                                                                                        icon={
-                                                                                            <IconDelete24 />
-                                                                                        }
-                                                                                        onClick={() =>
-                                                                                            removeSubject(
-                                                                                                gi,
-                                                                                                si
-                                                                                            )
-                                                                                        }
-                                                                                    >
-                                                                                        Delete
-                                                                                    </Button>
-                                                                                </DataTableCell>
-                                                                            </DataTableRow>
-                                                                        )
-                                                                    )}
-                                                                </DataTableBody>
-                                                            </DataTable>
-                                                            <div className="subjects-footer-row">
-                                                                <Button
-                                                                    small
-                                                                    icon={
-                                                                        <IconAdd24 />
-                                                                    }
-                                                                    onClick={() =>
-                                                                        addSubject(
-                                                                            gi
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    Add Course
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-
-                                                        {/* Display total for this level */}
-                                                        <div className="grade-total">
-                                                            {g.levelLabel?.trim() ||
-                                                                gradeOptions.find(
-                                                                    (opt) =>
-                                                                        opt.id ===
-                                                                        g.levelOptionId
-                                                                )
-                                                                    ?.displayName ||
-                                                                'Level'}{' '}
-                                                            Total:{' '}
-                                                            {gradeTotal(g)}{' '}
-                                                            textbooks
-                                                        </div>
-                                                        {/* Delete Grade button */}
-                                                        <div className="grade-footer-row">
-                                                            <Button
-                                                                small
-                                                                secondary
-                                                                icon={
-                                                                    <IconDelete24 />
-                                                                }
-                                                                onClick={() =>
-                                                                    removeGrade(
-                                                                        gi
-                                                                    )
-                                                                }
-                                                            >
-                                                                Remove Grade
-                                                            </Button>
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                            <div className="textbooks-footer-row">
-                                                <Button
-                                                    small
-                                                    icon={<IconAdd24 />}
-                                                    onClick={addGrade}
-                                                >
-                                                    Add School Level
-                                                </Button>
-                                            </div>
-                                        </>
-                                        <div className="total-banner banner-row">
-                                            <span>
-                                                Total Textbooks Across All
-                                                Levels:
-                                            </span>
-                                            <span className="banner-count-right">
-                                                {totalTextbooksAllGrades}{' '}
-                                                textbooks
-                                            </span>
-                                        </div>
-
-                                        {/* Action Points */}
-                                        <h4 className="sub-header">
-                                            Action Points
-                                        </h4>
-                                        <p className="muted-help">
-                                            Capture follow-up actions agreed
-                                            with the school. Only action points
-                                            marked as confirmed will be saved.
-                                        </p>
-                                        <ReactFinalForm.Field
-                                            className="datainput-field"
-                                            name="actionPoints"
-                                        >
-                                            {({
-                                                input: { value, onChange },
-                                            }) => {
-                                                const currentActionPoints =
-                                                    Array.isArray(value)
-                                                        ? value
-                                                        : []
-
-                                                const handleAdd = () => {
-                                                    // Get the first available option value as default
-                                                    const defaultStatus =
-                                                        actionPointStatusOptions.length >
-                                                        0
-                                                            ? actionPointStatusOptions[0]
-                                                                  .value
-                                                            : 'PENDING'
-                                                    const newActionPoint = {
-                                                        id:
-                                                            Date.now() +
-                                                            Math.random(),
-                                                        description: '',
-                                                        dueDate: '',
-                                                        status: defaultStatus,
-                                                        comment: '',
-                                                        confirmed: false,
-                                                    }
-                                                    onChange([
-                                                        ...currentActionPoints,
-                                                        newActionPoint,
-                                                    ])
-                                                }
-
-                                                const handleUpdate = (
-                                                    index,
-                                                    field,
-                                                    newValue
-                                                ) => {
-                                                    const updated =
-                                                        currentActionPoints.map(
-                                                            (ap, i) =>
-                                                                i === index
-                                                                    ? {
-                                                                          ...ap,
-                                                                          [field]:
-                                                                              newValue,
-                                                                      }
-                                                                    : ap
-                                                        )
-                                                    onChange(updated)
-                                                }
-
-                                                const handleRemove = (
-                                                    index
-                                                ) => {
-                                                    const updated =
-                                                        currentActionPoints.filter(
-                                                            (_, i) =>
-                                                                i !== index
-                                                        )
-                                                    onChange(updated)
-                                                }
-
-                                                return (
-                                                    <ActionPointsEditor
-                                                        actionPoints={
-                                                            currentActionPoints
-                                                        }
-                                                        onAdd={handleAdd}
-                                                        onUpdate={handleUpdate}
-                                                        onRemove={handleRemove}
-                                                        statusOptions={
-                                                            actionPointStatusOptions
-                                                        }
-                                                    />
-                                                )
-                                            }}
-                                        </ReactFinalForm.Field>
-
-                                        <ReactFinalForm.Field
-                                            className="datainput-field"
-                                            name="comments"
-                                            label="Comments"
-                                            component={TextAreaFieldFF}
-                                            rows={4}
-                                        />
-
-                                        <div className="actions-row">
-                                            <ButtonStrip>
-                                                <Button
-                                                    icon={<IconArrowLeft24 />}
-                                                    onClick={() => setStep(1)}
-                                                >
-                                                    Back
-                                                </Button>
-                                                <Button
-                                                    primary
-                                                    icon={<IconArrowRight24 />}
-                                                    onClick={handleReview}
-                                                    disabled={!organisationUnit}
-                                                >
-                                                    Continue to Review
-                                                </Button>
-                                            </ButtonStrip>
-                                        </div>
-                                    </Box>
+                                    <InspectionDetailsStep
+                                        form={form}
+                                        values={values}
+                                        organisationUnit={organisationUnit}
+                                        grades={grades}
+                                        setGrades={setGrades}
+                                        gradeOptions={gradeOptions}
+                                        courseOptions={courseOptions}
+                                        actionPointStatusOptions={
+                                            actionPointStatusOptions
+                                        }
+                                        totalLearners={totalLearners}
+                                        totalTeachers={totalTeachers}
+                                        totalTextbooksAllGrades={totalTextbooks}
+                                        onBack={() => setStep(1)}
+                                        onContinue={handleReview}
+                                        gradeTotal={gradeTotal}
+                                        addGrade={addGrade}
+                                        setGradeOption={setGradeOption}
+                                        addSubject={addSubject}
+                                        setSubjectCourseOption={
+                                            setSubjectCourseOption
+                                        }
+                                        updateSubject={updateSubject}
+                                        removeSubject={removeSubject}
+                                        removeGrade={removeGrade}
+                                    />
                                 </div>
                             </div>
 
@@ -2760,273 +1960,26 @@ export function InspectionForm() {
                                 }`}
                             >
                                 <div className="section-card review-card">
-                                    <Box className="box-padding-16">
-                                        <h3 className="review-heading">
-                                            Review inspection
-                                        </h3>
-
-                                        {/* Analytics Section */}
-                                        {organisationUnit && (
-                                            <Box className="analytics-section">
-                                                <hr className="analytics-divider" />
-                                                <h4 className="sub-header analytics-header">
-                                                    Analytics
-                                                </h4>
-
-                                                {/* Tabs */}
-                                                <Box
-                                                    className="tabs-container"
-                                                    display="flex"
-                                                    gap="0.5rem"
-                                                    marginBottom="1rem"
-                                                >
-                                                    {[
-                                                        {
-                                                            id: 'summary',
-                                                            label: 'Executive Summary',
-                                                        },
-                                                        {
-                                                            id: 'standards',
-                                                            label: 'Standards Compliance',
-                                                        },
-                                                        {
-                                                            id: 'trends',
-                                                            label: 'Historical Trends',
-                                                        },
-                                                        {
-                                                            id: 'comparison',
-                                                            label: 'Cluster Comparison',
-                                                        },
-                                                    ].map((tab) => (
-                                                        <button
-                                                            key={tab.id}
-                                                            className={`tab-btn ${
-                                                                analyticsTab ===
-                                                                tab.id
-                                                                    ? 'active'
-                                                                    : ''
-                                                            }`}
-                                                            onClick={() =>
-                                                                setAnalyticsTab(
-                                                                    tab.id
-                                                                )
-                                                            }
-                                                        >
-                                                            {tab.label}
-                                                        </button>
-                                                    ))}
-                                                </Box>
-
-                                                {/* Tab Content */}
-                                                <Box className="tab-content">
-                                                    {analyticsTab ===
-                                                        'summary' && (
-                                                        <ExecutiveSummary
-                                                            school={
-                                                                organisationUnit
-                                                            }
-                                                            inspectionData={convertFormValuesToInspectionData(
-                                                                values,
-                                                                totalTextbooksAllGrades
-                                                            )}
-                                                        />
-                                                    )}
-                                                    {analyticsTab ===
-                                                        'standards' && (
-                                                        <Card className="analytics-card">
-                                                            <StandardsCompliance
-                                                                school={
-                                                                    organisationUnit
-                                                                }
-                                                                inspectionData={convertFormValuesToInspectionData(
-                                                                    values,
-                                                                    totalTextbooksAllGrades
-                                                                )}
-                                                            />
-                                                        </Card>
-                                                    )}
-                                                    {analyticsTab ===
-                                                        'trends' && (
-                                                        <Card className="analytics-card">
-                                                            <HistoricalTrends
-                                                                school={
-                                                                    organisationUnit
-                                                                }
-                                                                inspectionData={convertFormValuesToInspectionData(
-                                                                    values,
-                                                                    totalTextbooksAllGrades
-                                                                )}
-                                                            />
-                                                        </Card>
-                                                    )}
-                                                    {analyticsTab ===
-                                                        'comparison' && (
-                                                        <Card className="analytics-card">
-                                                            <ClusterComparison
-                                                                school={
-                                                                    organisationUnit
-                                                                }
-                                                                inspectionData={convertFormValuesToInspectionData(
-                                                                    values,
-                                                                    totalTextbooksAllGrades
-                                                                )}
-                                                            />
-                                                        </Card>
-                                                    )}
-                                                </Box>
-                                            </Box>
-                                        )}
-                                        <Box className="modal-summary">
-                                            <InspectionSummary
-                                                schoolName={
-                                                    organisationUnit?.displayName ||
-                                                    organisationUnit?.name ||
-                                                    ''
-                                                }
-                                                inspectorName={
-                                                    values.inspectorSignature ||
-                                                    ''
-                                                }
-                                                visitDate={values.date}
-                                                numberOfClassrooms={
-                                                    values.numberOfClassrooms
-                                                }
-                                                numberOfMaleStudents={
-                                                    values.numberOfMaleStudents
-                                                }
-                                                numberOfFemaleStudents={
-                                                    values.numberOfFemaleStudents
-                                                }
-                                                numberOfMaleTeachers={
-                                                    values.numberOfMaleTeachers
-                                                }
-                                                numberOfFemaleTeachers={
-                                                    values.numberOfFemaleTeachers
-                                                }
-                                                grades={grades}
-                                                gradeOptions={gradeOptions}
-                                                courseOptions={courseOptions}
-                                                totalTextbooks={
-                                                    totalTextbooksAllGrades
-                                                }
-                                            />
-
-                                            {/* Action Points Section */}
-                                            <h4 className="sub-header action-points-header">
-                                                Action Points
-                                            </h4>
-                                            <p className="muted-help">
-                                                Capture follow-up actions agreed
-                                                with the school. Only action
-                                                points marked as confirmed will
-                                                be saved.
-                                            </p>
-                                            <ReactFinalForm.Field
-                                                className="datainput-field"
-                                                name="actionPoints"
-                                            >
-                                                {({
-                                                    input: { value, onChange },
-                                                }) => {
-                                                    const currentActionPoints =
-                                                        Array.isArray(value)
-                                                            ? value
-                                                            : []
-
-                                                    const handleAdd = () => {
-                                                        // Get the first available option value as default
-                                                        const defaultStatus =
-                                                            actionPointStatusOptions.length >
-                                                            0
-                                                                ? actionPointStatusOptions[0]
-                                                                      .value
-                                                                : 'PENDING'
-                                                        const newActionPoint = {
-                                                            id:
-                                                                Date.now() +
-                                                                Math.random(),
-                                                            description: '',
-                                                            dueDate: '',
-                                                            status: defaultStatus,
-                                                            confirmed: false,
-                                                        }
-                                                        onChange([
-                                                            ...currentActionPoints,
-                                                            newActionPoint,
-                                                        ])
-                                                    }
-
-                                                    const handleUpdate = (
-                                                        index,
-                                                        field,
-                                                        newValue
-                                                    ) => {
-                                                        const updated =
-                                                            currentActionPoints.map(
-                                                                (ap, i) =>
-                                                                    i === index
-                                                                        ? {
-                                                                              ...ap,
-                                                                              [field]:
-                                                                                  newValue,
-                                                                          }
-                                                                        : ap
-                                                            )
-                                                        onChange(updated)
-                                                    }
-
-                                                    const handleRemove = (
-                                                        index
-                                                    ) => {
-                                                        const updated =
-                                                            currentActionPoints.filter(
-                                                                (_, i) =>
-                                                                    i !== index
-                                                            )
-                                                        onChange(updated)
-                                                    }
-
-                                                    return (
-                                                        <ActionPointsEditor
-                                                            actionPoints={
-                                                                currentActionPoints
-                                                            }
-                                                            onAdd={handleAdd}
-                                                            onUpdate={
-                                                                handleUpdate
-                                                            }
-                                                            onRemove={
-                                                                handleRemove
-                                                            }
-                                                            statusOptions={
-                                                                actionPointStatusOptions
-                                                            }
-                                                        />
-                                                    )
-                                                }}
-                                            </ReactFinalForm.Field>
-                                        </Box>
-
-                                        <Box className="modal-summary">
-                                            <ButtonStrip>
-                                                <Button
-                                                    icon={<IconArrowLeft24 />}
-                                                    onClick={() => setStep(2)}
-                                                >
-                                                    Back
-                                                </Button>
-                                                <Button
-                                                    primary
-                                                    icon={<IconArrowRight24 />}
-                                                    onClick={
-                                                        handleContinueToActionPoints
-                                                    }
-                                                >
-                                                    Continue to Signatures
-                                                </Button>
-                                            </ButtonStrip>
-                                        </Box>
-                                    </Box>
+                                    <ReviewStep
+                                        organisationUnit={organisationUnit}
+                                        values={values}
+                                        grades={grades}
+                                        gradeOptions={gradeOptions}
+                                        courseOptions={courseOptions}
+                                        totalTextbooksAllGrades={totalTextbooks}
+                                        convertFormValuesToInspectionData={
+                                            convertFormValuesToInspectionData
+                                        }
+                                        analyticsTab={analyticsTab}
+                                        setAnalyticsTab={setAnalyticsTab}
+                                        actionPointStatusOptions={
+                                            actionPointStatusOptions
+                                        }
+                                        onBack={() => setStep(2)}
+                                        onContinue={
+                                            handleContinueToActionPoints
+                                        }
+                                    />
                                 </div>
                             </div>
 
@@ -3036,212 +1989,25 @@ export function InspectionForm() {
                                     step === 4 ? 'active' : ''
                                 }`}
                             >
-                                {!submitted ? (
-                                    <div className="section-card">
-                                        <Box className="box-padding-16">
-                                            <h3 className="review-heading">
-                                                Final Confirmation
-                                            </h3>
-
-                                            {/* Full Summary Section */}
-                                            <Box
-                                                style={{
-                                                    marginBottom: '40px',
-                                                    padding: '16px',
-                                                    backgroundColor: '#f9fafb',
-                                                    borderRadius: '8px',
-                                                }}
-                                            >
-                                                <InspectionSummary
-                                                    schoolName={
-                                                        values.schoolName
-                                                    }
-                                                    inspectorName={
-                                                        values.inspectorName
-                                                    }
-                                                    visitDate={values.visitDate}
-                                                    numberOfClassrooms={
-                                                        values.numberOfClassrooms
-                                                    }
-                                                    numberOfMaleStudents={
-                                                        values.numberOfMaleStudents
-                                                    }
-                                                    numberOfFemaleStudents={
-                                                        values.numberOfFemaleStudents
-                                                    }
-                                                    numberOfMaleTeachers={
-                                                        values.numberOfMaleTeachers
-                                                    }
-                                                    numberOfFemaleTeachers={
-                                                        values.numberOfFemaleTeachers
-                                                    }
-                                                    grades={grades}
-                                                    gradeOptions={gradeOptions}
-                                                    courseOptions={
-                                                        courseOptions
-                                                    }
-                                                />
-                                            </Box>
-
-                                            {/* Action Points Summary (Read-only) */}
-                                            <Box
-                                                style={{
-                                                    marginTop: '32px',
-                                                    marginBottom: '32px',
-                                                    padding: '16px',
-                                                    backgroundColor: '#f9fafb',
-                                                    borderRadius: '8px',
-                                                }}
-                                            >
-                                                {actionPoints.length === 0 ? (
-                                                    <p
-                                                        style={{
-                                                            color: '#666',
-                                                            margin: 0,
-                                                        }}
-                                                    >
-                                                        No action points added.
-                                                    </p>
-                                                ) : (
-                                                    <ActionPointsList
-                                                        actionPoints={
-                                                            actionPoints
-                                                        }
-                                                        actionPointStatusLabels={
-                                                            actionPointStatusLabels
-                                                        }
-                                                        showDivider={false}
-                                                        title="Confirmed Action Points"
-                                                    />
-                                                )}
-                                            </Box>
-
-                                            {/* Signature Fields */}
-                                            <Box
-                                                style={{
-                                                    marginBottom: '40px',
-                                                    padding: '16px',
-                                                    border: '1px solid #e5e7eb',
-                                                    borderRadius: '8px',
-                                                }}
-                                            >
-                                                <h4
-                                                    style={{
-                                                        marginTop: '32px',
-                                                        marginBottom: '0px',
-                                                    }}
-                                                >
-                                                    Signatures
-                                                </h4>
-                                                <div
-                                                    style={{
-                                                        display: 'flex',
-                                                        gap: '16px',
-                                                    }}
-                                                >
-                                                    <div style={{ flex: 1 }}>
-                                                        <ReactFinalForm.Field
-                                                            className="datainput-field"
-                                                            name="inspectorSignature"
-                                                            label="Inspector Signature"
-                                                            component={
-                                                                InputFieldFF
-                                                            }
-                                                            placeholder="Enter inspector name"
-                                                            validate={hasValue}
-                                                        />
-                                                    </div>
-                                                    <div style={{ flex: 1 }}>
-                                                        <ReactFinalForm.Field
-                                                            className="datainput-field"
-                                                            name="facilityRepresentativeSignature"
-                                                            label="Facility Representative Signature"
-                                                            component={
-                                                                InputFieldFF
-                                                            }
-                                                            placeholder="Enter facility representative name"
-                                                            validate={hasValue}
-                                                        />
-                                                    </div>
-                                                </div>
-                                                <NoticeBox
-                                                    info
-                                                    style={{
-                                                        marginTop: '12px',
-                                                    }}
-                                                >
-                                                    Both signatures are required
-                                                    to save the inspection.
-                                                </NoticeBox>
-                                            </Box>
-
-                                            {/* Submit Button */}
-                                            <Box className="box-margin-top-16">
-                                                <ButtonStrip>
-                                                    <Button
-                                                        icon={
-                                                            <IconArrowLeft24 />
-                                                        }
-                                                        onClick={() =>
-                                                            setStep(3)
-                                                        }
-                                                    >
-                                                        Back
-                                                    </Button>
-                                                    <Button
-                                                        primary
-                                                        icon={
-                                                            <IconCheckmark24 />
-                                                        }
-                                                        onClick={() =>
-                                                            handleFormSubmit(
-                                                                values
-                                                            )
-                                                        }
-                                                        disabled={submitting}
-                                                    >
-                                                        {submitting
-                                                            ? 'Saving…'
-                                                            : 'Save Inspection'}
-                                                    </Button>
-                                                </ButtonStrip>
-                                            </Box>
-                                        </Box>
-                                    </div>
-                                ) : (
-                                    // Success view
-                                    <div className="section-card success-card">
-                                        <Box className="box-padding-16">
-                                            <h3 className="submitted-heading">
-                                                Saved Successfully!
-                                            </h3>
-
-                                            <Box className="submitted-summary box-margin-top-16">
-                                                <p>
-                                                    <b>School:</b>{' '}
-                                                    {values.schoolName}
-                                                </p>
-                                                <p>
-                                                    <b>Date:</b>{' '}
-                                                    {values.visitDate || '-'}
-                                                </p>
-                                                <p>
-                                                    <b>Inspector:</b>{' '}
-                                                    {values.inspectorName}
-                                                </p>
-                                            </Box>
-                                            <Box className="box-margin-top-16">
-                                                <Button
-                                                    primary
-                                                    icon={<IconSync24 />}
-                                                    onClick={resetAll}
-                                                >
-                                                    Start new inspection
-                                                </Button>
-                                            </Box>
-                                        </Box>
-                                    </div>
-                                )}
+                                <div className="section-card">
+                                    <SignaturesStep
+                                        submitted={submitted}
+                                        submitting={submitting}
+                                        values={values}
+                                        grades={grades}
+                                        gradeOptions={gradeOptions}
+                                        courseOptions={courseOptions}
+                                        actionPoints={actionPoints}
+                                        actionPointStatusLabels={
+                                            actionPointStatusLabels
+                                        }
+                                        onBack={() => setStep(3)}
+                                        onSubmit={() =>
+                                            handleFormSubmit(values)
+                                        }
+                                        onReset={resetAll}
+                                    />
+                                </div>
                             </div>
                         </div>
                     )

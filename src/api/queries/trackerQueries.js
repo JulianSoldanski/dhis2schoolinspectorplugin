@@ -212,6 +212,19 @@ export const lastInspectionQuery = {
  * Action points are stored as tracked entities in the action point program
  * Status is stored as a data value in events, not as an attribute
  */
+/**
+ * Query to fetch all users for assigned person dropdown
+ */
+export const usersQuery = {
+    users: {
+        resource: 'users',
+        params: {
+            fields: 'id,displayName,userCredentials[username]',
+            paging: false,
+        },
+    },
+}
+
 export const actionPointsQuery = {
     trackedEntities: {
         resource: 'tracker/trackedEntities',
@@ -219,6 +232,101 @@ export const actionPointsQuery = {
             program: program || 'GrG8mVORNbt',
             filter: `l4F6FQVSDYA:eq:${schoolName}`, // Filter by school name attribute
             fields: 'trackedEntity,attributes[attribute,value],enrollments[enrollment,status,events[event,programStage,occurredAt,dataValues[dataElement,value]]]',
+            skipPaging: true,
+        }),
+    },
+}
+
+/**
+ * Query to fetch action point status option set
+ */
+export const actionPointStatusOptionSetQuery = {
+    optionSet: {
+        resource: 'optionSets/tlBBrtz9yiQ',
+        params: {
+            fields: 'id,name,options[id,code,name,displayName]',
+        },
+    },
+}
+
+/**
+ * Query to fetch textbook events for a specific enrollment and date
+ */
+export const textbooksEventsQuery = {
+    events: {
+        resource: 'tracker/events',
+        params: ({ enrollment, occurredAt, program, programStage }) => ({
+            program: program || 'YvsAUSlNNSL',
+            programStage: programStage || 'EeTW0XJOcvd',
+            enrollment,
+            occurredAt,
+            status: 'COMPLETED',
+            fields: 'event,enrollment,occurredAt,dataValues[dataElement,value]',
+            skipPaging: true,
+        }),
+    },
+}
+
+/**
+ * Query to fetch old textbook events for deletion (used during form submission)
+ */
+export const oldTextbooksQuery = {
+    events: {
+        resource: 'tracker/events',
+        params: ({ program, programStage, enrollment, occurredAt }) => ({
+            program,
+            programStage,
+            enrollment,
+            occurredAt,
+            status: 'COMPLETED',
+            fields: 'event,occurredAt',
+            skipPaging: true,
+        }),
+    },
+}
+
+/**
+ * Query to find a tracked entity instance by attribute
+ */
+export const findTrackedEntityQuery = {
+    tracked: {
+        resource: 'tracker/trackedEntities',
+        params: ({ attributeId, value, program }) => ({
+            filter: `${attributeId}:eq:${value}`,
+            program: program || 'YvsAUSlNNSL',
+            fields: 'trackedEntity,orgUnit,enrollments[enrollment,program,status]',
+            pageSize: 1,
+            skipPaging: true,
+        }),
+    },
+}
+
+/**
+ * Query to fetch enrollments for a tracked entity instance
+ */
+export const enrollmentsQuery = {
+    enrollments: {
+        resource: 'tracker/enrollments',
+        params: ({ trackedEntity, program }) => ({
+            trackedEntity,
+            program: program || 'YvsAUSlNNSL',
+            fields: 'enrollment,status,program,orgUnit,trackedEntity,enrolledAt,occurredAt',
+        }),
+    },
+}
+
+/**
+ * Query to check for existing events (used when scheduling visits)
+ */
+export const existingEventsQuery = {
+    events: {
+        resource: 'tracker/events',
+        params: ({ program, programStage, orgUnit, enrollment }) => ({
+            program: program || 'YvsAUSlNNSL',
+            programStage,
+            orgUnit,
+            enrollment,
+            fields: 'event,status,occurredAt,scheduledAt,orgUnit',
             skipPaging: true,
         }),
     },

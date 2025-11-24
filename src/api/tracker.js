@@ -5,6 +5,11 @@ import {
     TRACKED_ENTITY_TYPE_UID,
     TRACKER_ATTRIBUTE_IDS,
 } from './constants/dataElements.js'
+import {
+    findTrackedEntityQuery,
+    enrollmentsQuery,
+    existingEventsQuery,
+} from './queries/trackerQueries.js'
 import { buildTrackedEntityAttributes } from './utils/trackerAttributes.js'
 import { extractImportReference, normalizeToIso } from './utils/trackerUtils.js'
 
@@ -23,19 +28,17 @@ export const findTrackedEntityInstance = async (
         return null
     }
 
+    // Evaluate params for engine.query() usage
     const query = {
         tracked: {
-            resource: 'tracker/trackedEntities',
-            params: {
-                filter: `${attributeId}:eq:${value}`,
+            resource: findTrackedEntityQuery.tracked.resource,
+            params: findTrackedEntityQuery.tracked.params({
+                attributeId,
+                value,
                 program: INSPECTION_PROGRAM_UID,
-                fields: 'trackedEntity,orgUnit,enrollments[enrollment,program,status]',
-                pageSize: 1,
-                skipPaging: true,
-            },
+            }),
         },
     }
-
     const data = await engine.query(query)
     const trackedEntities =
         data?.tracked?.trackedEntities ||
@@ -357,16 +360,17 @@ export const ensureTrackerContext = async (
     // Complete any active enrollments for this TEI in this program
     if (trackedEntityInstanceId) {
         try {
-            const enrollmentsRes = await engine.query({
+            // Evaluate params for engine.query() usage
+            const enrollmentsQueryResolved = {
                 enrollments: {
-                    resource: 'tracker/enrollments',
-                    params: {
+                    resource: enrollmentsQuery.enrollments.resource,
+                    params: enrollmentsQuery.enrollments.params({
                         trackedEntity: trackedEntityInstanceId,
                         program: INSPECTION_PROGRAM_UID,
-                        fields: 'enrollment,status,program,orgUnit,trackedEntity,enrolledAt,occurredAt',
-                    },
+                    }),
                 },
-            })
+            }
+            const enrollmentsRes = await engine.query(enrollmentsQueryResolved)
 
             const rawEnrollments = enrollmentsRes?.enrollments
             const enrollmentCandidates = Array.isArray(rawEnrollments)
@@ -556,20 +560,21 @@ export const scheduleTrackerVisit = async (
     // Pre-check for existing events on this date for THIS SPECIFIC SCHOOL before attempting to schedule
     // This helps provide a more informative error message
     try {
-        const existingEventsQuery = {
+        // Evaluate params for engine.query() usage
+        const existingEventsQueryResolved = {
             events: {
-                resource: 'tracker/events',
-                params: {
+                resource: existingEventsQuery.events.resource,
+                params: existingEventsQuery.events.params({
                     program: INSPECTION_PROGRAM_UID,
                     programStage: programStageId,
-                    orgUnit: orgUnit, // Filter by the specific school
+                    orgUnit,
                     enrollment: enrollmentId,
-                    fields: 'event,status,occurredAt,scheduledAt,orgUnit',
-                    skipPaging: true,
-                },
+                }),
             },
         }
-        const existingEventsData = await engine.query(existingEventsQuery)
+        const existingEventsData = await engine.query(
+            existingEventsQueryResolved
+        )
         const rawEvents =
             existingEventsData?.events?.events ||
             existingEventsData?.events ||
