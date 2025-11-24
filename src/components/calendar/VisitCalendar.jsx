@@ -17,7 +17,9 @@ import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
     INSPECTION_PROGRAM_UID,
-    INSPECTION_STAGE_UID,
+    INSPECTION_FINDINGS_STAGE_UID,
+} from '../../api/constants/dataElements.js'
+import {
     inspectionProgramMetadataQuery,
     orgUnitsByIdsQuery,
     plannerQuery,
@@ -39,7 +41,7 @@ const allScheduledVisitsQuery = {
         resource: 'tracker/events',
         params: {
             program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_STAGE_UID,
+            programStage: INSPECTION_FINDINGS_STAGE_UID,
             status: 'SCHEDULE',
             order: 'scheduledAt:asc',
             fields: TRACKER_SCHEDULED_EVENT_FIELDS,

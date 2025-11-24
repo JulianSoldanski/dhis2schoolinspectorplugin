@@ -24,8 +24,8 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
+import { INSPECTION_PROGRAM_UID } from '../../api/constants/dataElements.js'
 import {
-    INSPECTION_PROGRAM_UID,
     inspectionProgramMetadataQuery,
     resolveProgramStageId,
 } from '../../api/tracker.js'

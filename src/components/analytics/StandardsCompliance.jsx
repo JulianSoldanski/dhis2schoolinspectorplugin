@@ -11,7 +11,7 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
-import { DATA_ELEMENTS } from '../../constants/dataElements.js'
+import { DATA_ELEMENTS } from '../../api/constants/dataElements.js'
 import './StandardsCompliance.css'
 
 // --- Utility to prevent divide-by-zero

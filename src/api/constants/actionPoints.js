@@ -6,6 +6,7 @@ export const ACTION_POINT_DATA_ELEMENT_CODES = {
 
 export const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
 export const ACTION_POINT_PROGRAM_STAGE_UID = 'D1cPqszZB0d' // Program stage for action point events
+export const ACTION_POINTS_STAGE_UID = 'qo8gghpSpnZ' // Action Points stage in inspection program
 export const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
     linkage: 'Hi3IjyMXzeW',
     description: 'pD1qgZajMVR',

@@ -11,20 +11,18 @@ import {
 import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
-    PERFORMANCE_ELEMENT_UID,
     inspectionProgramMetadataQuery,
     plannerQuery,
-    resolveDataElementId,
     resolveProgramStageId,
     userScheduledVisitsQuery,
     scheduleTrackerVisit,
 } from '../../api/tracker.js'
-import { calculateStandardsMet } from '../../components/analytics/StandardsCompliance.jsx'
-import { LoadingErrorWrapper } from '../../components/common/LoadingErrorWrapper.jsx'
-import { ClusterTable } from '../../components/school/ClusterTable.jsx'
-import { SchoolDetails } from '../../components/school/SchoolDetails.jsx'
 import { calculatePerformanceScore } from '../../utils/performance.js'
 import { normalizeEvents } from '../../utils/validation.js'
+import { calculateStandardsMet } from '../analytics/StandardsCompliance.jsx'
+import { LoadingErrorWrapper } from '../common/LoadingErrorWrapper.jsx'
+import { ClusterTable } from './ClusterTable.jsx'
+import { SchoolDetails } from './SchoolDetails.jsx'
 import './SchoolDashboard.css'
 
 export function SchoolDashboard({
@@ -70,24 +68,6 @@ export function SchoolDashboard({
         () => resolveProgramStageId(programMetadata, 'actionPoints'),
         [programMetadata]
     )
-
-    const performanceElementId = useMemo(() => {
-        const fromName = resolveDataElementId(
-            programMetadata,
-            'inspectionFindings',
-            'Resource Condition'
-        )
-        if (fromName) {
-            return fromName
-        }
-        return (
-            resolveDataElementId(
-                programMetadata,
-                'inspectionFindings',
-                PERFORMANCE_ELEMENT_UID
-            ) || PERFORMANCE_ELEMENT_UID
-        )
-    }, [programMetadata])
 
     const completedEvents = useMemo(
         () => normalizeEvents(data?.events),
@@ -246,19 +226,13 @@ export function SchoolDashboard({
                 return null
             }
 
-            const perfValue =
-                inspectionEvent.dataValues?.find(
-                    (value) => value.dataElement === performanceElementId
-                )?.value ?? 'No data'
-
             return {
                 date: inspectionEvent.occurredAt,
-                performance: perfValue,
                 dataValues: inspectionEvent.dataValues ?? [],
                 event: inspectionEvent,
             }
         },
-        [getLatestEventForStage, inspectionStageId, performanceElementId]
+        [getLatestEventForStage, inspectionStageId]
     )
 
     const filteredSchools = useMemo(() => {

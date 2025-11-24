@@ -1,11 +1,13 @@
 /**
- * Data element IDs used across the application
+ * Data element IDs and program configuration used across the application
  *
  * This file contains all data element UIDs for:
  * - Inspection Findings (basic infrastructure and student/teacher counts)
  * - Textbooks (grade, course, and count - resolved dynamically by name)
  * - Action Points (see src/constants/actionPoints.js)
  * - Comments and other metadata
+ * - Program and program stage UIDs
+ * - Tracked entity attributes
  */
 
 // ========== INSPECTION FINDINGS DATA ELEMENTS ==========
@@ -47,6 +49,45 @@ export const COMMENTS_DATA_ELEMENT = 'jp4yPOLBL9V' // Comments field
 // - ACTION_POINT_PROGRAM_DATA_ELEMENTS
 // - ACTION_POINT_STATUS_DATA_ELEMENT
 // - ACTION_POINT_COMMENT_DATA_ELEMENT
+
+// ========== PROGRAM AND PROGRAM STAGE UIDs ==========
+export const INSPECTION_PROGRAM_UID = 'YvsAUSlNNSL'
+export const TRACKED_ENTITY_TYPE_UID = 'tKEZhFfAd8S'
+export const INSPECTION_FINDINGS_STAGE_UID = 'Fz2XnfFM1Zd'
+export const TEXTBOOKS_STAGE_UID = 'EeTW0XJOcvd'
+export const REGION1_UID = 'yXVS0fePf7b'
+
+// ========== TRACKED ENTITY ATTRIBUTES ==========
+export const TRACKER_ATTRIBUTE_IDS = {
+    SCHOOL_ID: 'VUSCHOcTiXY',
+    SCHOOL_NAME: 'l4F6FQVSDYA',
+    DISTRICT: 'Ea8kwlWZWsp',
+}
+
+// ========== PROGRAM STAGE CONFIGURATION ==========
+// Note: ACTION_POINTS_STAGE_UID is imported from actionPoints.js
+import { ACTION_POINTS_STAGE_UID } from './actionPoints.js'
+
+export const PROGRAM_STAGE_CONFIG = {
+    inspectionFindings: {
+        key: 'inspectionFindings',
+        name: 'Inspection Findings',
+        fallbackUid: INSPECTION_FINDINGS_STAGE_UID,
+        repeatable: false,
+    },
+    textbooks: {
+        key: 'textbooks',
+        name: 'Textbooks',
+        fallbackUid: TEXTBOOKS_STAGE_UID,
+        repeatable: true,
+    },
+    actionPoints: {
+        key: 'actionPoints',
+        name: 'Action Points',
+        fallbackUid: ACTION_POINTS_STAGE_UID,
+        repeatable: true,
+    },
+}
 
 // ========== LEGACY EXPORT (for backward compatibility) ==========
 // Array format used by analytics components

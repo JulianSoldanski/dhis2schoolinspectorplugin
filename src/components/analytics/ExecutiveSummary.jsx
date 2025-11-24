@@ -10,7 +10,7 @@ import {
     Tooltip,
     ResponsiveContainer,
 } from 'recharts'
-import { DATA_ELEMENTS } from '../../constants/dataElements.js'
+import { DATA_ELEMENTS } from '../../api/constants/dataElements.js'
 import './ExecutiveSummary.css'
 
 export default function ExecutiveSummary({ school, inspectionData }) {

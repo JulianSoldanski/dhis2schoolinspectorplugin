@@ -17,16 +17,17 @@ import {
 import PropTypes from 'prop-types'
 import React, { useState, useMemo, useEffect } from 'react'
 import {
-    inspectionProgramMetadataQuery,
-    actionPointProgramMetadataQuery,
-    actionPointsQuery,
-    resolveProgramStageDataElement,
-    resolveProgramStageId,
+    DATA_ELEMENTS,
     INSPECTION_PROGRAM_UID,
     TEXTBOOKS_STAGE_UID,
+} from '../../api/constants/dataElements.js'
+import {
+    inspectionProgramMetadataQuery,
+    resolveProgramStageDataElement,
+    resolveProgramStageId,
 } from '../../api/tracker.js'
-import { DATA_ELEMENTS } from '../../constants/dataElements.js'
 import { validateDateInput, normalizeEvents } from '../../utils/validation.js'
+import ActionPointsList from '../actionPoints/ActionPointsList.jsx'
 import ClusterComparison from '../analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
@@ -66,35 +67,6 @@ const textbooksQuery = {
     },
 }
 
-// === Action Point Program UID ===
-const ACTION_POINT_PROGRAM_UID = 'GrG8mVORNbt'
-
-// === Action Point Program Attributes (from tracker program) ===
-const ACTION_POINT_PROGRAM_DATA_ELEMENTS = {
-    linkage: 'Hi3IjyMXzeW',
-    description: 'pD1qgZajMVR',
-    dueDate: 'FhfpzhP2D3d',
-    status: 'DYMvOjT9kkt', // Legacy - no longer used as attribute
-    schoolName: 'l4F6FQVSDYA',
-}
-// Status is now a data value in events, not an attribute
-const ACTION_POINT_STATUS_DATA_ELEMENT = 'z5LD1HeHqyW'
-const ACTION_POINT_COMMENT_DATA_ELEMENT = 'NOmjp5wWf38' // Follow up comment data element
-
-// === Legacy Action Point Data Element Codes (for backward compatibility) ===
-const ACTION_POINT_DATA_ELEMENT_CODES = {
-    description: 'NOmjp5wWf38',
-    status: 'z5LD1HeHqyW',
-    dueDate: 'tCiyc157hqE',
-}
-
-// === Fallback Status Options ===
-const FALLBACK_ACTION_POINT_STATUS_OPTIONS = [
-    { value: 'PENDING', label: 'Pending' },
-    { value: 'IN_PROGRESS', label: 'In progress' },
-    { value: 'COMPLETED', label: 'Completed' },
-]
-
 export function SchoolDetails({
     selectedSchool,
     setSelectedSchool,
@@ -105,27 +77,13 @@ export function SchoolDetails({
     currentUserId,
     preSelectedDate,
 }) {
-    // Fetch program metadata to get action point status options
+    // Fetch program metadata
     const { data: programMetadataData } = useDataQuery(
         inspectionProgramMetadataQuery
     )
     const programMetadata = programMetadataData?.program
 
-    // Fetch action point program metadata
-    const { data: actionPointProgramMetadataData } = useDataQuery(
-        actionPointProgramMetadataQuery
-    )
-    const actionPointProgramMetadata = actionPointProgramMetadataData?.program
-
-    // Fetch action points for the selected school
     const schoolName = selectedSchool?.name || selectedSchool?.displayName || ''
-    const { data: actionPointsData } = useDataQuery(actionPointsQuery, {
-        variables: {
-            schoolName: schoolName,
-            program: ACTION_POINT_PROGRAM_UID,
-        },
-        lazy: !schoolName, // Only fetch if school name is available
-    })
 
     // Get inspection stage ID for analytics query
     const inspectionStageId = useMemo(
@@ -171,176 +129,6 @@ export function SchoolDetails({
         () => textbooksCourseDataElement?.optionSet?.options || [],
         [textbooksCourseDataElement]
     )
-
-    // Get action point status data element and build status labels map
-    const actionPointStatusDataElement = useMemo(
-        () =>
-            resolveProgramStageDataElement(
-                programMetadata,
-                'actionPoints',
-                ACTION_POINT_DATA_ELEMENT_CODES.status
-            ),
-        [programMetadata]
-    )
-
-    // Extract status options from action point program metadata
-    const actionPointStatusOptions = useMemo(() => {
-        // 1. Try to get from action point program STAGE data element
-        if (actionPointProgramMetadata?.programStages) {
-            const stage = actionPointProgramMetadata.programStages.find((s) =>
-                s.programStageDataElements?.some(
-                    (pde) =>
-                        pde.dataElement?.id === ACTION_POINT_STATUS_DATA_ELEMENT
-                )
-            )
-            const pde = stage?.programStageDataElements?.find(
-                (pde) =>
-                    pde.dataElement?.id === ACTION_POINT_STATUS_DATA_ELEMENT
-            )
-            const options = pde?.dataElement?.optionSet?.options
-
-            if (options && options.length > 0) {
-                return options.map((opt) => ({
-                    value: opt.code || opt.id,
-                    label: opt.displayName || opt.name || opt.code || opt.id,
-                    id: opt.id,
-                    code: opt.code,
-                }))
-            }
-        }
-
-        // 2. Fallback to program tracked entity attributes (Legacy)
-        if (actionPointProgramMetadata?.programTrackedEntityAttributes) {
-            const statusAttribute =
-                actionPointProgramMetadata.programTrackedEntityAttributes.find(
-                    (ptea) =>
-                        ptea.trackedEntityAttribute?.id ===
-                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.status
-                )
-            const options =
-                statusAttribute?.trackedEntityAttribute?.optionSet?.options ||
-                []
-            if (options.length > 0) {
-                return options.map((opt) => ({
-                    value: opt.code || opt.id,
-                    label: opt.displayName || opt.name || opt.code || opt.id,
-                    id: opt.id,
-                    code: opt.code,
-                }))
-            }
-        }
-
-        // Fallback to inspection program metadata
-        const options =
-            actionPointStatusDataElement?.optionSet?.options ||
-            actionPointStatusDataElement?.optionSetOptions ||
-            []
-        if (options.length > 0) {
-            return options.map((opt) => ({
-                value: opt.code || opt.id,
-                label: opt.displayName || opt.name || opt.code || opt.id,
-                id: opt.id,
-                code: opt.code,
-            }))
-        }
-        return FALLBACK_ACTION_POINT_STATUS_OPTIONS
-    }, [actionPointStatusDataElement, actionPointProgramMetadata])
-
-    const actionPointStatusLabels = useMemo(() => {
-        const map = {}
-        actionPointStatusOptions.forEach((opt) => {
-            // Map both code and id to label for flexibility
-            if (opt.code) {
-                map[opt.code] = opt.label
-            }
-            if (opt.id) {
-                map[opt.id] = opt.label
-            }
-            if (opt.value) {
-                map[opt.value] = opt.label
-            }
-        })
-        return map
-    }, [actionPointStatusOptions])
-
-    // Map tracked entities to action points format
-    const actionPoints = useMemo(() => {
-        const trackedEntities =
-            actionPointsData?.trackedEntities?.trackedEntities ||
-            actionPointsData?.trackedEntities?.instances ||
-            actionPointsData?.trackedEntities ||
-            []
-
-        return trackedEntities
-            .map((tei) => {
-                const attributes = tei.attributes || []
-                const getAttributeValue = (attributeId) => {
-                    const attr = attributes.find(
-                        (a) => a.attribute === attributeId
-                    )
-                    return attr?.value || ''
-                }
-
-                const description = getAttributeValue(
-                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.description
-                )
-                const dueDate = getAttributeValue(
-                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate
-                )
-
-                // Get status and comment from events (data values) instead of attributes
-                let statusCode = ''
-                let comment = ''
-                const enrollments = tei.enrollments || []
-                if (enrollments.length > 0) {
-                    // Sort enrollments by enrollmentDate descending
-                    const sortedEnrollments = enrollments.sort(
-                        (a, b) =>
-                            new Date(b.enrollmentDate) -
-                            new Date(a.enrollmentDate)
-                    )
-                    const enrollment = sortedEnrollments[0]
-                    const events = enrollment.events || []
-                    if (events.length > 0) {
-                        // Sort events by occurredAt/eventDate descending
-                        const sortedEvents = events.sort((a, b) => {
-                            const dateA = a.occurredAt || a.eventDate
-                            const dateB = b.occurredAt || b.eventDate
-                            return new Date(dateB) - new Date(dateA)
-                        })
-                        // Get the most recent event
-                        const latestEvent = sortedEvents[0]
-                        const dataValues = latestEvent.dataValues || []
-                        const statusDataValue = dataValues.find(
-                            (dv) =>
-                                dv.dataElement ===
-                                ACTION_POINT_STATUS_DATA_ELEMENT
-                        )
-                        statusCode = statusDataValue?.value || ''
-
-                        const commentDataValue = dataValues.find(
-                            (dv) =>
-                                dv.dataElement ===
-                                ACTION_POINT_COMMENT_DATA_ELEMENT
-                        )
-                        comment = commentDataValue?.value || ''
-                    }
-                }
-
-                return {
-                    id: tei.trackedEntity,
-                    description,
-                    dueDate: dueDate
-                        ? dueDate.includes('T')
-                            ? dueDate.split('T')[0]
-                            : dueDate
-                        : null,
-                    status: statusCode,
-                    comment: comment,
-                }
-            })
-            .filter((ap) => ap.description) // Only include action points with descriptions
-    }, [actionPointsData])
 
     // Fetch textbooks events for the selected school
     // Use TEXTBOOKS_STAGE_UID as fallback if textbooksStageId is not yet resolved
@@ -796,83 +584,7 @@ export function SchoolDetails({
                 </Box>
 
                 {/* === Action Points === */}
-                {actionPoints && actionPoints.length > 0 ? (
-                    <>
-                        <Divider margin="12px 0" />
-                        <h4>Action Points</h4>
-                        <Box className="action-points-grid">
-                            {actionPoints.map((ap, i) => {
-                                const statusCode = ap.status || ''
-                                const statusLabel =
-                                    actionPointStatusLabels[statusCode] ||
-                                    actionPointStatusLabels[
-                                        String(statusCode)
-                                    ] ||
-                                    statusCode ||
-                                    '—'
-
-                                // Determine status badge class
-                                const statusValue = String(
-                                    statusCode || ''
-                                ).toLowerCase()
-                                let statusBadgeClass = 'status-default'
-                                if (
-                                    statusValue.includes('pending') ||
-                                    statusValue === 'pending'
-                                ) {
-                                    statusBadgeClass = 'status-pending'
-                                } else if (
-                                    statusValue.includes('progress') ||
-                                    statusValue === 'in_progress' ||
-                                    statusValue === 'in progress'
-                                ) {
-                                    statusBadgeClass = 'status-in-progress'
-                                } else if (
-                                    statusValue.includes('completed') ||
-                                    statusValue === 'completed'
-                                ) {
-                                    statusBadgeClass = 'status-completed'
-                                }
-
-                                return (
-                                    <Card
-                                        key={ap.id || i}
-                                        className="action-point-tile"
-                                    >
-                                        <Box className="action-point-tile-content">
-                                            <Box className="action-point-tile-header">
-                                                <span
-                                                    className={`status-badge ${statusBadgeClass}`}
-                                                >
-                                                    {statusLabel}
-                                                </span>
-                                            </Box>
-                                            <Box className="action-point-tile-description">
-                                                {ap.description}
-                                            </Box>
-                                            {ap.comment && (
-                                                <Box className="action-point-comment-box">
-                                                    <strong>Comment:</strong>{' '}
-                                                    {ap.comment}
-                                                </Box>
-                                            )}
-                                            {ap.dueDate && (
-                                                <Box className="action-point-tile-footer">
-                                                    <span className="action-point-due-date-label">
-                                                        Due Date:
-                                                    </span>
-                                                    <span className="action-point-due-date-value">
-                                                        {ap.dueDate}
-                                                    </span>
-                                                </Box>
-                                            )}
-                                        </Box>
-                                    </Card>
-                                )
-                            })}
-                        </Box>
-                    </>
-                ) : null}
+                <ActionPointsList schoolName={schoolName} />
 
                 {/* === Last inspection details === */}
                 <Divider margin="12px 0" />
