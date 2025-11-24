@@ -22,10 +22,12 @@ import {
     actionPointsQuery,
     resolveProgramStageDataElement,
     resolveProgramStageId,
+} from '../../api/tracker.js'
+import {
+    DATA_ELEMENTS,
     INSPECTION_PROGRAM_UID,
     TEXTBOOKS_STAGE_UID,
-} from '../../api/tracker.js'
-import { DATA_ELEMENTS } from '../../constants/dataElements.js'
+} from '../../constants/dataElements.js'
 import { validateDateInput, normalizeEvents } from '../../utils/validation.js'
 import ClusterComparison from '../analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../analytics/ExecutiveSummary.jsx'

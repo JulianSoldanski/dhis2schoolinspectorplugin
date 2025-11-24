@@ -3,20 +3,10 @@ import { Label, MenuItem } from '@dhis2/ui'
 import PropTypes from 'prop-types'
 import React, { useState, useEffect } from 'react'
 import './SchoolSelector.css'
-import { REGION1_UID } from '../../api/tracker.js'
-
-const orgUnitsQuery = {
-    region1: {
-        resource: `organisationUnits/${REGION1_UID}`,
-        params: {
-            fields: 'id,name,children[id,name,children[id,name,children[id,name,children[id,name,children[id,name]]]]]',
-            skipPaging: true,
-        },
-    },
-}
+import { region1ForSelectorQuery } from '../../api/tracker.js'
 
 export default function SchoolSelector({ selectedSchool, onSelectSchool }) {
-    const { data, loading, error } = useDataQuery(orgUnitsQuery)
+    const { data, loading, error } = useDataQuery(region1ForSelectorQuery)
 
     const [regions, setRegions] = useState([])
     const [dropdownOpen, setDropdownOpen] = useState(false)

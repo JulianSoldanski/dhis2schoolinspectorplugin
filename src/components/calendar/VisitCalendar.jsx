@@ -16,8 +16,6 @@ import {
 import PropTypes from 'prop-types'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
-    INSPECTION_PROGRAM_UID,
-    INSPECTION_STAGE_UID,
     inspectionProgramMetadataQuery,
     orgUnitsByIdsQuery,
     plannerQuery,
@@ -27,6 +25,10 @@ import {
     scheduleTrackerVisit,
     userQuery,
 } from '../../api/tracker.js'
+import {
+    INSPECTION_PROGRAM_UID,
+    INSPECTION_FINDINGS_STAGE_UID,
+} from '../../constants/dataElements.js'
 import { normalizeEvents } from '../../utils/validation.js'
 import SchoolSelector from '../school/SchoolSelector.jsx'
 import './VisitCalendar.css'
@@ -39,7 +41,7 @@ const allScheduledVisitsQuery = {
         resource: 'tracker/events',
         params: {
             program: INSPECTION_PROGRAM_UID,
-            programStage: INSPECTION_STAGE_UID,
+            programStage: INSPECTION_FINDINGS_STAGE_UID,
             status: 'SCHEDULE',
             order: 'scheduledAt:asc',
             fields: TRACKER_SCHEDULED_EVENT_FIELDS,

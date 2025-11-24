@@ -1,32 +1,29 @@
-// ========== DHIS2 TRACKER PROGRAM CONFIGURATION ==========
+// ========== DHIS2 TRACKER API FUNCTIONS ==========
+// Note: Program/stage UIDs and configuration constants are now in:
+// - src/constants/dataElements.js (for inspection program constants)
+// - src/constants/actionPoints.js (for action point program constants)
 
-export const INSPECTION_PROGRAM_UID = 'YvsAUSlNNSL'
-export const TRACKED_ENTITY_TYPE_UID = 'tKEZhFfAd8S'
-export const INSPECTION_FINDINGS_STAGE_UID = 'Fz2XnfFM1Zd'
-export const TEXTBOOKS_STAGE_UID = 'EeTW0XJOcvd'
-export const INSPECTION_STAGE_UID = INSPECTION_FINDINGS_STAGE_UID
-export const REGION1_UID = 'yXVS0fePf7b'
+import { ACTION_POINTS_STAGE_UID } from '../constants/actionPoints.js'
+import {
+    INSPECTION_PROGRAM_UID,
+    TRACKED_ENTITY_TYPE_UID,
+    INSPECTION_FINDINGS_STAGE_UID,
+    TEXTBOOKS_STAGE_UID,
+    REGION1_UID,
+    TRACKER_ATTRIBUTE_IDS,
+    PROGRAM_STAGE_CONFIG,
+} from '../constants/dataElements.js'
 
-export const TRACKER_ATTRIBUTE_IDS = {
-    SCHOOL_ID: 'VUSCHOcTiXY',
-    SCHOOL_NAME: 'l4F6FQVSDYA',
-    DISTRICT: 'Ea8kwlWZWsp',
-}
-
-export const PROGRAM_STAGE_CONFIG = {
-    inspectionFindings: {
-        key: 'inspectionFindings',
-        name: 'Inspection Findings',
-        fallbackUid: INSPECTION_FINDINGS_STAGE_UID,
-        repeatable: false,
-    },
-    textbooks: {
-        key: 'textbooks',
-        name: 'Textbooks',
-        fallbackUid: TEXTBOOKS_STAGE_UID,
-        repeatable: true,
-    }
-
+// Re-export constants for backward compatibility
+export { ACTION_POINTS_STAGE_UID }
+export {
+    INSPECTION_PROGRAM_UID,
+    TRACKED_ENTITY_TYPE_UID,
+    INSPECTION_FINDINGS_STAGE_UID,
+    TEXTBOOKS_STAGE_UID,
+    REGION1_UID,
+    TRACKER_ATTRIBUTE_IDS,
+    PROGRAM_STAGE_CONFIG,
 }
 
 /**
@@ -249,42 +246,6 @@ export const createEnrollment = async (
     }
 
     return id
-}
-
-/**
- * Check if an active enrollment already exists for this TEI and program.
- * Works with Tracker v2 API structure.
- */
-export const ensureActiveEnrollment = async (engine, { trackedEntity }) => {
-    const query = {
-        enrollments: {
-            resource: 'tracker/enrollments',
-            params: {
-                program: INSPECTION_PROGRAM_UID,
-                trackedEntity,
-                status: 'ACTIVE',
-                fields: 'enrollment,program,status,orgUnit,trackedEntity',
-                skipPaging: true,
-            },
-        },
-    }
-
-    const data = await engine.query(query)
-
-    // Handle possible shapes of tracker/enrollments response
-    const enrollments =
-        data?.enrollments?.enrollments ||
-        data?.enrollments?.instances ||
-        data?.enrollments?.items ||
-        data?.enrollments
-
-    if (Array.isArray(enrollments) && enrollments.length > 0) {
-        // DHIS2 2.42+ usually returns directly: [{ enrollment, program, status }]
-        const first = enrollments[0]
-        return first?.enrollment || first?.id || first?.uid
-    }
-
-    return null
 }
 
 /**
@@ -1045,6 +1006,20 @@ export const orgUnitsByIdsQuery = {
 }
 
 /**
+ * Query to get Region 1 with nested organization units for school selector
+ * Used in SchoolSelector component
+ */
+export const region1ForSelectorQuery = {
+    region1: {
+        resource: `organisationUnits/${REGION1_UID}`,
+        params: {
+            fields: 'id,name,children[id,name,children[id,name,children[id,name,children[id,name,children[id,name]]]]]',
+            skipPaging: true,
+        },
+    },
+}
+
+/**
  * Query to get a specific region with nested organization units
  * Used in School Dashboard for Region 1 data
  */
@@ -1052,7 +1027,7 @@ export const regionQuery = {
     region1: {
         resource: `organisationUnits/${REGION1_UID}`,
         params: {
-            fields: 'id,name,children[id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]',
+            fields: 'id,name,children[id,name,openingDate,children[id,name,openingDate,children[id,name,openingDate]]]]',
             skipPaging: true,
         },
     },
@@ -1117,23 +1092,6 @@ export const todayScheduledVisitsQuery = {
                 fields: 'event,trackedEntity,enrollment,orgUnit,programStage,scheduledAt,status,assignedUser[uid,displayName]',
                 skipPaging: true,
             }
-        },
-    },
-}
-
-/**
- * Query to get completed inspection events
- * Used in Planner to show inspection history
- */
-export const completedEventsQuery = {
-    events: {
-        resource: 'tracker/events',
-        params: {
-            program: INSPECTION_PROGRAM_UID,
-            order: 'occurredAt:desc',
-            status: 'COMPLETED',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            skipPaging: true,
         },
     },
 }

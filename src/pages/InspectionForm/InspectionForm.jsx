@@ -40,9 +40,6 @@ import {
     resolveProgramStageId,
     resolveProgramStageDataElement,
     resolveDataElementId,
-    TRACKER_ATTRIBUTE_IDS,
-    INSPECTION_PROGRAM_UID,
-    TEXTBOOKS_STAGE_UID,
     findTrackedEntityInstance,
     ensureTrackerContext,
     createEnrollment,
@@ -70,6 +67,11 @@ import {
     ACTION_POINT_LINKAGE_VALUE,
     FALLBACK_ACTION_POINT_STATUS_OPTIONS,
 } from '../../constants/actionPoints.js'
+import {
+    TRACKER_ATTRIBUTE_IDS,
+    INSPECTION_PROGRAM_UID,
+    TEXTBOOKS_STAGE_UID,
+} from '../../constants/dataElements.js'
 import { normalizeDateValue } from '../../utils/validation.js'
 
 // Query to fetch users for assigned person dropdown
