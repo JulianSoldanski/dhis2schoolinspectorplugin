@@ -1,3 +1,5 @@
+GROUP 3
+
 # School Inspection Application for Edutopia
 
 DHIS2 application for school inspectors to conduct inspections, plan visits, and analyze school performance data.
@@ -28,8 +30,6 @@ Step 4: Summary and signing
 
 
 ### Implementation
-
--   **Tech Stack**: React, DHIS2 Application Platform, DHIS2 Tracker API v2, React Final Form, Recharts
 
 -   **Architecture**: 
 │
