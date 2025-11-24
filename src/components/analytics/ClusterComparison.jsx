@@ -24,42 +24,15 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
-import { INSPECTION_PROGRAM_UID } from '../../api/constants/dataElements.js'
 import {
+    clusterAnalyticsQuery,
+    clusterMetaQuery,
     inspectionProgramMetadataQuery,
     resolveProgramStageId,
 } from '../../api/tracker.js'
 import './ClusterComparison.css'
 
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
-
-// 1) Query to get school + its cluster (parent + children)
-const clusterMetaQuery = {
-    school: {
-        resource: 'organisationUnits',
-        id: ({ schoolId }) => schoolId,
-        params: {
-            fields: 'id,name,parent[id,name,children[id,name]]',
-        },
-    },
-}
-
-// 2) Query to get event data for all schools in the cluster using Tracker API
-// We query all events for the program/stage, then filter by cluster school IDs in processing
-// This is more reliable than querying by parent orgUnit, which may not include children
-const clusterAnalyticsQuery = {
-    analytics: {
-        resource: 'tracker/events',
-        params: ({ inspectionStageId }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: inspectionStageId,
-            status: 'COMPLETED',
-            order: 'occurredAt:desc',
-            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            skipPaging: true,
-        }),
-    },
-}
 
 export default function ClusterComparison({ school }) {
     const [clusterSchools, setClusterSchools] = useState([]) // [{id,name}]

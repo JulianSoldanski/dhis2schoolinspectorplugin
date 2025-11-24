@@ -12,29 +12,14 @@ import {
     Legend,
     ResponsiveContainer,
 } from 'recharts'
-import { INSPECTION_PROGRAM_UID } from '../../api/constants/dataElements.js'
 import {
+    historicalEventsByOrgUnitQuery,
     inspectionProgramMetadataQuery,
     resolveProgramStageId,
 } from '../../api/tracker.js'
 import './HistoricalTrends.css'
 
 const safeDivide = (a, b) => (b === 0 ? 0 : a / b)
-
-const query = {
-    history: {
-        resource: 'tracker/events',
-        params: ({ orgUnitId, inspectionStageId }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: inspectionStageId,
-            orgUnit: orgUnitId,
-            status: 'COMPLETED',
-            order: 'occurredAt:desc',
-            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            skipPaging: true,
-        }),
-    },
-}
 
 export default function HistoricalTrends({ school }) {
     const [trendData, setTrendData] = useState([])
@@ -49,9 +34,12 @@ export default function HistoricalTrends({ school }) {
         [programMetadata]
     )
 
-    const { data, loading, error, refetch } = useDataQuery(query, {
-        lazy: true,
-    })
+    const { data, loading, error, refetch } = useDataQuery(
+        historicalEventsByOrgUnitQuery,
+        {
+            lazy: true,
+        }
+    )
 
     useEffect(() => {
         if (school?.id && inspectionStageId) {

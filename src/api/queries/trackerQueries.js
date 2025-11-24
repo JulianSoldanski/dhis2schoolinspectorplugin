@@ -331,3 +331,112 @@ export const existingEventsQuery = {
         }),
     },
 }
+
+// ========== ANALYTICS QUERIES ==========
+
+/**
+ * Query to get the latest completed inspection for a school by orgUnit
+ * Used in SchoolDetails for analytics
+ */
+export const latestInspectionByOrgUnitQuery = {
+    latestInspection: {
+        resource: 'tracker/events',
+        params: ({ orgUnitId, inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
+            pageSize: 1,
+        }),
+    },
+}
+
+/**
+ * Query to get textbook events for a school by orgUnit
+ * Used in SchoolDetails for analytics
+ */
+export const textbooksByOrgUnitQuery = {
+    textbooks: {
+        resource: 'tracker/events',
+        params: ({ orgUnitId, textbooksStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: textbooksStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
+            pageSize: 1000,
+        }),
+    },
+}
+
+/**
+ * Query to get all scheduled visits (not filtered by user)
+ * Used in VisitCalendar
+ */
+export const allScheduledVisitsQuery = {
+    events: {
+        resource: 'tracker/events',
+        params: {
+            program: INSPECTION_PROGRAM_UID,
+            programStage: INSPECTION_FINDINGS_STAGE_UID,
+            status: 'SCHEDULE',
+            order: 'scheduledAt:asc',
+            fields: 'event,orgUnit,scheduledAt,status,enrollment,trackedEntity,assignedUser[uid,displayName]',
+            skipPaging: true,
+        },
+    },
+}
+
+/**
+ * Query to get historical events for a school by orgUnit
+ * Used in HistoricalTrends component
+ */
+export const historicalEventsByOrgUnitQuery = {
+    history: {
+        resource: 'tracker/events',
+        params: ({ orgUnitId, inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            orgUnit: orgUnitId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
+            skipPaging: true,
+        }),
+    },
+}
+
+/**
+ * Query to get cluster metadata (school + parent + children)
+ * Used in ClusterComparison component
+ */
+export const clusterMetaQuery = {
+    school: {
+        resource: 'organisationUnits',
+        id: ({ schoolId }) => schoolId,
+        params: {
+            fields: 'id,name,parent[id,name,children[id,name]]',
+        },
+    },
+}
+
+/**
+ * Query to get analytics events for cluster comparison
+ * Used in ClusterComparison component
+ */
+export const clusterAnalyticsQuery = {
+    analytics: {
+        resource: 'tracker/events',
+        params: ({ inspectionStageId }) => ({
+            program: INSPECTION_PROGRAM_UID,
+            programStage: inspectionStageId,
+            status: 'COMPLETED',
+            order: 'occurredAt:desc',
+            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
+            skipPaging: true,
+        }),
+    },
+}

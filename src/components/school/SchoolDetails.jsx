@@ -18,13 +18,14 @@ import PropTypes from 'prop-types'
 import React, { useState, useMemo, useEffect } from 'react'
 import {
     DATA_ELEMENTS,
-    INSPECTION_PROGRAM_UID,
     TEXTBOOKS_STAGE_UID,
 } from '../../api/constants/dataElements.js'
 import {
     inspectionProgramMetadataQuery,
+    latestInspectionByOrgUnitQuery,
     resolveProgramStageDataElement,
     resolveProgramStageId,
+    textbooksByOrgUnitQuery,
 } from '../../api/tracker.js'
 import { validateDateInput, normalizeEvents } from '../../utils/validation.js'
 import ActionPointsList from '../actionPoints/ActionPointsList.jsx'
@@ -34,38 +35,6 @@ import HistoricalTrends from '../analytics/HistoricalTrends.jsx'
 import StandardsCompliance from '../analytics/StandardsCompliance.jsx'
 import InspectionSummary from '../inspection/InspectionSummary.jsx'
 import './SchoolDetails.css'
-
-// === DHIS2 query for last completed event using Tracker API ===
-const analyticsQuery = {
-    latestInspection: {
-        resource: 'tracker/events',
-        params: ({ orgUnitId, inspectionStageId }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: inspectionStageId,
-            orgUnit: orgUnitId,
-            status: 'COMPLETED',
-            order: 'occurredAt:desc',
-            fields: 'event,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            pageSize: 1,
-        }),
-    },
-}
-
-// === Query for textbooks events ===
-const textbooksQuery = {
-    textbooks: {
-        resource: 'tracker/events',
-        params: ({ orgUnitId, textbooksStageId }) => ({
-            program: INSPECTION_PROGRAM_UID,
-            programStage: textbooksStageId,
-            orgUnit: orgUnitId,
-            status: 'COMPLETED',
-            order: 'occurredAt:desc',
-            fields: 'event,trackedEntity,enrollment,orgUnit,programStage,occurredAt,dataValues[dataElement,value]',
-            pageSize: 1000,
-        }),
-    },
-}
 
 export function SchoolDetails({
     selectedSchool,
@@ -133,7 +102,7 @@ export function SchoolDetails({
     // Fetch textbooks events for the selected school
     // Use TEXTBOOKS_STAGE_UID as fallback if textbooksStageId is not yet resolved
     const effectiveTextbooksStageId = textbooksStageId || TEXTBOOKS_STAGE_UID
-    const { data: textbooksData } = useDataQuery(textbooksQuery, {
+    const { data: textbooksData } = useDataQuery(textbooksByOrgUnitQuery, {
         variables: {
             orgUnitId: selectedSchool?.id,
             textbooksStageId: effectiveTextbooksStageId,
@@ -342,13 +311,13 @@ export function SchoolDetails({
         data: inspectionData,
         loading: inspectionLoading,
         refetch: refetchAnalytics,
-    } = useDataQuery(analyticsQuery, {
+    } = useDataQuery(latestInspectionByOrgUnitQuery, {
         lazy: true,
     })
 
     // Fetch textbooks events for analytics (lazy query)
     const { data: analyticsTextbooksData, refetch: refetchAnalyticsTextbooks } =
-        useDataQuery(textbooksQuery, {
+        useDataQuery(textbooksByOrgUnitQuery, {
             lazy: true,
         })
 
