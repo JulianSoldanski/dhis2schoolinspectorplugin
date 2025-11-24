@@ -369,7 +369,7 @@ export const ensureTrackerContext = async (
                         trackedEntity: trackedEntityInstanceId,
                         program: INSPECTION_PROGRAM_UID,
                     }),
-                },
+                    },
             }
             const enrollmentsRes = await engine.query(enrollmentsQueryResolved)
 

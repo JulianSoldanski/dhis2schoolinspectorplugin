@@ -318,8 +318,8 @@ export function SchoolDetails({
     // Fetch textbooks events for analytics (lazy query)
     const { data: analyticsTextbooksData, refetch: refetchAnalyticsTextbooks } =
         useDataQuery(textbooksByOrgUnitQuery, {
-            lazy: true,
-        })
+        lazy: true,
+    })
 
     // Parse the Tracker API result - convert event dataValues to Analytics format
     useEffect(() => {
