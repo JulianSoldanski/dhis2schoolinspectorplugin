@@ -64,6 +64,7 @@ import {
     deleteTrackerEvent,
 } from '../../api/tracker.js'
 import ActionPointsEditor from '../../components/actionPoints/ActionPointsEditor.jsx'
+import ActionPointsList from '../../components/actionPoints/ActionPointsList.jsx'
 import ClusterComparison from '../../components/analytics/ClusterComparison.jsx'
 import ExecutiveSummary from '../../components/analytics/ExecutiveSummary.jsx'
 import HistoricalTrends from '../../components/analytics/HistoricalTrends.jsx'
@@ -3102,167 +3103,16 @@ export function InspectionForm() {
                                                         No action points added.
                                                     </p>
                                                 ) : (
-                                                    <>
-                                                        {actionPoints.filter(
-                                                            (ap) =>
-                                                                ap &&
-                                                                (ap.confirmed ||
-                                                                    ap.isFromPrevious)
-                                                        ).length > 0 && (
-                                                            <div
-                                                                style={{
-                                                                    marginTop:
-                                                                        '16px',
-                                                                }}
-                                                            >
-                                                                <strong
-                                                                    style={{
-                                                                        marginBottom:
-                                                                            '12px',
-                                                                        display:
-                                                                            'block',
-                                                                    }}
-                                                                >
-                                                                    Confirmed
-                                                                    Action
-                                                                    Points:
-                                                                </strong>
-                                                                <Box className="action-points-grid">
-                                                                    {actionPoints
-                                                                        .filter(
-                                                                            (
-                                                                                ap
-                                                                            ) =>
-                                                                                ap &&
-                                                                                (ap.confirmed ||
-                                                                                    ap.isFromPrevious)
-                                                                        )
-                                                                        .map(
-                                                                            (
-                                                                                ap,
-                                                                                index
-                                                                            ) => {
-                                                                                const statusValue =
-                                                                                    String(
-                                                                                        ap.status ||
-                                                                                            ''
-                                                                                    ).toLowerCase()
-                                                                                let statusBadgeClass =
-                                                                                    'status-default'
-                                                                                if (
-                                                                                    statusValue.includes(
-                                                                                        'pending'
-                                                                                    ) ||
-                                                                                    statusValue ===
-                                                                                        'pending'
-                                                                                ) {
-                                                                                    statusBadgeClass =
-                                                                                        'status-pending'
-                                                                                } else if (
-                                                                                    statusValue.includes(
-                                                                                        'progress'
-                                                                                    ) ||
-                                                                                    statusValue ===
-                                                                                        'in_progress' ||
-                                                                                    statusValue ===
-                                                                                        'in progress'
-                                                                                ) {
-                                                                                    statusBadgeClass =
-                                                                                        'status-in-progress'
-                                                                                } else if (
-                                                                                    statusValue.includes(
-                                                                                        'completed'
-                                                                                    ) ||
-                                                                                    statusValue ===
-                                                                                        'completed'
-                                                                                ) {
-                                                                                    statusBadgeClass =
-                                                                                        'status-completed'
-                                                                                }
-
-                                                                                const statusLabel =
-                                                                                    actionPointStatusLabels[
-                                                                                        ap
-                                                                                            .status
-                                                                                    ] ||
-                                                                                    actionPointStatusLabels[
-                                                                                        String(
-                                                                                            ap.status
-                                                                                        )
-                                                                                    ] ||
-                                                                                    ap.status ||
-                                                                                    '—'
-
-                                                                                return (
-                                                                                    <Card
-                                                                                        key={
-                                                                                            ap.id ||
-                                                                                            index
-                                                                                        }
-                                                                                        className="action-point-tile"
-                                                                                    >
-                                                                                        <Box className="action-point-tile-content">
-                                                                                            <Box className="action-point-tile-header">
-                                                                                                <span
-                                                                                                    className={`status-badge ${statusBadgeClass}`}
-                                                                                                >
-                                                                                                    {
-                                                                                                        statusLabel
-                                                                                                    }
-                                                                                                </span>
-                                                                                            </Box>
-                                                                                            <Box className="action-point-tile-description">
-                                                                                                {ap.description ||
-                                                                                                    'No description'}
-                                                                                            </Box>
-                                                                                            {ap.comment && (
-                                                                                                <Box
-                                                                                                    style={{
-                                                                                                        marginTop:
-                                                                                                            '8px',
-                                                                                                        padding:
-                                                                                                            '8px',
-                                                                                                        backgroundColor:
-                                                                                                            '#f3f4f6',
-                                                                                                        borderRadius:
-                                                                                                            '4px',
-                                                                                                        fontSize:
-                                                                                                            '0.875rem',
-                                                                                                        color: '#4b5563',
-                                                                                                        fontStyle:
-                                                                                                            'italic',
-                                                                                                    }}
-                                                                                                >
-                                                                                                    <strong>
-                                                                                                        Comment:
-                                                                                                    </strong>{' '}
-                                                                                                    {
-                                                                                                        ap.comment
-                                                                                                    }
-                                                                                                </Box>
-                                                                                            )}
-                                                                                            {ap.dueDate && (
-                                                                                                <Box className="action-point-tile-footer">
-                                                                                                    <span className="action-point-due-date-label">
-                                                                                                        Due
-                                                                                                        Date:
-                                                                                                    </span>
-                                                                                                    <span className="action-point-due-date-value">
-                                                                                                        {normalizeDateValue(
-                                                                                                            ap.dueDate
-                                                                                                        )}
-                                                                                                    </span>
-                                                                                                </Box>
-                                                                                            )}
-                                                                                        </Box>
-                                                                                    </Card>
-                                                                                )
-                                                                            }
-                                                                        )}
-                                                                </Box>
-                                                            </div>
-                                                        )}
-                                                    </>
+                                                    <ActionPointsList
+                                                        actionPoints={
+                                                            actionPoints
+                                                        }
+                                                        actionPointStatusLabels={
+                                                            actionPointStatusLabels
+                                                        }
+                                                        showDivider={false}
+                                                        title="Confirmed Action Points"
+                                                    />
                                                 )}
                                             </Box>
 
