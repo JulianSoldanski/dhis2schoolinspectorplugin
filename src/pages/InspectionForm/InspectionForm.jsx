@@ -556,19 +556,8 @@ export function InspectionForm() {
             return dv?.value || ''
         }
 
-        // Parse textbook breakdown from comments
-        const comments = getValue('jp4yPOLBL9V')
-        let parsedGrades = []
-        if (comments) {
-            const match = comments.match(/\[TextbookBreakdown\]\s*(\[.*\])/)
-            if (match) {
-                try {
-                    parsedGrades = JSON.parse(match[1])
-                } catch (e) {
-                    console.warn('Could not parse textbook breakdown:', e)
-                }
-            }
-        }
+        // Textbooks are now stored in separate events, not in comments
+        // No need to parse from comments anymore
 
         // CwCO0onUS3i contains total seats/desks, split evenly
         const totalSeatsDesks = getValue('CwCO0onUS3i')
@@ -587,7 +576,7 @@ export function InspectionForm() {
             numberOfMaleStudents: getValue('cHMygNmoXlN'),
             numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
             numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
-            grades: parsedGrades,
+            // grades are now fetched from separate textbook events, not from comments
         }
     }
 
@@ -935,7 +924,7 @@ export function InspectionForm() {
                                     textbooksErr
                                 )
                                 // Fall back to parsing from comments if textbook events fetch fails
-                        if (parsedData.grades?.length > 0) {
+                                if (parsedData.grades?.length > 0) {
                                     setGrades(
                                         parsedData.grades.map((g) => {
                                             const gradeValue =
@@ -1057,125 +1046,9 @@ export function InspectionForm() {
                                     )
                                 }
                             }
-                        } else if (parsedData.grades?.length > 0) {
-                            // Fallback: use grades from comments if textbook events not available
-                            setGrades(
-                                parsedData.grades.map((g) => {
-                                    const gradeValue =
-                                        g.levelOptionCode ||
-                                        g.levelOptionId ||
-                                        g.levelLabel ||
-                                        g.grade ||
-                                        g.name ||
-                                        ''
-                                    const gradeOption = gradeOptions.find(
-                                        (opt) => {
-                                            const normalized = (val) =>
-                                                (val || '')
-                                                    .toString()
-                                                    .toLowerCase()
-                                            const candidate =
-                                                normalized(gradeValue)
-                                            return (
-                                                normalized(opt.id) ===
-                                                    candidate ||
-                                                normalized(opt.code) ===
-                                                    candidate ||
-                                                normalized(opt.displayName) ===
-                                                    candidate ||
-                                                normalized(opt.name) ===
-                                                    candidate
-                                            )
-                                        }
-                                    )
-
-                                    return {
-                                        id: Date.now() + Math.random(),
-                                        levelOptionId:
-                                            gradeOption?.id ||
-                                            g.levelOptionId ||
-                                            '',
-                                        levelOptionCode:
-                                            gradeOption?.code ||
-                                            g.levelOptionCode ||
-                                            gradeOption?.id ||
-                                            '',
-                                        levelLabel:
-                                            gradeOption?.displayName ||
-                                            g.levelLabel ||
-                                            g.levelName ||
-                                            g.grade ||
-                                            g.name ||
-                                            '',
-                                        subjects: (g.subjects || []).map(
-                                            (s) => {
-                                                const courseValue =
-                                                    s.courseOptionCode ||
-                                                    s.courseOptionId ||
-                                                    s.courseLabel ||
-                                                    s.name ||
-                                                    ''
-                                                const courseOption =
-                                                    courseOptions.find(
-                                                        (opt) => {
-                                                            const normalized = (
-                                                                val
-                                                            ) =>
-                                                                (val || '')
-                                                                    .toString()
-                                                                    .toLowerCase()
-                                                            const candidate =
-                                                                normalized(
-                                                                    courseValue
-                                                                )
-                                                            return (
-                                                                normalized(
-                                                                    opt.id
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.code
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.displayName
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.name
-                                                                ) === candidate
-                                                            )
-                                                        }
-                                                    )
-                                                return {
-                                                    id:
-                                                        Date.now() +
-                                                        Math.random(),
-                                                    courseOptionId:
-                                                        courseOption?.id ||
-                                                        s.courseOptionId ||
-                                                        '',
-                                                    courseOptionCode:
-                                                        courseOption?.code ||
-                                                        s.courseOptionCode ||
-                                                        courseOption?.id ||
-                                                        '',
-                                                    courseLabel:
-                                                        courseOption?.displayName ||
-                                                        s.courseLabel ||
-                                                        s.name ||
-                                                        courseOption?.code ||
-                                                        '',
-                                                    textbooks: String(
-                                                        s.textbooks || ''
-                                                    ),
-                                                }
-                                            }
-                                        ),
-                                    }
-                                })
-                            )
                         }
+                        // Textbooks are now only loaded from separate textbook events
+                        // If no textbook events are found, the form will start empty
 
                         setPreFillStatus('found')
                     }
@@ -1477,20 +1350,20 @@ export function InspectionForm() {
         if (location.state?.selectedSchool && formApiRef.current) {
             const { selectedSchool, scheduledEvent } = location.state
 
-        // Set the organization unit
+            // Set the organization unit
             setOrganisationUnit(selectedSchool)
 
-        // Set form values
+            // Set form values
             formApiRef.current.change('orgUnit', selectedSchool.id)
             formApiRef.current.change('schoolName', selectedSchool.name)
 
-        // Remember the scheduled event for later update
+            // Remember the scheduled event for later update
             if (scheduledEvent) {
                 setSelectedScheduledEvent(scheduledEvent)
             }
 
-        // Go directly to step 2
-        setStep(2)
+            // Go directly to step 2
+            setStep(2)
 
             // Pre-fill form from last inspection (runs in background)
             handleSchoolSelection(selectedSchool, formApiRef.current)
@@ -1810,9 +1683,7 @@ export function InspectionForm() {
                             }
                         }
 
-                        const todayDate = new Date()
-                            .toISOString()
-                            .split('T')[0] // YYYY-MM-DD format
+                        const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
 
                         let apEnrollmentId = ap.enrollmentId
 
@@ -1905,7 +1776,10 @@ export function InspectionForm() {
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
-                        console.error('Error creating/updating action point:', err)
+                        console.error(
+                            'Error creating/updating action point:',
+                            err
+                        )
                         throw err
                     }
                 }
@@ -1936,19 +1810,19 @@ export function InspectionForm() {
                 }
 
                 try {
-                await updateTrackerEvent(dataEngine, {
-                    event: selectedScheduledEvent.event,
+                    await updateTrackerEvent(dataEngine, {
+                        event: selectedScheduledEvent.event,
                         program: INSPECTION_PROGRAM_UID,
                         enrollment: existingEnrollment,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
-                    programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
-                })
+                        trackedEntity: trackedEntityInstanceId,
+                        orgUnit: values.orgUnit,
+                        programStage: inspectionStageId,
+                        eventDate: occurredAt,
+                        status: 'COMPLETED',
+                        dataValues: baseValues,
+                    })
 
-                updateAlert.show()
+                    updateAlert.show()
                 } catch (err) {
                     // If event is already deleted (E1082), try to create a new one instead
                     if (
@@ -1959,16 +1833,16 @@ export function InspectionForm() {
                             'Scheduled event was deleted, creating new event instead.'
                         )
                         try {
-                await createTrackerEvent(dataEngine, {
-                    enrollment: enrollmentId,
-                    trackedEntity: trackedEntityInstanceId,
-                    orgUnit: values.orgUnit,
-                    programStage: inspectionStageId,
-                    eventDate: occurredAt,
-                    status: 'COMPLETED',
-                    dataValues: baseValues,
-                })
-                successAlert.show()
+                            await createTrackerEvent(dataEngine, {
+                                enrollment: enrollmentId,
+                                trackedEntity: trackedEntityInstanceId,
+                                orgUnit: values.orgUnit,
+                                programStage: inspectionStageId,
+                                eventDate: occurredAt,
+                                status: 'COMPLETED',
+                                dataValues: baseValues,
+                            })
+                            successAlert.show()
                         } catch (createErr) {
                             console.error(
                                 'Error creating fallback inspection event:',
@@ -2100,15 +1974,15 @@ export function InspectionForm() {
                     }
 
                     try {
-                    await createTrackerEvent(dataEngine, {
+                        await createTrackerEvent(dataEngine, {
                             enrollment: enrollmentToUse,
-                        trackedEntity: trackedEntityInstanceId,
-                        orgUnit: values.orgUnit,
-                        programStage: textbooksStageId,
-                        eventDate: occurredAt,
-                        status: 'COMPLETED',
-                        dataValues,
-                    })
+                            trackedEntity: trackedEntityInstanceId,
+                            orgUnit: values.orgUnit,
+                            programStage: textbooksStageId,
+                            eventDate: occurredAt,
+                            status: 'COMPLETED',
+                            dataValues,
+                        })
                     } catch (err) {
                         console.error(
                             'Error creating textbook event:',
@@ -2263,8 +2137,8 @@ export function InspectionForm() {
                                             }
                                             goNextFromStep1={goNextFromStep1}
                                             form={form}
-                                                />
-                                            </div>
+                                        />
+                                    </div>
                                 </div>
                             )}
 
@@ -2286,7 +2160,6 @@ export function InspectionForm() {
                                         {/* Top meta */}
                                         <ReactFinalForm.Field
                                             className="datainput-field"
-
                                             name="inspectorName"
                                             label="Inspector Name"
                                             component={InputFieldFF}
@@ -2295,7 +2168,6 @@ export function InspectionForm() {
                                         />
                                         <ReactFinalForm.Field
                                             className="datainput-field"
-
                                             name="visitDate"
                                             label="Visit Date"
                                             component={InputFieldFF}
@@ -2356,8 +2228,7 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="numberOfMaleTeachers"
                                                 label="Male Teachers"
                                                 component={InputFieldFF}
@@ -2369,8 +2240,7 @@ className="datainput-field"
                                                 )}
                                             />
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="numberOfFemaleTeachers"
                                                 label="Female Teachers"
                                                 component={InputFieldFF}
@@ -2400,8 +2270,7 @@ className="datainput-field"
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="numberOfClassrooms"
                                                 label="Number of Classrooms"
                                                 component={InputFieldFF}
@@ -2413,8 +2282,7 @@ className="datainput-field"
                                                 )}
                                             />
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="numberOfChairs"
                                                 label="Number of Chairs"
                                                 component={InputFieldFF}
@@ -2428,8 +2296,7 @@ className="datainput-field"
                                         </div>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="numberOfTables"
                                                 label="Number of Tables"
                                                 component={InputFieldFF}
@@ -2443,8 +2310,7 @@ className="datainput-field"
                                         </div>
                                         <div className="grid-3">
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="toiletsMale"
                                                 label="Toilets (Male)"
                                                 component={InputFieldFF}
@@ -2456,8 +2322,7 @@ className="datainput-field"
                                                 )}
                                             />
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="toiletsFemale"
                                                 label="Toilets (Female)"
                                                 component={InputFieldFF}
@@ -2469,8 +2334,7 @@ className="datainput-field"
                                                 )}
                                             />
                                             <ReactFinalForm.Field
-className="datainput-field"
-
+                                                className="datainput-field"
                                                 name="toiletsUnisex"
                                                 label="Toilets (Unisex)"
                                                 component={InputFieldFF}
@@ -2775,8 +2639,9 @@ className="datainput-field"
                                             marked as confirmed will be saved.
                                         </p>
                                         <ReactFinalForm.Field
-className="datainput-field"
- name="actionPoints">
+                                            className="datainput-field"
+                                            name="actionPoints"
+                                        >
                                             {({
                                                 input: { value, onChange },
                                             }) => {
@@ -2856,8 +2721,7 @@ className="datainput-field"
                                         </ReactFinalForm.Field>
 
                                         <ReactFinalForm.Field
-className="datainput-field"
-
+                                            className="datainput-field"
                                             name="comments"
                                             label="Comments"
                                             component={TextAreaFieldFF}
@@ -2893,10 +2757,10 @@ className="datainput-field"
                                 }`}
                             >
                                 <div className="section-card review-card">
-                                        <Box className="box-padding-16">
-                                            <h3 className="review-heading">
-                                                Review inspection
-                                            </h3>
+                                    <Box className="box-padding-16">
+                                        <h3 className="review-heading">
+                                            Review inspection
+                                        </h3>
 
                                         {/* Analytics Section */}
                                         {organisationUnit && (
@@ -3044,7 +2908,6 @@ className="datainput-field"
                                                 }
                                             />
 
-
                                             {/* Action Points Section */}
                                             <h4 className="sub-header action-points-header">
                                                 Action Points
@@ -3056,8 +2919,9 @@ className="datainput-field"
                                                 be saved.
                                             </p>
                                             <ReactFinalForm.Field
-className="datainput-field"
- name="actionPoints">
+                                                className="datainput-field"
+                                                name="actionPoints"
+                                            >
                                                 {({
                                                     input: { value, onChange },
                                                 }) => {
@@ -3119,7 +2983,7 @@ className="datainput-field"
                                                         onChange(updated)
                                                     }
 
-                                                                            return (
+                                                    return (
                                                         <ActionPointsEditor
                                                             actionPoints={
                                                                 currentActionPoints
@@ -3178,7 +3042,7 @@ className="datainput-field"
 
                                             {/* Full Summary Section */}
                                             <Box
-                                                                        style={{
+                                                style={{
                                                     marginBottom: '40px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
@@ -3240,10 +3104,11 @@ className="datainput-field"
                                                         {actionPoints.filter(
                                                             (ap) =>
                                                                 ap &&
-                                                                (ap.confirmed || ap.isFromPrevious)
+                                                                (ap.confirmed ||
+                                                                    ap.isFromPrevious)
                                                         ).length > 0 && (
-                                                    <div
-                                                        style={{
+                                                            <div
+                                                                style={{
                                                                     marginTop:
                                                                         '16px',
                                                                 }}
@@ -3267,7 +3132,8 @@ className="datainput-field"
                                                                                 ap
                                                                             ) =>
                                                                                 ap &&
-                                                                                (ap.confirmed || ap.isFromPrevious)
+                                                                                (ap.confirmed ||
+                                                                                    ap.isFromPrevious)
                                                                         )
                                                                         .map(
                                                                             (
@@ -3314,15 +3180,15 @@ className="datainput-field"
 
                                                                                 const statusLabel =
                                                                                     actionPointStatusLabels[
-                                                                            ap
-                                                                                .status
-                                                                        ] ||
+                                                                                        ap
+                                                                                            .status
+                                                                                    ] ||
                                                                                     actionPointStatusLabels[
                                                                                         String(
                                                                                             ap.status
                                                                                         )
-                                                                        ] ||
-                                                                            ap.status ||
+                                                                                    ] ||
+                                                                                    ap.status ||
                                                                                     '—'
 
                                                                                 return (
@@ -3349,7 +3215,7 @@ className="datainput-field"
                                                                                             </Box>
                                                                                             {ap.comment && (
                                                                                                 <Box
-                                                                        style={{
+                                                                                                    style={{
                                                                                                         marginTop:
                                                                                                             '8px',
                                                                                                         padding:
@@ -3358,7 +3224,7 @@ className="datainput-field"
                                                                                                             '#f3f4f6',
                                                                                                         borderRadius:
                                                                                                             '4px',
-                                                                            fontSize:
+                                                                                                        fontSize:
                                                                                                             '0.875rem',
                                                                                                         color: '#4b5563',
                                                                                                         fontStyle:
@@ -3380,8 +3246,8 @@ className="datainput-field"
                                                                                                         Date:
                                                                                                     </span>
                                                                                                     <span className="action-point-due-date-value">
-                                                                        {normalizeDateValue(
-                                                                            ap.dueDate
+                                                                                                        {normalizeDateValue(
+                                                                                                            ap.dueDate
                                                                                                         )}
                                                                                                     </span>
                                                                                                 </Box>
@@ -3392,8 +3258,8 @@ className="datainput-field"
                                                                             }
                                                                         )}
                                                                 </Box>
-                                                    </div>
-                                                )}
+                                                            </div>
+                                                        )}
                                                     </>
                                                 )}
                                             </Box>
@@ -3423,8 +3289,7 @@ className="datainput-field"
                                                 >
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
-className="datainput-field"
-
+                                                            className="datainput-field"
                                                             name="inspectorSignature"
                                                             label="Inspector Signature"
                                                             component={
@@ -3436,8 +3301,7 @@ className="datainput-field"
                                                     </div>
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
-className="datainput-field"
-
+                                                            className="datainput-field"
                                                             name="facilityRepresentativeSignature"
                                                             label="Facility Representative Signature"
                                                             component={
