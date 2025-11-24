@@ -293,11 +293,23 @@ export function SchoolDetails({
                 let comment = ''
                 const enrollments = tei.enrollments || []
                 if (enrollments.length > 0) {
-                    const enrollment = enrollments[0]
+                    // Sort enrollments by enrollmentDate descending
+                    const sortedEnrollments = enrollments.sort(
+                        (a, b) =>
+                            new Date(b.enrollmentDate) -
+                            new Date(a.enrollmentDate)
+                    )
+                    const enrollment = sortedEnrollments[0]
                     const events = enrollment.events || []
                     if (events.length > 0) {
+                        // Sort events by occurredAt/eventDate descending
+                        const sortedEvents = events.sort((a, b) => {
+                            const dateA = a.occurredAt || a.eventDate
+                            const dateB = b.occurredAt || b.eventDate
+                            return new Date(dateB) - new Date(dateA)
+                        })
                         // Get the most recent event
-                        const latestEvent = events[events.length - 1]
+                        const latestEvent = sortedEvents[0]
                         const dataValues = latestEvent.dataValues || []
                         const statusDataValue = dataValues.find(
                             (dv) =>
@@ -546,6 +558,12 @@ export function SchoolDetails({
         lazy: true,
     })
 
+    // Fetch textbooks events for analytics (lazy query)
+    const { data: analyticsTextbooksData, refetch: refetchAnalyticsTextbooks } =
+        useDataQuery(textbooksQuery, {
+            lazy: true,
+        })
+
     // Parse the Tracker API result - convert event dataValues to Analytics format
     useEffect(() => {
         const events = normalizeEvents(inspectionData?.latestInspection)
@@ -556,6 +574,7 @@ export function SchoolDetails({
 
         // Get the latest event
         const latestEvent = events[0]
+        const inspectionDate = latestEvent.occurredAt?.split('T')[0]
 
         // Convert dataValues array to object
         const dataValuesMap = {}
@@ -567,13 +586,44 @@ export function SchoolDetails({
             })
         }
 
+        // Calculate total textbooks from textbooks events
+        // Textbooks are stored in separate events, so we need to sum them up
+        const textbooksEvents =
+            normalizeEvents(analyticsTextbooksData?.textbooks) || []
+        let totalTextbooks = 0
+
+        if (textbooksEvents.length > 0 && inspectionDate) {
+            // Filter textbooks events to match the inspection date
+            const matchingTextbooksEvents = textbooksEvents.filter((event) => {
+                const eventDate = event.occurredAt?.split('T')[0]
+                return eventDate === inspectionDate
+            })
+
+            // Sum up all textbook counts from matching events
+            matchingTextbooksEvents.forEach((event) => {
+                if (event.dataValues) {
+                    const countValue = event.dataValues.find(
+                        (dv) => dv.dataElement === 'USYxhF6H5FR' // Number of Textbooks
+                    )?.value
+                    if (countValue) {
+                        totalTextbooks += parseInt(countValue || '0', 10)
+                    }
+                }
+            })
+        }
+
+        // Add total textbooks to dataValuesMap (using the same data element ID)
+        if (totalTextbooks > 0) {
+            dataValuesMap['USYxhF6H5FR'] = totalTextbooks
+        }
+
         // Create headers array from DATA_ELEMENTS (for compatibility with existing components)
         const headers = DATA_ELEMENTS
         const row = DATA_ELEMENTS.map((deId) => dataValuesMap[deId] || 0)
         const parsed = { ...dataValuesMap, occurredAt: latestEvent.occurredAt }
 
         setParsedInspectionData({ headers, row, parsed, event: latestEvent })
-    }, [inspectionData])
+    }, [inspectionData, analyticsTextbooksData])
 
     // Fetch analytics data when modal opens
     useEffect(() => {
@@ -582,12 +632,24 @@ export function SchoolDetails({
                 orgUnitId: selectedSchool.id,
                 inspectionStageId,
             })
+
+            // Also fetch textbooks events for analytics
+            const effectiveTextbooksStageId =
+                textbooksStageId || TEXTBOOKS_STAGE_UID
+            if (effectiveTextbooksStageId) {
+                refetchAnalyticsTextbooks({
+                    orgUnitId: selectedSchool.id,
+                    textbooksStageId: effectiveTextbooksStageId,
+                })
+            }
         }
     }, [
         analyticsModalOpen,
         selectedSchool,
         inspectionStageId,
+        textbooksStageId,
         refetchAnalytics,
+        refetchAnalyticsTextbooks,
     ])
 
     const tabs = [

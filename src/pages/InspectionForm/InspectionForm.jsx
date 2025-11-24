@@ -556,19 +556,8 @@ export function InspectionForm() {
             return dv?.value || ''
         }
 
-        // Parse textbook breakdown from comments
-        const comments = getValue('jp4yPOLBL9V')
-        let parsedGrades = []
-        if (comments) {
-            const match = comments.match(/\[TextbookBreakdown\]\s*(\[.*\])/)
-            if (match) {
-                try {
-                    parsedGrades = JSON.parse(match[1])
-                } catch (e) {
-                    console.warn('Could not parse textbook breakdown:', e)
-                }
-            }
-        }
+        // Textbooks are now stored in separate events, not in comments
+        // No need to parse from comments anymore
 
         // CwCO0onUS3i contains total seats/desks, split evenly
         const totalSeatsDesks = getValue('CwCO0onUS3i')
@@ -587,7 +576,7 @@ export function InspectionForm() {
             numberOfMaleStudents: getValue('cHMygNmoXlN'),
             numberOfFemaleTeachers: getValue('GeTJ7TuFmKX'),
             numberOfMaleTeachers: getValue('L5oQRCt1xPF'),
-            grades: parsedGrades,
+            // grades are now fetched from separate textbook events, not from comments
         }
     }
 
@@ -1057,125 +1046,9 @@ export function InspectionForm() {
                                     )
                                 }
                             }
-                        } else if (parsedData.grades?.length > 0) {
-                            // Fallback: use grades from comments if textbook events not available
-                            setGrades(
-                                parsedData.grades.map((g) => {
-                                    const gradeValue =
-                                        g.levelOptionCode ||
-                                        g.levelOptionId ||
-                                        g.levelLabel ||
-                                        g.grade ||
-                                        g.name ||
-                                        ''
-                                    const gradeOption = gradeOptions.find(
-                                        (opt) => {
-                                            const normalized = (val) =>
-                                                (val || '')
-                                                    .toString()
-                                                    .toLowerCase()
-                                            const candidate =
-                                                normalized(gradeValue)
-                                            return (
-                                                normalized(opt.id) ===
-                                                    candidate ||
-                                                normalized(opt.code) ===
-                                                    candidate ||
-                                                normalized(opt.displayName) ===
-                                                    candidate ||
-                                                normalized(opt.name) ===
-                                                    candidate
-                                            )
-                                        }
-                                    )
-
-                                    return {
-                                        id: Date.now() + Math.random(),
-                                        levelOptionId:
-                                            gradeOption?.id ||
-                                            g.levelOptionId ||
-                                            '',
-                                        levelOptionCode:
-                                            gradeOption?.code ||
-                                            g.levelOptionCode ||
-                                            gradeOption?.id ||
-                                            '',
-                                        levelLabel:
-                                            gradeOption?.displayName ||
-                                            g.levelLabel ||
-                                            g.levelName ||
-                                            g.grade ||
-                                            g.name ||
-                                            '',
-                                        subjects: (g.subjects || []).map(
-                                            (s) => {
-                                                const courseValue =
-                                                    s.courseOptionCode ||
-                                                    s.courseOptionId ||
-                                                    s.courseLabel ||
-                                                    s.name ||
-                                                    ''
-                                                const courseOption =
-                                                    courseOptions.find(
-                                                        (opt) => {
-                                                            const normalized = (
-                                                                val
-                                                            ) =>
-                                                                (val || '')
-                                                                    .toString()
-                                                                    .toLowerCase()
-                                                            const candidate =
-                                                                normalized(
-                                                                    courseValue
-                                                                )
-                                                            return (
-                                                                normalized(
-                                                                    opt.id
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.code
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.displayName
-                                                                ) ===
-                                                                    candidate ||
-                                                                normalized(
-                                                                    opt.name
-                                                                ) === candidate
-                                                            )
-                                                        }
-                                                    )
-                                                return {
-                                                    id:
-                                                        Date.now() +
-                                                        Math.random(),
-                                                    courseOptionId:
-                                                        courseOption?.id ||
-                                                        s.courseOptionId ||
-                                                        '',
-                                                    courseOptionCode:
-                                                        courseOption?.code ||
-                                                        s.courseOptionCode ||
-                                                        courseOption?.id ||
-                                                        '',
-                                                    courseLabel:
-                                                        courseOption?.displayName ||
-                                                        s.courseLabel ||
-                                                        s.name ||
-                                                        courseOption?.code ||
-                                                        '',
-                                                    textbooks: String(
-                                                        s.textbooks || ''
-                                                    ),
-                                                }
-                                            }
-                                        ),
-                                    }
-                                })
-                            )
                         }
+                        // Textbooks are now only loaded from separate textbook events
+                        // If no textbook events are found, the form will start empty
 
                         setPreFillStatus('found')
                     }
@@ -1226,9 +1099,11 @@ export function InspectionForm() {
                                     // Get status and comment from events (data values) instead of attributes
                                     let statusCode = ''
                                     let comment = ''
+                                    let enrollmentId = ''
                                     const enrollments = tei.enrollments || []
                                     if (enrollments.length > 0) {
                                         const enrollment = enrollments[0]
+                                        enrollmentId = enrollment.enrollment
                                         const events = enrollment.events || []
                                         if (events.length > 0) {
                                             // Get the most recent event
@@ -1319,6 +1194,7 @@ export function InspectionForm() {
                                         comment: comment,
                                         confirmed: false,
                                         isFromPrevious: true, // Mark as from previous inspection
+                                        enrollmentId: enrollmentId,
                                     }
                                 })
                                 .filter((ap) => ap !== null)
@@ -1697,15 +1573,12 @@ export function InspectionForm() {
                 }
 
                 for (const ap of values.actionPoints) {
-                    if (!ap.confirmed) {
+                    // Skip if not confirmed, UNLESS it's a previous action point
+                    if (!ap.confirmed && !ap.isFromPrevious) {
                         continue
                     }
 
                     try {
-                        // 1. Create a new TEI for this action point with the correct TrackedEntityType
-                        // Set tracked entity attributes (linkage, description, dueDate, status, createdDate)
-                        const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
-
                         // Map status value to option code
                         // Status can be: "0" (Pending), "1" (In Progress), "2" (Completed)
                         // or codes like "PENDING", "IN_PROGRESS", "COMPLETED"
@@ -1810,56 +1683,70 @@ export function InspectionForm() {
                             }
                         }
 
-                        const apAttributes = [
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
-                                value: ACTION_POINT_LINKAGE_VALUE,
-                            },
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
-                                value: ap.description || '',
-                            },
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
-                                value: ap.dueDate
-                                    ? normalizeDateValue(ap.dueDate)
-                                    : '',
-                            },
-                            // Status is no longer an attribute - it's now a data value in the event
-                            {
-                                attribute:
-                                    ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
-                                value: schoolName || '',
-                            },
-                            {
-                                attribute: 'pTm4BxFuQV4',
-                                value: todayDate,
-                            },
-                        ]
+                        const todayDate = new Date().toISOString().split('T')[0] // YYYY-MM-DD format
 
-                        const apTeiId = await createTrackedEntityInstance(
-                            dataEngine,
-                            {
-                                orgUnit: values.orgUnit,
-                                attributes: apAttributes,
-                            },
-                            actionPointTrackedEntityTypeId
-                        )
+                        let apEnrollmentId = ap.enrollmentId
 
-                        // 2. Create Enrollment in Action Point Program
-                        const apEnrollmentId = await createEnrollment(
-                            dataEngine,
-                            {
-                                trackedEntity: apTeiId,
-                                orgUnit: values.orgUnit,
-                                enrollmentDate: occurredAt,
-                                incidentDate: occurredAt,
-                                program: ACTION_POINT_PROGRAM_UID,
-                            }
-                        )
+                        // If it's a NEW action point (not from previous), create TEI and Enrollment
+                        if (!ap.isFromPrevious) {
+                            const apAttributes = [
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.linkage,
+                                    value: ACTION_POINT_LINKAGE_VALUE,
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.description,
+                                    value: ap.description || '',
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.dueDate,
+                                    value: ap.dueDate
+                                        ? normalizeDateValue(ap.dueDate)
+                                        : '',
+                                },
+                                {
+                                    attribute:
+                                        ACTION_POINT_PROGRAM_DATA_ELEMENTS.schoolName,
+                                    value: schoolName || '',
+                                },
+                                {
+                                    attribute: 'pTm4BxFuQV4',
+                                    value: todayDate,
+                                },
+                            ]
+
+                            const apTeiId = await createTrackedEntityInstance(
+                                dataEngine,
+                                {
+                                    orgUnit: values.orgUnit,
+                                    attributes: apAttributes,
+                                },
+                                actionPointTrackedEntityTypeId
+                            )
+
+                            // Create Enrollment in Action Point Program
+                            apEnrollmentId = await createEnrollment(
+                                dataEngine,
+                                {
+                                    trackedEntity: apTeiId,
+                                    orgUnit: values.orgUnit,
+                                    enrollmentDate: occurredAt,
+                                    incidentDate: occurredAt,
+                                    program: ACTION_POINT_PROGRAM_UID,
+                                }
+                            )
+                        }
+
+                        if (!apEnrollmentId) {
+                            console.warn(
+                                'Skipping event creation for action point due to missing enrollment ID',
+                                ap
+                            )
+                            continue
+                        }
 
                         // 3. Create Event with status and comment as data values
                         const eventDataValues = [
@@ -1889,7 +1776,10 @@ export function InspectionForm() {
 
                         actionPointEnrollmentIds.push(apEnrollmentId)
                     } catch (err) {
-                        console.error('Error creating action point:', err)
+                        console.error(
+                            'Error creating/updating action point:',
+                            err
+                        )
                         throw err
                     }
                 }
@@ -2269,6 +2159,7 @@ export function InspectionForm() {
 
                                         {/* Top meta */}
                                         <ReactFinalForm.Field
+                                            className="datainput-field"
                                             name="inspectorName"
                                             label="Inspector Name"
                                             component={InputFieldFF}
@@ -2276,6 +2167,7 @@ export function InspectionForm() {
                                             validate={hasValue}
                                         />
                                         <ReactFinalForm.Field
+                                            className="datainput-field"
                                             name="visitDate"
                                             label="Visit Date"
                                             component={InputFieldFF}
@@ -2293,6 +2185,7 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfMaleStudents"
                                                 label="Male Students"
                                                 component={InputFieldFF}
@@ -2304,6 +2197,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfFemaleStudents"
                                                 label="Female Students"
                                                 component={InputFieldFF}
@@ -2334,6 +2228,7 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfMaleTeachers"
                                                 label="Male Teachers"
                                                 component={InputFieldFF}
@@ -2345,6 +2240,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfFemaleTeachers"
                                                 label="Female Teachers"
                                                 component={InputFieldFF}
@@ -2374,6 +2270,7 @@ export function InspectionForm() {
                                         </p>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfClassrooms"
                                                 label="Number of Classrooms"
                                                 component={InputFieldFF}
@@ -2385,6 +2282,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfChairs"
                                                 label="Number of Chairs"
                                                 component={InputFieldFF}
@@ -2398,6 +2296,7 @@ export function InspectionForm() {
                                         </div>
                                         <div className="grid-2">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="numberOfTables"
                                                 label="Number of Tables"
                                                 component={InputFieldFF}
@@ -2411,6 +2310,7 @@ export function InspectionForm() {
                                         </div>
                                         <div className="grid-3">
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="toiletsMale"
                                                 label="Toilets (Male)"
                                                 component={InputFieldFF}
@@ -2422,6 +2322,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="toiletsFemale"
                                                 label="Toilets (Female)"
                                                 component={InputFieldFF}
@@ -2433,6 +2334,7 @@ export function InspectionForm() {
                                                 )}
                                             />
                                             <ReactFinalForm.Field
+                                                className="datainput-field"
                                                 name="toiletsUnisex"
                                                 label="Toilets (Unisex)"
                                                 component={InputFieldFF}
@@ -2736,7 +2638,10 @@ export function InspectionForm() {
                                             with the school. Only action points
                                             marked as confirmed will be saved.
                                         </p>
-                                        <ReactFinalForm.Field name="actionPoints">
+                                        <ReactFinalForm.Field
+                                            className="datainput-field"
+                                            name="actionPoints"
+                                        >
                                             {({
                                                 input: { value, onChange },
                                             }) => {
@@ -2816,6 +2721,7 @@ export function InspectionForm() {
                                         </ReactFinalForm.Field>
 
                                         <ReactFinalForm.Field
+                                            className="datainput-field"
                                             name="comments"
                                             label="Comments"
                                             component={TextAreaFieldFF}
@@ -3002,8 +2908,6 @@ export function InspectionForm() {
                                                 }
                                             />
 
-                                            <hr className="section-divider" />
-
                                             {/* Action Points Section */}
                                             <h4 className="sub-header action-points-header">
                                                 Action Points
@@ -3014,7 +2918,10 @@ export function InspectionForm() {
                                                 points marked as confirmed will
                                                 be saved.
                                             </p>
-                                            <ReactFinalForm.Field name="actionPoints">
+                                            <ReactFinalForm.Field
+                                                className="datainput-field"
+                                                name="actionPoints"
+                                            >
                                                 {({
                                                     input: { value, onChange },
                                                 }) => {
@@ -3176,7 +3083,8 @@ export function InspectionForm() {
                                             {/* Action Points Summary (Read-only) */}
                                             <Box
                                                 style={{
-                                                    marginBottom: '40px',
+                                                    marginTop: '32px',
+                                                    marginBottom: '32px',
                                                     padding: '16px',
                                                     backgroundColor: '#f9fafb',
                                                     borderRadius: '8px',
@@ -3196,7 +3104,8 @@ export function InspectionForm() {
                                                         {actionPoints.filter(
                                                             (ap) =>
                                                                 ap &&
-                                                                ap.confirmed
+                                                                (ap.confirmed ||
+                                                                    ap.isFromPrevious)
                                                         ).length > 0 && (
                                                             <div
                                                                 style={{
@@ -3223,7 +3132,8 @@ export function InspectionForm() {
                                                                                 ap
                                                                             ) =>
                                                                                 ap &&
-                                                                                ap.confirmed
+                                                                                (ap.confirmed ||
+                                                                                    ap.isFromPrevious)
                                                                         )
                                                                         .map(
                                                                             (
@@ -3365,8 +3275,8 @@ export function InspectionForm() {
                                             >
                                                 <h4
                                                     style={{
-                                                        marginTop: 0,
-                                                        marginBottom: '16px',
+                                                        marginTop: '32px',
+                                                        marginBottom: '0px',
                                                     }}
                                                 >
                                                     Signatures
@@ -3379,6 +3289,7 @@ export function InspectionForm() {
                                                 >
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
+                                                            className="datainput-field"
                                                             name="inspectorSignature"
                                                             label="Inspector Signature"
                                                             component={
@@ -3390,6 +3301,7 @@ export function InspectionForm() {
                                                     </div>
                                                     <div style={{ flex: 1 }}>
                                                         <ReactFinalForm.Field
+                                                            className="datainput-field"
                                                             name="facilityRepresentativeSignature"
                                                             label="Facility Representative Signature"
                                                             component={

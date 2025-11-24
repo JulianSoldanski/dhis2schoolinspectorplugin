@@ -174,7 +174,7 @@ export default function InspectionSummary({
                 <div>
                     <h5
                         style={{
-                            margin: '0 0 12px 0',
+                            margin: '32px 0 16px 0',
                             fontSize: '1rem',
                             color: '#4A5768' /* grey700 - text, information */,
                             fontWeight: 600,

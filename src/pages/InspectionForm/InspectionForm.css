@@ -342,14 +342,18 @@ textarea.form-control {
 
 /* === InspectionForm additions: textbooks breakdown & layout helpers === */
 .section-header {
-    margin: var(--spacers-dp8, 8px) 0 var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
+    margin: var(--spacers-dp32, 32px) 0 var(--spacers-dp16, 16px); /* Using DHIS2 spacers constants */
     font-size: 1.125rem; /* t18 - DHIS2 type scale */
     font-weight: 600;
 }
 .sub-header {
-    margin: var(--spacers-dp16, 16px) 0 var(--spacers-dp8, 8px); /* Using DHIS2 spacers constants */
+    margin: var(--spacers-dp32, 32px) 0 var(--spacers-dp8, 8px); /* Using DHIS2 spacers constants */
     font-size: 1rem;
     font-weight: 600;
+}
+.datainput-field{
+    margin: var(--spacers-dp16, 16px) 0 var(--spacers-dp8, 8px); /* Using DHIS2 spacers constants */
+
 }
 
 .grid-2 {
@@ -422,6 +426,16 @@ textarea.form-control {
     justify-content: flex-end;
     align-items: center;
     margin: var(--spacers-dp8, 8px) 0; /* Using DHIS2 spacers constant */
+}
+
+/* Footer row for subjects section: Add Course button */
+.subjects-footer-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    margin-block-start: var(--spacers-dp16, 16px);
+    margin-block-end: var(--spacers-dp8, 8px);
+    width: 100%;
 }
 
 /* Blue container for the entire textbooks section */
