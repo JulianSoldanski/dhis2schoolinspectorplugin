@@ -4,7 +4,7 @@ This DHIS2 application supports school inspectors in conducting school inspectio
 
 ## App Functionality
 
-### Compulsory Requirement ✓
+### Compulsory Requirement
 
 **Data Collection Interface for School Inspection**
 
@@ -23,7 +23,7 @@ This DHIS2 application supports school inspectors in conducting school inspectio
 
 ### Additional Requirements (2 implemented)
 
-#### 1. School Visit Planner ✓
+#### 1. School Visit Planner
 
 The School Dashboard provides a comprehensive view of schools in the inspector's cluster and supports visit planning:
 
@@ -42,7 +42,7 @@ The School Dashboard provides a comprehensive view of schools in the inspector's
 -   **Search and Filter**: Search schools by name and filter by cluster
 -   **Analytics Integration**: Access to school-specific analytics directly from the school dashboard
 
-#### 2. School Inspection Analytics ✓
+#### 2. School Inspection Analytics
 
 Comprehensive analytics dashboard for reviewing inspection results:
 
@@ -73,16 +73,25 @@ Comprehensive analytics dashboard for reviewing inspection results:
     -   Overview of today's scheduled visits
     -   Quick access to inspection form, visit planner, and analytics
     -   Calendar view for monthly visit planning
+    -   Toggle between calendar and list view
 -   **Data Pre-filling**:
     -   Automatically loads data from the last inspection when selecting a school
     -   Pre-fills textbooks by grade and course from previous inspections
+    -   Pre-fills action points from previous inspections
     -   Ensures continuity between inspections
 -   **Dynamic Form Sections**:
     -   Add/remove grades and courses dynamically
-    -   Delete functionality for grades and courses with persistence to DHIS2
+    -   Remove functionality for grades and courses with persistence to DHIS2
+    -   Custom hook (`useTextbooks`) manages textbook state and logic
 -   **Responsive Design**:
     -   Calendar scales appropriately on smaller screens
     -   Mobile-friendly interface for tablet use
+    -   Navigation menu adapts to mobile with horizontal layout
+-   **User Experience**:
+    -   Clear, actionable error messages
+    -   Help text and guidance throughout the form
+    -   Consistent terminology aligned with DHIS2 design guidelines
+    -   Accessible interface with proper ARIA labels
 
 ## Implementation Details
 
@@ -94,6 +103,7 @@ Comprehensive analytics dashboard for reviewing inspection results:
 -   **Data Visualization**: Recharts for analytics charts
 -   **Routing**: React Router for navigation
 -   **UI Components**: DHIS2 UI component library
+-   **Design System**: Full compliance with DHIS2 Design System principles
 
 ### Architecture
 
@@ -107,10 +117,21 @@ Comprehensive analytics dashboard for reviewing inspection results:
 **Key Components**:
 
 -   `InspectionForm`: Multi-step form for data collection with validation
+-   `SchoolSelectionStep`: Extracted component for school selection with scheduled visits
 -   `SchoolDashboard`: Main dashboard for viewing schools and planning visits
 -   `VisitCalendar`: Calendar component for scheduling and viewing visits
 -   `SchoolDetails`: Component displaying school-specific information and analytics
 -   Analytics components: `ExecutiveSummary`, `StandardsCompliance`, `HistoricalTrends`, `ClusterComparison`
+
+**Custom Hooks**:
+
+-   `useTextbooks`: Encapsulates textbook-related state and logic for dynamic grade/course management
+
+**Utilities**:
+
+-   `normalizeEvents`: Centralized function for normalizing Tracker API event responses
+-   `prepareConfirmedActionPoints`: Utility for formatting action points for submission
+-   `normalizeDateValue`: Date value normalization for form inputs
 
 **Validation**:
 
@@ -134,6 +155,13 @@ Comprehensive analytics dashboard for reviewing inspection results:
 -   Utilizes DHIS2 user management for inspector identification
 -   Stores all data in DHIS2 Tracker program structure
 -   Uses DHIS2 option sets for standardized data entry (grades, courses, action point statuses)
+-   Implements DHIS2 Design System principles:
+    -   Color consistency using DHIS2 color scale
+    -   Typography following DHIS2 type scale with proper line-heights
+    -   Spacing using DHIS2 spacers constants via CSS variables
+    -   Layout and stacking following DHIS2 guidelines
+    -   Icon usage with proper accessibility (no icon-only buttons)
+    -   Terminology aligned with DHIS2 A-Z Glossary recommendations
 
 ## Things That Do Not Work as Intended
 
@@ -157,9 +185,9 @@ Comprehensive analytics dashboard for reviewing inspection results:
 
 ### 4. Calendar Duplication Check
 
--   **Issue**: The duplication check prevents scheduling multiple visits for the same school on the same date, but the error message could be more informative
--   **Current State**: Shows generic conflict message
--   **Impact**: Users may not immediately understand why scheduling failed
+-   **Issue**: The duplication check prevents scheduling multiple visits for the same school on the same date
+-   **Current State**: Improved error messages provide clear feedback about scheduling conflicts
+-   **Impact**: Users receive clear information when scheduling conflicts occur
 
 ### 5. Textbooks Pre-filling
 
@@ -167,13 +195,21 @@ Comprehensive analytics dashboard for reviewing inspection results:
 -   **Current State**: Pre-filling works but may not handle all edge cases
 -   **Impact**: Users may need to manually adjust pre-filled textbook data
 
-### 6. Action Points Persistence
+### 6. Action Points Pre-filling
 
--   **Issue**: Action points from previous inspections are not automatically loaded into the new inspection form
--   **Current State**: Action points must be manually re-entered for each inspection
--   **Impact**: Less continuity in tracking action point progress across inspections
+-   **Status**: ✅ Implemented
+-   **Current State**: Action points from previous inspections are automatically pre-filled when selecting a school
+-   **Impact**: Improved continuity in tracking action point progress across inspections
 
 ## Technical Notes
+
+### Code Organization
+
+-   **Constants**: Centralized in `src/constants/` (dataElements.js, actionPoints.js)
+-   **Utilities**: Shared utilities in `src/utils/` (validation.js, actionPoints.js, performance.js)
+-   **Hooks**: Custom React hooks in `src/hooks/` (useTextbooks.js)
+-   **Styles**: All styles in separate CSS files, no inline styles
+-   **Design System**: CSS variables for DHIS2 spacers, consistent color usage, typography scale
 
 ### Running the Application
 
@@ -191,7 +227,8 @@ yarn test
 yarn build
 
 # Deploy to DHIS2 instance
-yarn deploy
+yarn deploy "https://research.im.dhis2.org/in5320g03/" --username in5320
+# (Enter password when prompted)
 ```
 
 ### DHIS2 Instance
@@ -200,6 +237,20 @@ The application is configured to work with:
 
 -   **Target**: https://research.im.dhis2.org/in5320g03/
 -   **Credentials**: User: in5320, Password: P1@tform
+
+### Deployment
+
+The application has been built and is ready for deployment. The deployment bundle is located at:
+
+-   `build/bundle/school-inspection-app-1.0.0.zip`
+
+To deploy, run:
+
+```bash
+yarn deploy "https://research.im.dhis2.org/in5320g03/" --username in5320
+```
+
+Enter the password (`P1@tform`) when prompted. The app will be uploaded and installed on the DHIS2 instance.
 
 ### Development Portal
 
