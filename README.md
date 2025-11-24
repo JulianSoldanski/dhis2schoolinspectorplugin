@@ -4,46 +4,60 @@ DHIS2 application for school inspectors to conduct inspections, plan visits, and
 
 ## Summary
 
-### App Functionality
+### Core Functionality
 
-1. **Data Collection Interface**: Multi-step inspection form for registering school data (students, teachers, resources, textbooks by grade/course, action points, signatures).
+1. **Data Collection Interface**: Multi-step inspection form for registering school data (students, teachers, resources, textbooks by grade/course, action points).
+Step 1: Choose school
+Step 2: Add Inspection Data, Create action point suggestion, show previous action points
+Step 3: Discuss with headteacher, View analytics and create action Points
+Step 4: Summary and signing
 
-2. **School Visit Planner**: Dashboard for viewing schools, scheduling visits via calendar, and accessing previous inspection details.
 
-3. **School Inspection Analytics**: Analytics dashboard with executive summary (radar charts), standards compliance (bar charts), historical trends (line charts), and cluster comparisons.
+### Additional Requirements
+
+1. **School Visit Planner**: Dashboard for viewing schools with a criticality status, scheduling visits via calendar, and accessing previous inspection details.
+- Quick Link to inspection if it was planned for this day
+- Plan visits via calendar
+- Ordering based on school criticality for inspection
+- Show previous inspection details
+- Show analytics
+
+
+2. **School Inspection Analytics**: Analytics dashboard with executive summary (radar charts), standards compliance (bar charts), historical trends (line charts), and cluster comparisons.
+- Used in school visit planner and data collection interface
+
 
 ### Implementation
 
 -   **Tech Stack**: React, DHIS2 Application Platform, DHIS2 Tracker API v2, React Final Form, Recharts
--   **Architecture**: Modular structure with queries in `api/queries/trackerQueries.js`, utilities in `utils/`, step components in `components/inspection/`
--   **Data Storage**: Tracker Events linked via enrollments; separate events for textbooks and action points
 
-### Missing Functionality / Known Issues
+-   **Architecture**: 
+│
+├── App.jsx               # Main application entry (layout + routing)
+├── Navigation.jsx        # Top-level navigation
+│
+├── pages/                # Pages displayed through routing/navigation
+│   └── (PageName)/       # Each page uses shared + custom components
+│
+├── components/           # Reusable UI components used across pages
+│
+├── api/                  # API layer: DHIS2 queries, IDs, data mapping
+│
+├── utils/                # General-purpose helper functions
 
--   Map visualization not implemented (only table view)
--   Limited analytics for schools without inspection history
--   Textbook pre-filling may not map correctly if grade/course structure changed
 
-## Running the Application
+-   **Data Storage**: 
+Tracker Program for Inspection.
+1. Non repeatable Event for Inspection Data
+2. Repeatable Event for Level/Subject Textbook Count
 
-```bash
-# Install dependencies
-yarn install
+Tracker Program for Action Points
+Tracked Entities: Description and Due Date
+1. Repeatable Event for Follow Ups on the Action Points, which contain Status and Comment
 
-# Start development server
-yarn start
 
-# Build for production
-yarn build
 
-# Deploy to DHIS2 instance
-yarn deploy "https://research.im.dhis2.org/in5320g03/" --username in5320
-```
+### Missing Functionality 
 
-**DHIS2 Instance**: https://research.im.dhis2.org/in5320g03/  
-**Credentials**: User: in5320, Password: P1@tform
+-   Map visualization not implemented (only table view; Design Choice)
 
-## Learn More
-
--   [DHIS2 Application Platform Documentation](https://platform.dhis2.nu/)
--   [DHIS2 Application Runtime Documentation](https://runtime.dhis2.nu/)
