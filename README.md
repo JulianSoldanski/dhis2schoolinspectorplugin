@@ -4,6 +4,13 @@ GROUP 3
 
 DHIS2 application for school inspectors to conduct inspections, plan visits, and analyze school performance data.
 
+
+
+https://github.com/user-attachments/assets/80ec42ac-49ce-425e-9a21-7e1fcf9c80ec
+
+
+
+
 ## Summary
 
 ### Core Functionality
